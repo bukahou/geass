@@ -43,7 +43,7 @@ func (f *fakeRepo) DeleteFollow(context.Context, binuuid.ID, string, int64) (int
 }
 
 // ListFollows 与真实实现一样按类型集合过滤 (空 = 不过滤), 分页与 total 都只算过滤后的。
-func (f *fakeRepo) ListFollows(_ context.Context, _ binuuid.ID, types []string, offset, limit int) ([]*Follow, int64, error) {
+func (f *fakeRepo) ListFollows(_ context.Context, _ binuuid.ID, types []string, _ *ListPosition, offset, limit int) ([]*Follow, int64, error) {
 	f.listTypes = types
 	var kept []*Follow
 	for _, x := range f.follows {
@@ -109,7 +109,7 @@ func keepTypes(items []*CollectionItem, types []string) []*CollectionItem {
 	}
 	return out
 }
-func (f *fakeRepo) ListItems(_ context.Context, id int64, types []string, _ *ItemPosition, _, _ int) ([]*CollectionItem, int64, error) {
+func (f *fakeRepo) ListItems(_ context.Context, id int64, types []string, _ *ListPosition, _, _ int) ([]*CollectionItem, int64, error) {
 	v := keepTypes(f.items[id], types)
 	return v, int64(len(v)), nil
 }
@@ -386,7 +386,7 @@ func Test片单_内置片单不可改(t *testing.T) {
 		t.Fatal("被拒的删除不该打到 repository")
 	}
 	// ⭐ 内置片单【打得开】—— 这正是上一版做不到的事 (id=0 是非法请求)。
-	d, err := s.GetCollection(context.Background(), u, auto, nil, ItemPage{Page: 1, Size: 10})
+	d, err := s.GetCollection(context.Background(), u, auto, nil, ListPage{Page: 1, Size: 10})
 	if err != nil {
 		t.Fatalf("内置片单应能打开, 实际 %v", err)
 	}
@@ -562,7 +562,7 @@ func Test片单_按领域过滤成员(t *testing.T) {
 	}
 
 	// 详情: 成员与数量同一口径
-	onePage := ItemPage{Page: 1, Size: 10}
+	onePage := ListPage{Page: 1, Size: 10}
 	d, err := s.GetCollection(context.Background(), uid(t), 5, public, onePage)
 	if err != nil || d.Total != 1 || len(d.Items) != 1 || d.Items[0].MediaType != "anime" || d.View.ItemCount != 1 {
 		t.Fatalf("公开详情: 应只有 anime 1 部, 实际 %+v err=%v", d, err)
@@ -645,11 +645,11 @@ func Test片单_音声可加入但不可追(t *testing.T) {
 	if err := s.Follow(ctx, user, "voice", 604); !errors.Is(err, ErrNotFollowable) {
 		t.Fatalf("音声是单集资源, 追它应报 ErrNotFollowable, 实际 %v", err)
 	}
-	d, err := s.GetCollection(ctx, user, 1, []string{"av", "ura_anime", "threed", "clip", "voice"}, ItemPage{Page: 1, Size: 10})
+	d, err := s.GetCollection(ctx, user, 1, []string{"av", "ura_anime", "threed", "clip", "voice"}, ListPage{Page: 1, Size: 10})
 	if err != nil || d.Total != 1 || len(d.Items) != 1 || d.Items[0].MediaType != "voice" || d.Items[0].MediaID != 604 {
 		t.Fatalf("私密领域的片单详情应有这一集音声, 实际 %+v err=%v", d, err)
 	}
-	if d, err := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, ItemPage{Page: 1, Size: 10}); err != nil || len(d.Items) != 0 {
+	if d, err := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, ListPage{Page: 1, Size: 10}); err != nil || len(d.Items) != 0 {
 		t.Fatalf("公开领域不该出现音声, 实际 %+v err=%v", d, err)
 	}
 }
@@ -675,15 +675,22 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 		return out
 	}
 
-	rows, total, err := s.ListFollows(ctx, user, nil, 1, 20)
+	follows := func(types []string) ([]*Follow, int64, error) {
+		l, err := s.ListFollows(ctx, user, types, ListPage{Page: 1, Size: 20})
+		if err != nil {
+			return nil, 0, err
+		}
+		return l.Items, l.Total, nil
+	}
+	rows, total, err := follows(nil)
 	if err != nil || total != 2 || !slices.Equal(typesOf(rows), []string{"anime", "drama"}) {
 		t.Fatalf("在追 (全部): 应只有 anime / drama, total 2, 实际 %v total=%d err=%v", typesOf(rows), total, err)
 	}
-	rows, total, err = s.ListFollows(ctx, user, []string{"av", "ura_anime", "threed", "clip", "voice"}, 1, 20)
+	rows, total, err = follows([]string{"av", "ura_anime", "threed", "clip", "voice"})
 	if err != nil || total != 0 || len(rows) != 0 {
 		t.Fatalf("在追 (私密领域): 应为空, 实际 %v total=%d err=%v", typesOf(rows), total, err)
 	}
-	rows, total, _ = s.ListFollows(ctx, user, []string{"anime", "ura_anime"}, 1, 20)
+	rows, total, _ = follows([]string{"anime", "ura_anime"})
 	if total != 1 || !slices.Equal(typesOf(rows), []string{"anime"}) || !slices.Equal(repo.listTypes, []string{"anime"}) {
 		t.Fatalf("在追 (anime + ura_anime): 应只查 anime, 实际 %v total=%d 查的类型 %v", typesOf(rows), total, repo.listTypes)
 	}
@@ -707,7 +714,7 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 			t.Errorf("内置「在追」片单应只算 2 部, 实际 %d (%+v)", v.ItemCount, v.Preview)
 		}
 	}
-	d, err := s.GetCollection(ctx, user, AutoIDFollowing, nil, ItemPage{Page: 1, Size: 10})
+	d, err := s.GetCollection(ctx, user, AutoIDFollowing, nil, ListPage{Page: 1, Size: 10})
 	if err != nil || d.Total != 2 || len(d.Items) != 2 {
 		t.Fatalf("内置「在追」片单详情应只有 2 部, 实际 %+v err=%v", d, err)
 	}

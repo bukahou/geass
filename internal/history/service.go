@@ -12,6 +12,7 @@ import (
 	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // HistoryView 是带 enrich (mediaInfo) 的对外视图。
@@ -22,12 +23,20 @@ type HistoryView struct {
 	MediaInfoFailed bool
 }
 
+// PageRequest 取哪一页。After 给了就从它的下一条起取 PageSize 条, 不看 Page。
+type PageRequest struct {
+	Page, PageSize int
+	After          *listposition.Row
+}
+
 // Page 是分页列表的统一返回结构。
 type Page struct {
 	Items    []*HistoryView
 	Total    int64
 	Page     int
 	PageSize int
+	// Last 这一页最后一条的位置; 空页为 nil
+	Last *listposition.Row
 }
 
 // ProgressResult 是 UpdateProgress 的计算结果。
@@ -39,11 +48,14 @@ type ProgressResult struct {
 // ErrHistoryNotFound 没有这部作品 (或这一集) 的观看记录。
 var ErrHistoryNotFound = errors.New("观看记录不存在")
 
+// ErrBadListPosition 翻页位置不是列表给出来的那种 (记录 id 不是正整数、没有或离谱的播放时间)。
+var ErrBadListPosition = errors.New("观看历史的翻页位置无效")
+
 // Service 是 history 资源的业务层接口。
 type Service interface {
 	// 查询
 	// List 每部作品一条 (最近播放的那一集), 按 filter 在数据库里过滤, 分页准确
-	List(ctx context.Context, userID binuuid.ID, filter ListFilter, page, pageSize int) (*Page, error)
+	List(ctx context.Context, userID binuuid.ID, filter ListFilter, req PageRequest) (*Page, error)
 	// GetProgress 取某作品最近播放的那一集; 没有记录返回 ErrHistoryNotFound
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
 	// GetProgressWithEpisodes 同 GetProgress, 另给出这部作品每一集的进度 (每集一条, 集号升序); 没有记录返回 ErrHistoryNotFound
@@ -89,7 +101,11 @@ func NewService(repo Repository, mediaClient client.MediaClient, watchLog WatchL
 
 // ============ 查询 ============
 
-func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter, req PageRequest) (*Page, error) {
+	if req.After != nil && !req.After.Valid() {
+		return nil, ErrBadListPosition
+	}
+	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
 		page = 1
 	}
@@ -103,7 +119,7 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter
 	offset := (page - 1) * pageSize
 
 	// 每部作品一条 (最近播放的那一集), 分页与 total 都按作品计
-	items, total, err := s.repo.ListLatestPerMedia(ctx, userID, filter, offset, pageSize)
+	items, total, err := s.repo.ListLatestPerMedia(ctx, userID, filter, req.After, offset, pageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +134,9 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter
 		Total:    total,
 		Page:     page,
 		PageSize: pageSize,
+	}
+	if n := len(items); n > 0 {
+		result.Last = listposition.Of(items[n-1].PlayedAt, items[n-1].ID)
 	}
 	return result, nil
 }
@@ -176,7 +195,7 @@ var ErrTooManyProgress = fmt.Errorf("这一类的观看记录超过 %d 部, 不�
 
 func (s *service) ListLatestOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]*History, error) {
 	// 多取一行: 取满 max+1 行才说明超了 (与「恰好 max 部」分得开), ⛔ 不靠 total 再查一次
-	rows, _, err := s.repo.ListLatestPerMedia(ctx, userID, ListFilter{MediaTypes: []string{mediaType}}, 0, maxLatestOfType+1)
+	rows, _, err := s.repo.ListLatestPerMedia(ctx, userID, ListFilter{MediaTypes: []string{mediaType}}, nil, 0, maxLatestOfType+1)
 	if err != nil {
 		return nil, err
 	}

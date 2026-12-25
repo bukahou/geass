@@ -10,6 +10,7 @@ import (
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // 一类里有记录的全部作品各自的观看状态 (ListProgressByType, library 的组合筛选用)。
@@ -83,7 +84,7 @@ type capRepo struct {
 	n int
 }
 
-func (c capRepo) ListLatestPerMedia(_ context.Context, _ binuuid.ID, _ ListFilter, _, limit int) ([]*History, int64, error) {
+func (c capRepo) ListLatestPerMedia(_ context.Context, _ binuuid.ID, _ ListFilter, _ *listposition.Row, _, limit int) ([]*History, int64, error) {
 	rows := make([]*History, 0, min(c.n, limit))
 	for i := 0; i < c.n && i < limit; i++ {
 		rows = append(rows, &History{MediaID: int64(i + 1), MediaType: mediatype.Voice})

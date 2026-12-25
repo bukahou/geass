@@ -188,7 +188,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 	}
 
 	// 按类型过滤时同样折叠
-	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}}, 1, 20)
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 	}
 
 	// 翻页按作品计: 每页 1 条时第 2 页是 drama
-	second, err := svc.List(ctx, user, ListFilter{}, 2, 1)
+	second, err := svc.List(ctx, user, ListFilter{}, PageRequest{Page: 2, PageSize: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,12 +280,12 @@ func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T
 		}
 	}
 
-	all, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	all, err := svc.List(ctx, user, ListFilter{}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil || all.Total != 3 {
 		t.Fatalf("对照: 不过滤时应 3 部, 实际 total=%v err=%v", all.Total, err)
 	}
 
-	unfinished, err := svc.List(ctx, user, ListFilter{UnfinishedOnly: true}, 1, 20)
+	unfinished, err := svc.List(ctx, user, ListFilter{UnfinishedOnly: true}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T
 		t.Fatalf("没看完的应是 A 第 2 集与 C (total=2), 实际 total=%d %v", unfinished.Total, got)
 	}
 
-	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}, UnfinishedOnly: true}, 1, 20)
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}, UnfinishedOnly: true}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil || animeOnly.Total != 1 || animeOnly.Items[0].MediaID != animeA {
 		t.Fatalf("anime 里没看完的只有 A, 实际 %+v err=%v", animeOnly, err)
 	}
@@ -336,11 +336,11 @@ func Test落库_音声每集一条且续播位置读得回来(t *testing.T) {
 		t.Fatalf("续播位置应读回 900 秒, 实际 %+v err=%v", view, err)
 	}
 
-	page, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice}}, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice}}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].MediaID != voiceID {
 		t.Fatalf("只看音声的历史应有这 1 条, 实际 %+v err=%v", page, err)
 	}
-	unfinished, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice, mediatype.Movie}, UnfinishedOnly: true}, 1, 20)
+	unfinished, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice, mediatype.Movie}, UnfinishedOnly: true}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil || unfinished.Total != 2 {
 		t.Fatalf("「没看完」应有音声与电影 2 部, 实际 %+v err=%v", unfinished, err)
 	}

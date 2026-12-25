@@ -16,6 +16,7 @@ import (
 	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // memRepo 是 Repository 契约的内存实现, 给不连库的 CI 验 service 的分支。
@@ -46,7 +47,7 @@ func (m *memRepo) latestFirst(rows []*History) {
 	})
 }
 
-func (m *memRepo) ListLatestPerMedia(_ context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error) {
+func (m *memRepo) ListLatestPerMedia(_ context.Context, userID binuuid.ID, filter ListFilter, _ *listposition.Row, offset, limit int) ([]*History, int64, error) {
 	allowed := map[string]bool{}
 	for _, t := range filter.MediaTypes {
 		allowed[t] = true
@@ -307,7 +308,7 @@ func Test列表_每部作品一条且按作品分页(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +473,7 @@ func Test降级_拼作品信息失败要留痕(t *testing.T) {
 	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 1, 1, 10, 100); err != nil {
 		t.Fatal(err)
 	}
-	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil || len(page.Items) != 1 || page.Items[0].MediaInfo != nil {
 		t.Fatalf("列表应照常返回 1 条且不带作品信息, 实际 %+v err=%v", page, err)
 	}
@@ -487,7 +488,7 @@ func Test降级_拼作品信息失败要留痕(t *testing.T) {
 // 下游自己守单页上限: 超过 200 按 200 取 (网关之外的调用方也受约束)。
 func Test列表_单页上限(t *testing.T) {
 	svc := NewService(newMemRepo(), emptyMediaClient{}, nil)
-	page, err := svc.List(context.Background(), uid(t), ListFilter{}, 1, 100000)
+	page, err := svc.List(context.Background(), uid(t), ListFilter{}, PageRequest{Page: 1, PageSize: 100000})
 	if err != nil || page.PageSize != 200 {
 		t.Fatalf("单页应截到 200, 实际 %+v err=%v", page, err)
 	}

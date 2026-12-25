@@ -3,22 +3,22 @@ package favorite
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass/pkg/binuuid"
 
 	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // Repository 封装 favorites 表的数据访问。
 //
 // 设计约定:
 //   - Insert 重复时 GORM 返回 MySQL Duplicate Entry 错误, service 层判断
-//   - 列表按 created_at DESC (最近收藏优先)
+//   - 列表按 created_at DESC, id DESC (最近收藏优先; 同一秒内后写入的优先)
 type Repository interface {
-	// ListByUserID 取用户全部收藏 (分页)
-	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*Favorite, int64, error)
-
-	// ListByUserIDAndTypes 按类型集合筛选 (IN) —— 单个类型就是只有一个元素的集合
-	ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Favorite, int64, error)
+	// ListByUserID 取用户的一页收藏与总数。mediaTypes 为空 = 全部类型, 否则按类型集合筛选 (IN)。
+	// after 给了就从那个位置的下一条起取, 不看 offset。
+	ListByUserID(ctx context.Context, userID binuuid.ID, mediaTypes []string, after *listposition.Row, offset, limit int) ([]*Favorite, int64, error)
 
 	// ExistsByUserAndMedia 某 user 是否收藏了某 media。
 	ExistsByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (bool, error)
@@ -46,24 +46,24 @@ func NewRepository(db *gorm.DB) Repository {
 
 // ============ 查询 ============
 
-func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*Favorite, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Favorite{}).
-		Where("user_id = ?", userID)
-
-	items, total, err := r.listAndCount(base, offset, limit, "created_at DESC")
-	if err != nil {
+func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, mediaTypes []string, after *listposition.Row, offset, limit int) ([]*Favorite, int64, error) {
+	scoped := func() *gorm.DB {
+		q := r.db.WithContext(ctx).Model(&Favorite{}).Where("user_id = ?", userID)
+		if len(mediaTypes) > 0 {
+			q = q.Where("media_type IN ?", mediaTypes)
+		}
+		return q
+	}
+	var total int64
+	if err := scoped().Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	return items, total, nil
-}
-
-func (r *repository) ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Favorite, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Favorite{}).
-		Where("user_id = ? AND media_type IN ?", userID, mediaTypes)
-
-	items, total, err := r.listAndCount(base, offset, limit, "created_at DESC")
+	if after != nil {
+		offset = 0
+	}
+	var items []*Favorite
+	// ⚠️ 二级排序用 id: created_at 只到秒, 同一秒的几条只按它排时先后不定, 翻页会漏、会重。
+	err := after.RowsAfter(scoped(), "created_at").Order("created_at DESC, id DESC").Offset(offset).Limit(limit).Find(&items).Error
 	if err != nil {
 		return nil, 0, err
 	}
@@ -112,29 +112,6 @@ func (r *repository) Delete(ctx context.Context, userID binuuid.ID, mediaType st
 		return 0, query.Error
 	}
 	return query.RowsAffected, nil
-}
-
-// ============ 内部辅助 ============
-
-func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*Favorite, int64, error) {
-	var items []*Favorite
-	var total int64
-
-	countErr := base.Session(&gorm.Session{}).Count(&total).Error
-	if countErr != nil {
-		return nil, 0, countErr
-	}
-
-	findErr := base.Session(&gorm.Session{}).
-		Order(order).
-		Offset(offset).
-		Limit(limit).
-		Find(&items).Error
-	if findErr != nil {
-		return nil, 0, findErr
-	}
-
-	return items, total, nil
 }
 
 func (r *repository) ListMediaIDsByType(ctx context.Context, userID binuuid.ID, mediaType string, limit int) ([]int64, error) {

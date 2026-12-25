@@ -1045,6 +1045,59 @@ func (*UnfollowResponse) Descriptor() ([]byte, []int) {
 	return file_library_v1_library_proto_rawDescGZIP(), []int{6}
 }
 
+// FollowPosition 一条追番在列表里的位置, 与列表同一个排序键: 追的时间倒序、类型、作品 id。
+type FollowPosition struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Since         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	Media         *MediaRef              `protobuf:"bytes,2,opt,name=media,proto3" json:"media,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FollowPosition) Reset() {
+	*x = FollowPosition{}
+	mi := &file_library_v1_library_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FollowPosition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FollowPosition) ProtoMessage() {}
+
+func (x *FollowPosition) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FollowPosition.ProtoReflect.Descriptor instead.
+func (*FollowPosition) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FollowPosition) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *FollowPosition) GetMedia() *MediaRef {
+	if x != nil {
+		return x.Media
+	}
+	return nil
+}
+
 type ListFollowsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// media_type 留空 = 全部类型 (过滤器)
@@ -1054,14 +1107,18 @@ type ListFollowsRequest struct {
 	// 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
 	// ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
 	// ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
-	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
+	MediaTypes []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
+	// 可选: 从这个位置的下一部起取 page_size 部 (给上一页响应里的 last), 这时不看 page。
+	// ⭐ 翻页途中不追了、新追了都不影响后面的页; 按 page 取的会漏掉或重复同样多的几部。
+	// ⚠️ 那一部自己可以已经不追了。total 照旧是全部部数, 不是剩下的部数。
+	After         *FollowPosition `protobuf:"bytes,5,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListFollowsRequest) Reset() {
 	*x = ListFollowsRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[7]
+	mi := &file_library_v1_library_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1130,7 @@ func (x *ListFollowsRequest) String() string {
 func (*ListFollowsRequest) ProtoMessage() {}
 
 func (x *ListFollowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[7]
+	mi := &file_library_v1_library_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1143,7 @@ func (x *ListFollowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowsRequest.ProtoReflect.Descriptor instead.
 func (*ListFollowsRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{7}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListFollowsRequest) GetMediaType() string {
@@ -1117,17 +1174,26 @@ func (x *ListFollowsRequest) GetMediaTypes() []string {
 	return nil
 }
 
+func (x *ListFollowsRequest) GetAfter() *FollowPosition {
+	if x != nil {
+		return x.After
+	}
+	return nil
+}
+
 type ListFollowsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Follow              `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*Follow              `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 这一页最后一部的位置, 取下一页时放进 after。空页没有。
+	Last          *FollowPosition `protobuf:"bytes,3,opt,name=last,proto3" json:"last,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListFollowsResponse) Reset() {
 	*x = ListFollowsResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[8]
+	mi := &file_library_v1_library_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1205,7 @@ func (x *ListFollowsResponse) String() string {
 func (*ListFollowsResponse) ProtoMessage() {}
 
 func (x *ListFollowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[8]
+	mi := &file_library_v1_library_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1218,7 @@ func (x *ListFollowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowsResponse.ProtoReflect.Descriptor instead.
 func (*ListFollowsResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{8}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListFollowsResponse) GetItems() []*Follow {
@@ -1169,6 +1235,13 @@ func (x *ListFollowsResponse) GetTotal() int64 {
 	return 0
 }
 
+func (x *ListFollowsResponse) GetLast() *FollowPosition {
+	if x != nil {
+		return x.Last
+	}
+	return nil
+}
+
 type CheckFollowsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
@@ -1179,7 +1252,7 @@ type CheckFollowsRequest struct {
 
 func (x *CheckFollowsRequest) Reset() {
 	*x = CheckFollowsRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[9]
+	mi := &file_library_v1_library_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1264,7 @@ func (x *CheckFollowsRequest) String() string {
 func (*CheckFollowsRequest) ProtoMessage() {}
 
 func (x *CheckFollowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[9]
+	mi := &file_library_v1_library_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1277,7 @@ func (x *CheckFollowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFollowsRequest.ProtoReflect.Descriptor instead.
 func (*CheckFollowsRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{9}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CheckFollowsRequest) GetMediaType() string {
@@ -1238,7 +1311,7 @@ type CheckFollowsResponse struct {
 
 func (x *CheckFollowsResponse) Reset() {
 	*x = CheckFollowsResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[10]
+	mi := &file_library_v1_library_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1323,7 @@ func (x *CheckFollowsResponse) String() string {
 func (*CheckFollowsResponse) ProtoMessage() {}
 
 func (x *CheckFollowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[10]
+	mi := &file_library_v1_library_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1336,7 @@ func (x *CheckFollowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFollowsResponse.ProtoReflect.Descriptor instead.
 func (*CheckFollowsResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{10}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CheckFollowsResponse) GetFollowedIds() []int64 {
@@ -1298,7 +1371,7 @@ type ListFollowUpdatesRequest struct {
 
 func (x *ListFollowUpdatesRequest) Reset() {
 	*x = ListFollowUpdatesRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[11]
+	mi := &file_library_v1_library_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1383,7 @@ func (x *ListFollowUpdatesRequest) String() string {
 func (*ListFollowUpdatesRequest) ProtoMessage() {}
 
 func (x *ListFollowUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[11]
+	mi := &file_library_v1_library_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1396,7 @@ func (x *ListFollowUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*ListFollowUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{11}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListFollowUpdatesRequest) GetLimit() int32 {
@@ -1351,7 +1424,7 @@ type ListFollowUpdatesResponse struct {
 
 func (x *ListFollowUpdatesResponse) Reset() {
 	*x = ListFollowUpdatesResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[12]
+	mi := &file_library_v1_library_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1436,7 @@ func (x *ListFollowUpdatesResponse) String() string {
 func (*ListFollowUpdatesResponse) ProtoMessage() {}
 
 func (x *ListFollowUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[12]
+	mi := &file_library_v1_library_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1449,7 @@ func (x *ListFollowUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*ListFollowUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{12}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListFollowUpdatesResponse) GetItems() []*FollowUpdate {
@@ -1414,7 +1487,7 @@ type Collection struct {
 
 func (x *Collection) Reset() {
 	*x = Collection{}
-	mi := &file_library_v1_library_proto_msgTypes[13]
+	mi := &file_library_v1_library_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1426,7 +1499,7 @@ func (x *Collection) String() string {
 func (*Collection) ProtoMessage() {}
 
 func (x *Collection) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[13]
+	mi := &file_library_v1_library_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1439,7 +1512,7 @@ func (x *Collection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Collection.ProtoReflect.Descriptor instead.
 func (*Collection) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{13}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Collection) GetId() int64 {
@@ -1515,7 +1588,7 @@ type ListCollectionsRequest struct {
 
 func (x *ListCollectionsRequest) Reset() {
 	*x = ListCollectionsRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[14]
+	mi := &file_library_v1_library_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1527,7 +1600,7 @@ func (x *ListCollectionsRequest) String() string {
 func (*ListCollectionsRequest) ProtoMessage() {}
 
 func (x *ListCollectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[14]
+	mi := &file_library_v1_library_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +1613,7 @@ func (x *ListCollectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCollectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListCollectionsRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{14}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListCollectionsRequest) GetDomain() string {
@@ -1575,7 +1648,7 @@ type ListCollectionsResponse struct {
 
 func (x *ListCollectionsResponse) Reset() {
 	*x = ListCollectionsResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[15]
+	mi := &file_library_v1_library_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1660,7 @@ func (x *ListCollectionsResponse) String() string {
 func (*ListCollectionsResponse) ProtoMessage() {}
 
 func (x *ListCollectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[15]
+	mi := &file_library_v1_library_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1673,7 @@ func (x *ListCollectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCollectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListCollectionsResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{15}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCollectionsResponse) GetItems() []*Collection {
@@ -1626,7 +1699,7 @@ type CreateCollectionRequest struct {
 
 func (x *CreateCollectionRequest) Reset() {
 	*x = CreateCollectionRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[16]
+	mi := &file_library_v1_library_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1711,7 @@ func (x *CreateCollectionRequest) String() string {
 func (*CreateCollectionRequest) ProtoMessage() {}
 
 func (x *CreateCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[16]
+	mi := &file_library_v1_library_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1724,7 @@ func (x *CreateCollectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCollectionRequest.ProtoReflect.Descriptor instead.
 func (*CreateCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{16}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateCollectionRequest) GetName() string {
@@ -1670,7 +1743,7 @@ type CreateCollectionResponse struct {
 
 func (x *CreateCollectionResponse) Reset() {
 	*x = CreateCollectionResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[17]
+	mi := &file_library_v1_library_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +1755,7 @@ func (x *CreateCollectionResponse) String() string {
 func (*CreateCollectionResponse) ProtoMessage() {}
 
 func (x *CreateCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[17]
+	mi := &file_library_v1_library_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +1768,7 @@ func (x *CreateCollectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCollectionResponse.ProtoReflect.Descriptor instead.
 func (*CreateCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{17}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateCollectionResponse) GetCollection() *Collection {
@@ -1716,7 +1789,7 @@ type CollectionItemPosition struct {
 
 func (x *CollectionItemPosition) Reset() {
 	*x = CollectionItemPosition{}
-	mi := &file_library_v1_library_proto_msgTypes[18]
+	mi := &file_library_v1_library_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1728,7 +1801,7 @@ func (x *CollectionItemPosition) String() string {
 func (*CollectionItemPosition) ProtoMessage() {}
 
 func (x *CollectionItemPosition) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[18]
+	mi := &file_library_v1_library_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1741,7 +1814,7 @@ func (x *CollectionItemPosition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectionItemPosition.ProtoReflect.Descriptor instead.
 func (*CollectionItemPosition) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{18}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CollectionItemPosition) GetAddedAt() *timestamppb.Timestamp {
@@ -1775,7 +1848,7 @@ type GetCollectionRequest struct {
 
 func (x *GetCollectionRequest) Reset() {
 	*x = GetCollectionRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[19]
+	mi := &file_library_v1_library_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1787,7 +1860,7 @@ func (x *GetCollectionRequest) String() string {
 func (*GetCollectionRequest) ProtoMessage() {}
 
 func (x *GetCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[19]
+	mi := &file_library_v1_library_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1800,7 +1873,7 @@ func (x *GetCollectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCollectionRequest.ProtoReflect.Descriptor instead.
 func (*GetCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{19}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetCollectionRequest) GetId() int64 {
@@ -1851,7 +1924,7 @@ type GetCollectionResponse struct {
 
 func (x *GetCollectionResponse) Reset() {
 	*x = GetCollectionResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[20]
+	mi := &file_library_v1_library_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1863,7 +1936,7 @@ func (x *GetCollectionResponse) String() string {
 func (*GetCollectionResponse) ProtoMessage() {}
 
 func (x *GetCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[20]
+	mi := &file_library_v1_library_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1876,7 +1949,7 @@ func (x *GetCollectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCollectionResponse.ProtoReflect.Descriptor instead.
 func (*GetCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{20}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetCollectionResponse) GetCollection() *Collection {
@@ -1918,7 +1991,7 @@ type UpdateCollectionRequest struct {
 
 func (x *UpdateCollectionRequest) Reset() {
 	*x = UpdateCollectionRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[21]
+	mi := &file_library_v1_library_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1930,7 +2003,7 @@ func (x *UpdateCollectionRequest) String() string {
 func (*UpdateCollectionRequest) ProtoMessage() {}
 
 func (x *UpdateCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[21]
+	mi := &file_library_v1_library_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1943,7 +2016,7 @@ func (x *UpdateCollectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCollectionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{21}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UpdateCollectionRequest) GetId() int64 {
@@ -1969,7 +2042,7 @@ type UpdateCollectionResponse struct {
 
 func (x *UpdateCollectionResponse) Reset() {
 	*x = UpdateCollectionResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[22]
+	mi := &file_library_v1_library_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1981,7 +2054,7 @@ func (x *UpdateCollectionResponse) String() string {
 func (*UpdateCollectionResponse) ProtoMessage() {}
 
 func (x *UpdateCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[22]
+	mi := &file_library_v1_library_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1994,7 +2067,7 @@ func (x *UpdateCollectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCollectionResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{22}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateCollectionResponse) GetCollection() *Collection {
@@ -2013,7 +2086,7 @@ type DeleteCollectionRequest struct {
 
 func (x *DeleteCollectionRequest) Reset() {
 	*x = DeleteCollectionRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[23]
+	mi := &file_library_v1_library_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2025,7 +2098,7 @@ func (x *DeleteCollectionRequest) String() string {
 func (*DeleteCollectionRequest) ProtoMessage() {}
 
 func (x *DeleteCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[23]
+	mi := &file_library_v1_library_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2038,7 +2111,7 @@ func (x *DeleteCollectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCollectionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{23}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DeleteCollectionRequest) GetId() int64 {
@@ -2056,7 +2129,7 @@ type DeleteCollectionResponse struct {
 
 func (x *DeleteCollectionResponse) Reset() {
 	*x = DeleteCollectionResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[24]
+	mi := &file_library_v1_library_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +2141,7 @@ func (x *DeleteCollectionResponse) String() string {
 func (*DeleteCollectionResponse) ProtoMessage() {}
 
 func (x *DeleteCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[24]
+	mi := &file_library_v1_library_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +2154,7 @@ func (x *DeleteCollectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCollectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{24}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{25}
 }
 
 type AddItemRequest struct {
@@ -2094,7 +2167,7 @@ type AddItemRequest struct {
 
 func (x *AddItemRequest) Reset() {
 	*x = AddItemRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[25]
+	mi := &file_library_v1_library_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2106,7 +2179,7 @@ func (x *AddItemRequest) String() string {
 func (*AddItemRequest) ProtoMessage() {}
 
 func (x *AddItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[25]
+	mi := &file_library_v1_library_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2119,7 +2192,7 @@ func (x *AddItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddItemRequest.ProtoReflect.Descriptor instead.
 func (*AddItemRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{25}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AddItemRequest) GetCollectionId() int64 {
@@ -2144,7 +2217,7 @@ type AddItemResponse struct {
 
 func (x *AddItemResponse) Reset() {
 	*x = AddItemResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[26]
+	mi := &file_library_v1_library_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2156,7 +2229,7 @@ func (x *AddItemResponse) String() string {
 func (*AddItemResponse) ProtoMessage() {}
 
 func (x *AddItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[26]
+	mi := &file_library_v1_library_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2169,7 +2242,7 @@ func (x *AddItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddItemResponse.ProtoReflect.Descriptor instead.
 func (*AddItemResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{26}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{27}
 }
 
 type RemoveItemRequest struct {
@@ -2182,7 +2255,7 @@ type RemoveItemRequest struct {
 
 func (x *RemoveItemRequest) Reset() {
 	*x = RemoveItemRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[27]
+	mi := &file_library_v1_library_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2194,7 +2267,7 @@ func (x *RemoveItemRequest) String() string {
 func (*RemoveItemRequest) ProtoMessage() {}
 
 func (x *RemoveItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[27]
+	mi := &file_library_v1_library_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2207,7 +2280,7 @@ func (x *RemoveItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveItemRequest.ProtoReflect.Descriptor instead.
 func (*RemoveItemRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{27}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RemoveItemRequest) GetCollectionId() int64 {
@@ -2232,7 +2305,7 @@ type RemoveItemResponse struct {
 
 func (x *RemoveItemResponse) Reset() {
 	*x = RemoveItemResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[28]
+	mi := &file_library_v1_library_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2244,7 +2317,7 @@ func (x *RemoveItemResponse) String() string {
 func (*RemoveItemResponse) ProtoMessage() {}
 
 func (x *RemoveItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[28]
+	mi := &file_library_v1_library_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2257,7 +2330,7 @@ func (x *RemoveItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveItemResponse.ProtoReflect.Descriptor instead.
 func (*RemoveItemResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{28}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{29}
 }
 
 // VoiceFilter 条件, 全部 AND; 零值 = 不加这个条件。
@@ -2285,7 +2358,7 @@ type VoiceFilter struct {
 
 func (x *VoiceFilter) Reset() {
 	*x = VoiceFilter{}
-	mi := &file_library_v1_library_proto_msgTypes[29]
+	mi := &file_library_v1_library_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2370,7 @@ func (x *VoiceFilter) String() string {
 func (*VoiceFilter) ProtoMessage() {}
 
 func (x *VoiceFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[29]
+	mi := &file_library_v1_library_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2383,7 @@ func (x *VoiceFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceFilter.ProtoReflect.Descriptor instead.
 func (*VoiceFilter) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{29}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *VoiceFilter) GetVoiceType() string {
@@ -2400,7 +2473,7 @@ type QueryVoicesRequest struct {
 
 func (x *QueryVoicesRequest) Reset() {
 	*x = QueryVoicesRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[30]
+	mi := &file_library_v1_library_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +2485,7 @@ func (x *QueryVoicesRequest) String() string {
 func (*QueryVoicesRequest) ProtoMessage() {}
 
 func (x *QueryVoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[30]
+	mi := &file_library_v1_library_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2498,7 @@ func (x *QueryVoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryVoicesRequest.ProtoReflect.Descriptor instead.
 func (*QueryVoicesRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{30}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *QueryVoicesRequest) GetFilter() *VoiceFilter {
@@ -2478,7 +2551,7 @@ type VoiceItem struct {
 
 func (x *VoiceItem) Reset() {
 	*x = VoiceItem{}
-	mi := &file_library_v1_library_proto_msgTypes[31]
+	mi := &file_library_v1_library_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2490,7 +2563,7 @@ func (x *VoiceItem) String() string {
 func (*VoiceItem) ProtoMessage() {}
 
 func (x *VoiceItem) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[31]
+	mi := &file_library_v1_library_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2503,7 +2576,7 @@ func (x *VoiceItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceItem.ProtoReflect.Descriptor instead.
 func (*VoiceItem) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{31}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *VoiceItem) GetMediaId() int64 {
@@ -2551,7 +2624,7 @@ type QueryVoicesResponse struct {
 
 func (x *QueryVoicesResponse) Reset() {
 	*x = QueryVoicesResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[32]
+	mi := &file_library_v1_library_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2563,7 +2636,7 @@ func (x *QueryVoicesResponse) String() string {
 func (*QueryVoicesResponse) ProtoMessage() {}
 
 func (x *QueryVoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[32]
+	mi := &file_library_v1_library_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2576,7 +2649,7 @@ func (x *QueryVoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryVoicesResponse.ProtoReflect.Descriptor instead.
 func (*QueryVoicesResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{32}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *QueryVoicesResponse) GetItems() []*VoiceItem {
@@ -2624,7 +2697,7 @@ type GetVoiceFilterOptionsRequest struct {
 
 func (x *GetVoiceFilterOptionsRequest) Reset() {
 	*x = GetVoiceFilterOptionsRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[33]
+	mi := &file_library_v1_library_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2636,7 +2709,7 @@ func (x *GetVoiceFilterOptionsRequest) String() string {
 func (*GetVoiceFilterOptionsRequest) ProtoMessage() {}
 
 func (x *GetVoiceFilterOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[33]
+	mi := &file_library_v1_library_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2649,7 +2722,7 @@ func (x *GetVoiceFilterOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceFilterOptionsRequest.ProtoReflect.Descriptor instead.
 func (*GetVoiceFilterOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{33}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetVoiceFilterOptionsRequest) GetVoiceType() string {
@@ -2669,7 +2742,7 @@ type VoiceTagCount struct {
 
 func (x *VoiceTagCount) Reset() {
 	*x = VoiceTagCount{}
-	mi := &file_library_v1_library_proto_msgTypes[34]
+	mi := &file_library_v1_library_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +2754,7 @@ func (x *VoiceTagCount) String() string {
 func (*VoiceTagCount) ProtoMessage() {}
 
 func (x *VoiceTagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[34]
+	mi := &file_library_v1_library_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +2767,7 @@ func (x *VoiceTagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceTagCount.ProtoReflect.Descriptor instead.
 func (*VoiceTagCount) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{34}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *VoiceTagCount) GetTagId() int64 {
@@ -2721,7 +2794,7 @@ type VoiceAuthorCount struct {
 
 func (x *VoiceAuthorCount) Reset() {
 	*x = VoiceAuthorCount{}
-	mi := &file_library_v1_library_proto_msgTypes[35]
+	mi := &file_library_v1_library_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +2806,7 @@ func (x *VoiceAuthorCount) String() string {
 func (*VoiceAuthorCount) ProtoMessage() {}
 
 func (x *VoiceAuthorCount) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[35]
+	mi := &file_library_v1_library_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +2819,7 @@ func (x *VoiceAuthorCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceAuthorCount.ProtoReflect.Descriptor instead.
 func (*VoiceAuthorCount) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{35}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *VoiceAuthorCount) GetName() string {
@@ -2773,7 +2846,7 @@ type VoiceSeriesKindCount struct {
 
 func (x *VoiceSeriesKindCount) Reset() {
 	*x = VoiceSeriesKindCount{}
-	mi := &file_library_v1_library_proto_msgTypes[36]
+	mi := &file_library_v1_library_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2785,7 +2858,7 @@ func (x *VoiceSeriesKindCount) String() string {
 func (*VoiceSeriesKindCount) ProtoMessage() {}
 
 func (x *VoiceSeriesKindCount) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[36]
+	mi := &file_library_v1_library_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2798,7 +2871,7 @@ func (x *VoiceSeriesKindCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceSeriesKindCount.ProtoReflect.Descriptor instead.
 func (*VoiceSeriesKindCount) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{36}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *VoiceSeriesKindCount) GetKind() VoiceSeriesKind {
@@ -2825,7 +2898,7 @@ type VoiceListenStatusCount struct {
 
 func (x *VoiceListenStatusCount) Reset() {
 	*x = VoiceListenStatusCount{}
-	mi := &file_library_v1_library_proto_msgTypes[37]
+	mi := &file_library_v1_library_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2837,7 +2910,7 @@ func (x *VoiceListenStatusCount) String() string {
 func (*VoiceListenStatusCount) ProtoMessage() {}
 
 func (x *VoiceListenStatusCount) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[37]
+	mi := &file_library_v1_library_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2850,7 +2923,7 @@ func (x *VoiceListenStatusCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceListenStatusCount.ProtoReflect.Descriptor instead.
 func (*VoiceListenStatusCount) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{37}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *VoiceListenStatusCount) GetStatus() VoiceListenStatus {
@@ -2877,7 +2950,7 @@ type VoiceRatingRangeCount struct {
 
 func (x *VoiceRatingRangeCount) Reset() {
 	*x = VoiceRatingRangeCount{}
-	mi := &file_library_v1_library_proto_msgTypes[38]
+	mi := &file_library_v1_library_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2889,7 +2962,7 @@ func (x *VoiceRatingRangeCount) String() string {
 func (*VoiceRatingRangeCount) ProtoMessage() {}
 
 func (x *VoiceRatingRangeCount) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[38]
+	mi := &file_library_v1_library_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2902,7 +2975,7 @@ func (x *VoiceRatingRangeCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceRatingRangeCount.ProtoReflect.Descriptor instead.
 func (*VoiceRatingRangeCount) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{38}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *VoiceRatingRangeCount) GetRange() VoiceRatingRange {
@@ -2933,7 +3006,7 @@ type VoiceDurationRangeOption struct {
 
 func (x *VoiceDurationRangeOption) Reset() {
 	*x = VoiceDurationRangeOption{}
-	mi := &file_library_v1_library_proto_msgTypes[39]
+	mi := &file_library_v1_library_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2945,7 +3018,7 @@ func (x *VoiceDurationRangeOption) String() string {
 func (*VoiceDurationRangeOption) ProtoMessage() {}
 
 func (x *VoiceDurationRangeOption) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[39]
+	mi := &file_library_v1_library_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2958,7 +3031,7 @@ func (x *VoiceDurationRangeOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceDurationRangeOption.ProtoReflect.Descriptor instead.
 func (*VoiceDurationRangeOption) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{39}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *VoiceDurationRangeOption) GetRange() VoiceDurationRange {
@@ -3018,7 +3091,7 @@ type GetVoiceFilterOptionsResponse struct {
 
 func (x *GetVoiceFilterOptionsResponse) Reset() {
 	*x = GetVoiceFilterOptionsResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[40]
+	mi := &file_library_v1_library_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3030,7 +3103,7 @@ func (x *GetVoiceFilterOptionsResponse) String() string {
 func (*GetVoiceFilterOptionsResponse) ProtoMessage() {}
 
 func (x *GetVoiceFilterOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[40]
+	mi := &file_library_v1_library_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3043,7 +3116,7 @@ func (x *GetVoiceFilterOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceFilterOptionsResponse.ProtoReflect.Descriptor instead.
 func (*GetVoiceFilterOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{40}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetVoiceFilterOptionsResponse) GetTotal() int32 {
@@ -3132,7 +3205,7 @@ type GetVoiceHomeRequest struct {
 
 func (x *GetVoiceHomeRequest) Reset() {
 	*x = GetVoiceHomeRequest{}
-	mi := &file_library_v1_library_proto_msgTypes[41]
+	mi := &file_library_v1_library_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3144,7 +3217,7 @@ func (x *GetVoiceHomeRequest) String() string {
 func (*GetVoiceHomeRequest) ProtoMessage() {}
 
 func (x *GetVoiceHomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[41]
+	mi := &file_library_v1_library_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3157,7 +3230,7 @@ func (x *GetVoiceHomeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceHomeRequest.ProtoReflect.Descriptor instead.
 func (*GetVoiceHomeRequest) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{41}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetVoiceHomeRequest) GetVoiceType() string {
@@ -3200,7 +3273,7 @@ type VoiceTodayItem struct {
 
 func (x *VoiceTodayItem) Reset() {
 	*x = VoiceTodayItem{}
-	mi := &file_library_v1_library_proto_msgTypes[42]
+	mi := &file_library_v1_library_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3212,7 +3285,7 @@ func (x *VoiceTodayItem) String() string {
 func (*VoiceTodayItem) ProtoMessage() {}
 
 func (x *VoiceTodayItem) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[42]
+	mi := &file_library_v1_library_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3225,7 +3298,7 @@ func (x *VoiceTodayItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceTodayItem.ProtoReflect.Descriptor instead.
 func (*VoiceTodayItem) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{42}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *VoiceTodayItem) GetItem() *VoiceItem {
@@ -3265,7 +3338,7 @@ type VoiceTodayBatch struct {
 
 func (x *VoiceTodayBatch) Reset() {
 	*x = VoiceTodayBatch{}
-	mi := &file_library_v1_library_proto_msgTypes[43]
+	mi := &file_library_v1_library_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3277,7 +3350,7 @@ func (x *VoiceTodayBatch) String() string {
 func (*VoiceTodayBatch) ProtoMessage() {}
 
 func (x *VoiceTodayBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[43]
+	mi := &file_library_v1_library_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3290,7 +3363,7 @@ func (x *VoiceTodayBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceTodayBatch.ProtoReflect.Descriptor instead.
 func (*VoiceTodayBatch) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{43}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *VoiceTodayBatch) GetBatch() int32 {
@@ -3335,7 +3408,7 @@ type VoiceQueryTarget struct {
 
 func (x *VoiceQueryTarget) Reset() {
 	*x = VoiceQueryTarget{}
-	mi := &file_library_v1_library_proto_msgTypes[44]
+	mi := &file_library_v1_library_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3347,7 +3420,7 @@ func (x *VoiceQueryTarget) String() string {
 func (*VoiceQueryTarget) ProtoMessage() {}
 
 func (x *VoiceQueryTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[44]
+	mi := &file_library_v1_library_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3360,7 +3433,7 @@ func (x *VoiceQueryTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceQueryTarget.ProtoReflect.Descriptor instead.
 func (*VoiceQueryTarget) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{44}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *VoiceQueryTarget) GetFilter() *VoiceFilter {
@@ -3397,7 +3470,7 @@ type VoiceHomeTarget struct {
 
 func (x *VoiceHomeTarget) Reset() {
 	*x = VoiceHomeTarget{}
-	mi := &file_library_v1_library_proto_msgTypes[45]
+	mi := &file_library_v1_library_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3409,7 +3482,7 @@ func (x *VoiceHomeTarget) String() string {
 func (*VoiceHomeTarget) ProtoMessage() {}
 
 func (x *VoiceHomeTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[45]
+	mi := &file_library_v1_library_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3422,7 +3495,7 @@ func (x *VoiceHomeTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceHomeTarget.ProtoReflect.Descriptor instead.
 func (*VoiceHomeTarget) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{45}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *VoiceHomeTarget) GetKind() VoiceHomeTargetKind {
@@ -3459,7 +3532,7 @@ type VoiceContinue struct {
 
 func (x *VoiceContinue) Reset() {
 	*x = VoiceContinue{}
-	mi := &file_library_v1_library_proto_msgTypes[46]
+	mi := &file_library_v1_library_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3471,7 +3544,7 @@ func (x *VoiceContinue) String() string {
 func (*VoiceContinue) ProtoMessage() {}
 
 func (x *VoiceContinue) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[46]
+	mi := &file_library_v1_library_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3484,7 +3557,7 @@ func (x *VoiceContinue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceContinue.ProtoReflect.Descriptor instead.
 func (*VoiceContinue) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{46}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *VoiceContinue) GetItems() []*VoiceItem {
@@ -3520,7 +3593,7 @@ type VoiceHomeEntry struct {
 
 func (x *VoiceHomeEntry) Reset() {
 	*x = VoiceHomeEntry{}
-	mi := &file_library_v1_library_proto_msgTypes[47]
+	mi := &file_library_v1_library_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3532,7 +3605,7 @@ func (x *VoiceHomeEntry) String() string {
 func (*VoiceHomeEntry) ProtoMessage() {}
 
 func (x *VoiceHomeEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[47]
+	mi := &file_library_v1_library_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3545,7 +3618,7 @@ func (x *VoiceHomeEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceHomeEntry.ProtoReflect.Descriptor instead.
 func (*VoiceHomeEntry) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{47}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *VoiceHomeEntry) GetKey() VoiceHomeEntryKey {
@@ -3589,7 +3662,7 @@ type VoiceSeriesProgress struct {
 
 func (x *VoiceSeriesProgress) Reset() {
 	*x = VoiceSeriesProgress{}
-	mi := &file_library_v1_library_proto_msgTypes[48]
+	mi := &file_library_v1_library_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3601,7 +3674,7 @@ func (x *VoiceSeriesProgress) String() string {
 func (*VoiceSeriesProgress) ProtoMessage() {}
 
 func (x *VoiceSeriesProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[48]
+	mi := &file_library_v1_library_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3614,7 +3687,7 @@ func (x *VoiceSeriesProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceSeriesProgress.ProtoReflect.Descriptor instead.
 func (*VoiceSeriesProgress) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{48}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *VoiceSeriesProgress) GetName() string {
@@ -3682,7 +3755,7 @@ type VoiceHomeShelf struct {
 
 func (x *VoiceHomeShelf) Reset() {
 	*x = VoiceHomeShelf{}
-	mi := &file_library_v1_library_proto_msgTypes[49]
+	mi := &file_library_v1_library_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3694,7 +3767,7 @@ func (x *VoiceHomeShelf) String() string {
 func (*VoiceHomeShelf) ProtoMessage() {}
 
 func (x *VoiceHomeShelf) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[49]
+	mi := &file_library_v1_library_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3707,7 +3780,7 @@ func (x *VoiceHomeShelf) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceHomeShelf.ProtoReflect.Descriptor instead.
 func (*VoiceHomeShelf) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{49}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *VoiceHomeShelf) GetKind() VoiceHomeShelfKind {
@@ -3786,7 +3859,7 @@ type GetVoiceHomeResponse struct {
 
 func (x *GetVoiceHomeResponse) Reset() {
 	*x = GetVoiceHomeResponse{}
-	mi := &file_library_v1_library_proto_msgTypes[50]
+	mi := &file_library_v1_library_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3798,7 +3871,7 @@ func (x *GetVoiceHomeResponse) String() string {
 func (*GetVoiceHomeResponse) ProtoMessage() {}
 
 func (x *GetVoiceHomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_library_v1_library_proto_msgTypes[50]
+	mi := &file_library_v1_library_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3811,7 +3884,7 @@ func (x *GetVoiceHomeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVoiceHomeResponse.ProtoReflect.Descriptor instead.
 func (*GetVoiceHomeResponse) Descriptor() ([]byte, []int) {
-	return file_library_v1_library_proto_rawDescGZIP(), []int{50}
+	return file_library_v1_library_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetVoiceHomeResponse) GetDate() string {
@@ -3888,17 +3961,22 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x0eFollowResponse\"=\n" +
 	"\x0fUnfollowRequest\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x12\n" +
-	"\x10UnfollowResponse\"\x85\x01\n" +
+	"\x10UnfollowResponse\"n\n" +
+	"\x0eFollowPosition\x120\n" +
+	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12*\n" +
+	"\x05media\x18\x02 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\xb7\x01\n" +
 	"\x12ListFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
 	"\vmedia_types\x18\x04 \x03(\tR\n" +
-	"mediaTypes\"U\n" +
+	"mediaTypes\x120\n" +
+	"\x05after\x18\x05 \x01(\v2\x1a.library.v1.FollowPositionR\x05after\"\x85\x01\n" +
 	"\x13ListFollowsResponse\x12(\n" +
 	"\x05items\x18\x01 \x03(\v2\x12.library.v1.FollowR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"Q\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12.\n" +
+	"\x04last\x18\x03 \x01(\v2\x1a.library.v1.FollowPositionR\x04last\"Q\n" +
 	"\x13CheckFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1b\n" +
@@ -4206,7 +4284,7 @@ func file_library_v1_library_proto_rawDescGZIP() []byte {
 }
 
 var file_library_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_library_v1_library_proto_goTypes = []any{
 	(CollectionKind)(0),                   // 0: library.v1.CollectionKind
 	(VoiceOrder)(0),                       // 1: library.v1.VoiceOrder
@@ -4226,154 +4304,159 @@ var file_library_v1_library_proto_goTypes = []any{
 	(*FollowResponse)(nil),                // 15: library.v1.FollowResponse
 	(*UnfollowRequest)(nil),               // 16: library.v1.UnfollowRequest
 	(*UnfollowResponse)(nil),              // 17: library.v1.UnfollowResponse
-	(*ListFollowsRequest)(nil),            // 18: library.v1.ListFollowsRequest
-	(*ListFollowsResponse)(nil),           // 19: library.v1.ListFollowsResponse
-	(*CheckFollowsRequest)(nil),           // 20: library.v1.CheckFollowsRequest
-	(*CheckFollowsResponse)(nil),          // 21: library.v1.CheckFollowsResponse
-	(*ListFollowUpdatesRequest)(nil),      // 22: library.v1.ListFollowUpdatesRequest
-	(*ListFollowUpdatesResponse)(nil),     // 23: library.v1.ListFollowUpdatesResponse
-	(*Collection)(nil),                    // 24: library.v1.Collection
-	(*ListCollectionsRequest)(nil),        // 25: library.v1.ListCollectionsRequest
-	(*ListCollectionsResponse)(nil),       // 26: library.v1.ListCollectionsResponse
-	(*CreateCollectionRequest)(nil),       // 27: library.v1.CreateCollectionRequest
-	(*CreateCollectionResponse)(nil),      // 28: library.v1.CreateCollectionResponse
-	(*CollectionItemPosition)(nil),        // 29: library.v1.CollectionItemPosition
-	(*GetCollectionRequest)(nil),          // 30: library.v1.GetCollectionRequest
-	(*GetCollectionResponse)(nil),         // 31: library.v1.GetCollectionResponse
-	(*UpdateCollectionRequest)(nil),       // 32: library.v1.UpdateCollectionRequest
-	(*UpdateCollectionResponse)(nil),      // 33: library.v1.UpdateCollectionResponse
-	(*DeleteCollectionRequest)(nil),       // 34: library.v1.DeleteCollectionRequest
-	(*DeleteCollectionResponse)(nil),      // 35: library.v1.DeleteCollectionResponse
-	(*AddItemRequest)(nil),                // 36: library.v1.AddItemRequest
-	(*AddItemResponse)(nil),               // 37: library.v1.AddItemResponse
-	(*RemoveItemRequest)(nil),             // 38: library.v1.RemoveItemRequest
-	(*RemoveItemResponse)(nil),            // 39: library.v1.RemoveItemResponse
-	(*VoiceFilter)(nil),                   // 40: library.v1.VoiceFilter
-	(*QueryVoicesRequest)(nil),            // 41: library.v1.QueryVoicesRequest
-	(*VoiceItem)(nil),                     // 42: library.v1.VoiceItem
-	(*QueryVoicesResponse)(nil),           // 43: library.v1.QueryVoicesResponse
-	(*GetVoiceFilterOptionsRequest)(nil),  // 44: library.v1.GetVoiceFilterOptionsRequest
-	(*VoiceTagCount)(nil),                 // 45: library.v1.VoiceTagCount
-	(*VoiceAuthorCount)(nil),              // 46: library.v1.VoiceAuthorCount
-	(*VoiceSeriesKindCount)(nil),          // 47: library.v1.VoiceSeriesKindCount
-	(*VoiceListenStatusCount)(nil),        // 48: library.v1.VoiceListenStatusCount
-	(*VoiceRatingRangeCount)(nil),         // 49: library.v1.VoiceRatingRangeCount
-	(*VoiceDurationRangeOption)(nil),      // 50: library.v1.VoiceDurationRangeOption
-	(*GetVoiceFilterOptionsResponse)(nil), // 51: library.v1.GetVoiceFilterOptionsResponse
-	(*GetVoiceHomeRequest)(nil),           // 52: library.v1.GetVoiceHomeRequest
-	(*VoiceTodayItem)(nil),                // 53: library.v1.VoiceTodayItem
-	(*VoiceTodayBatch)(nil),               // 54: library.v1.VoiceTodayBatch
-	(*VoiceQueryTarget)(nil),              // 55: library.v1.VoiceQueryTarget
-	(*VoiceHomeTarget)(nil),               // 56: library.v1.VoiceHomeTarget
-	(*VoiceContinue)(nil),                 // 57: library.v1.VoiceContinue
-	(*VoiceHomeEntry)(nil),                // 58: library.v1.VoiceHomeEntry
-	(*VoiceSeriesProgress)(nil),           // 59: library.v1.VoiceSeriesProgress
-	(*VoiceHomeShelf)(nil),                // 60: library.v1.VoiceHomeShelf
-	(*GetVoiceHomeResponse)(nil),          // 61: library.v1.GetVoiceHomeResponse
-	(*timestamppb.Timestamp)(nil),         // 62: google.protobuf.Timestamp
-	(*v1.EpisodeProgress)(nil),            // 63: history.v1.EpisodeProgress
+	(*FollowPosition)(nil),                // 18: library.v1.FollowPosition
+	(*ListFollowsRequest)(nil),            // 19: library.v1.ListFollowsRequest
+	(*ListFollowsResponse)(nil),           // 20: library.v1.ListFollowsResponse
+	(*CheckFollowsRequest)(nil),           // 21: library.v1.CheckFollowsRequest
+	(*CheckFollowsResponse)(nil),          // 22: library.v1.CheckFollowsResponse
+	(*ListFollowUpdatesRequest)(nil),      // 23: library.v1.ListFollowUpdatesRequest
+	(*ListFollowUpdatesResponse)(nil),     // 24: library.v1.ListFollowUpdatesResponse
+	(*Collection)(nil),                    // 25: library.v1.Collection
+	(*ListCollectionsRequest)(nil),        // 26: library.v1.ListCollectionsRequest
+	(*ListCollectionsResponse)(nil),       // 27: library.v1.ListCollectionsResponse
+	(*CreateCollectionRequest)(nil),       // 28: library.v1.CreateCollectionRequest
+	(*CreateCollectionResponse)(nil),      // 29: library.v1.CreateCollectionResponse
+	(*CollectionItemPosition)(nil),        // 30: library.v1.CollectionItemPosition
+	(*GetCollectionRequest)(nil),          // 31: library.v1.GetCollectionRequest
+	(*GetCollectionResponse)(nil),         // 32: library.v1.GetCollectionResponse
+	(*UpdateCollectionRequest)(nil),       // 33: library.v1.UpdateCollectionRequest
+	(*UpdateCollectionResponse)(nil),      // 34: library.v1.UpdateCollectionResponse
+	(*DeleteCollectionRequest)(nil),       // 35: library.v1.DeleteCollectionRequest
+	(*DeleteCollectionResponse)(nil),      // 36: library.v1.DeleteCollectionResponse
+	(*AddItemRequest)(nil),                // 37: library.v1.AddItemRequest
+	(*AddItemResponse)(nil),               // 38: library.v1.AddItemResponse
+	(*RemoveItemRequest)(nil),             // 39: library.v1.RemoveItemRequest
+	(*RemoveItemResponse)(nil),            // 40: library.v1.RemoveItemResponse
+	(*VoiceFilter)(nil),                   // 41: library.v1.VoiceFilter
+	(*QueryVoicesRequest)(nil),            // 42: library.v1.QueryVoicesRequest
+	(*VoiceItem)(nil),                     // 43: library.v1.VoiceItem
+	(*QueryVoicesResponse)(nil),           // 44: library.v1.QueryVoicesResponse
+	(*GetVoiceFilterOptionsRequest)(nil),  // 45: library.v1.GetVoiceFilterOptionsRequest
+	(*VoiceTagCount)(nil),                 // 46: library.v1.VoiceTagCount
+	(*VoiceAuthorCount)(nil),              // 47: library.v1.VoiceAuthorCount
+	(*VoiceSeriesKindCount)(nil),          // 48: library.v1.VoiceSeriesKindCount
+	(*VoiceListenStatusCount)(nil),        // 49: library.v1.VoiceListenStatusCount
+	(*VoiceRatingRangeCount)(nil),         // 50: library.v1.VoiceRatingRangeCount
+	(*VoiceDurationRangeOption)(nil),      // 51: library.v1.VoiceDurationRangeOption
+	(*GetVoiceFilterOptionsResponse)(nil), // 52: library.v1.GetVoiceFilterOptionsResponse
+	(*GetVoiceHomeRequest)(nil),           // 53: library.v1.GetVoiceHomeRequest
+	(*VoiceTodayItem)(nil),                // 54: library.v1.VoiceTodayItem
+	(*VoiceTodayBatch)(nil),               // 55: library.v1.VoiceTodayBatch
+	(*VoiceQueryTarget)(nil),              // 56: library.v1.VoiceQueryTarget
+	(*VoiceHomeTarget)(nil),               // 57: library.v1.VoiceHomeTarget
+	(*VoiceContinue)(nil),                 // 58: library.v1.VoiceContinue
+	(*VoiceHomeEntry)(nil),                // 59: library.v1.VoiceHomeEntry
+	(*VoiceSeriesProgress)(nil),           // 60: library.v1.VoiceSeriesProgress
+	(*VoiceHomeShelf)(nil),                // 61: library.v1.VoiceHomeShelf
+	(*GetVoiceHomeResponse)(nil),          // 62: library.v1.GetVoiceHomeResponse
+	(*timestamppb.Timestamp)(nil),         // 63: google.protobuf.Timestamp
+	(*v1.EpisodeProgress)(nil),            // 64: history.v1.EpisodeProgress
 }
 var file_library_v1_library_proto_depIdxs = []int32{
 	11, // 0: library.v1.Follow.media:type_name -> library.v1.MediaRef
-	62, // 1: library.v1.Follow.since:type_name -> google.protobuf.Timestamp
+	63, // 1: library.v1.Follow.since:type_name -> google.protobuf.Timestamp
 	11, // 2: library.v1.FollowUpdate.media:type_name -> library.v1.MediaRef
-	62, // 3: library.v1.FollowUpdate.latest_at:type_name -> google.protobuf.Timestamp
+	63, // 3: library.v1.FollowUpdate.latest_at:type_name -> google.protobuf.Timestamp
 	11, // 4: library.v1.FollowRequest.media:type_name -> library.v1.MediaRef
 	11, // 5: library.v1.UnfollowRequest.media:type_name -> library.v1.MediaRef
-	12, // 6: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
-	13, // 7: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
-	0,  // 8: library.v1.Collection.kind:type_name -> library.v1.CollectionKind
-	11, // 9: library.v1.Collection.preview:type_name -> library.v1.MediaRef
-	62, // 10: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
-	11, // 11: library.v1.ListCollectionsRequest.contains_media:type_name -> library.v1.MediaRef
-	24, // 12: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
-	24, // 13: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
-	62, // 14: library.v1.CollectionItemPosition.added_at:type_name -> google.protobuf.Timestamp
-	11, // 15: library.v1.CollectionItemPosition.media:type_name -> library.v1.MediaRef
-	29, // 16: library.v1.GetCollectionRequest.after:type_name -> library.v1.CollectionItemPosition
-	24, // 17: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
-	11, // 18: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
-	29, // 19: library.v1.GetCollectionResponse.last:type_name -> library.v1.CollectionItemPosition
-	24, // 20: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
-	11, // 21: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
-	11, // 22: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
-	2,  // 23: library.v1.VoiceFilter.series_kind:type_name -> library.v1.VoiceSeriesKind
-	3,  // 24: library.v1.VoiceFilter.listen_status:type_name -> library.v1.VoiceListenStatus
-	4,  // 25: library.v1.VoiceFilter.rating:type_name -> library.v1.VoiceRatingRange
-	5,  // 26: library.v1.VoiceFilter.duration:type_name -> library.v1.VoiceDurationRange
-	5,  // 27: library.v1.VoiceFilter.durations:type_name -> library.v1.VoiceDurationRange
-	40, // 28: library.v1.QueryVoicesRequest.filter:type_name -> library.v1.VoiceFilter
-	1,  // 29: library.v1.QueryVoicesRequest.order:type_name -> library.v1.VoiceOrder
-	63, // 30: library.v1.VoiceItem.progress:type_name -> history.v1.EpisodeProgress
-	42, // 31: library.v1.QueryVoicesResponse.items:type_name -> library.v1.VoiceItem
-	1,  // 32: library.v1.QueryVoicesResponse.order:type_name -> library.v1.VoiceOrder
-	2,  // 33: library.v1.VoiceSeriesKindCount.kind:type_name -> library.v1.VoiceSeriesKind
-	3,  // 34: library.v1.VoiceListenStatusCount.status:type_name -> library.v1.VoiceListenStatus
-	4,  // 35: library.v1.VoiceRatingRangeCount.range:type_name -> library.v1.VoiceRatingRange
-	5,  // 36: library.v1.VoiceDurationRangeOption.range:type_name -> library.v1.VoiceDurationRange
-	1,  // 37: library.v1.GetVoiceFilterOptionsResponse.orders:type_name -> library.v1.VoiceOrder
-	45, // 38: library.v1.GetVoiceFilterOptionsResponse.tags:type_name -> library.v1.VoiceTagCount
-	46, // 39: library.v1.GetVoiceFilterOptionsResponse.authors:type_name -> library.v1.VoiceAuthorCount
-	47, // 40: library.v1.GetVoiceFilterOptionsResponse.series_kinds:type_name -> library.v1.VoiceSeriesKindCount
-	48, // 41: library.v1.GetVoiceFilterOptionsResponse.listen_statuses:type_name -> library.v1.VoiceListenStatusCount
-	49, // 42: library.v1.GetVoiceFilterOptionsResponse.ratings:type_name -> library.v1.VoiceRatingRangeCount
-	50, // 43: library.v1.GetVoiceFilterOptionsResponse.durations:type_name -> library.v1.VoiceDurationRangeOption
-	42, // 44: library.v1.VoiceTodayItem.item:type_name -> library.v1.VoiceItem
-	6,  // 45: library.v1.VoiceTodayItem.reason:type_name -> library.v1.VoiceTodayReason
-	53, // 46: library.v1.VoiceTodayBatch.items:type_name -> library.v1.VoiceTodayItem
-	40, // 47: library.v1.VoiceQueryTarget.filter:type_name -> library.v1.VoiceFilter
-	1,  // 48: library.v1.VoiceQueryTarget.order:type_name -> library.v1.VoiceOrder
-	7,  // 49: library.v1.VoiceHomeTarget.kind:type_name -> library.v1.VoiceHomeTargetKind
-	55, // 50: library.v1.VoiceHomeTarget.query:type_name -> library.v1.VoiceQueryTarget
-	8,  // 51: library.v1.VoiceHomeTarget.picker:type_name -> library.v1.VoiceHomePicker
-	42, // 52: library.v1.VoiceContinue.items:type_name -> library.v1.VoiceItem
-	55, // 53: library.v1.VoiceContinue.all:type_name -> library.v1.VoiceQueryTarget
-	9,  // 54: library.v1.VoiceHomeEntry.key:type_name -> library.v1.VoiceHomeEntryKey
-	56, // 55: library.v1.VoiceHomeEntry.target:type_name -> library.v1.VoiceHomeTarget
-	42, // 56: library.v1.VoiceSeriesProgress.episodes:type_name -> library.v1.VoiceItem
-	10, // 57: library.v1.VoiceHomeShelf.kind:type_name -> library.v1.VoiceHomeShelfKind
-	42, // 58: library.v1.VoiceHomeShelf.items:type_name -> library.v1.VoiceItem
-	59, // 59: library.v1.VoiceHomeShelf.series:type_name -> library.v1.VoiceSeriesProgress
-	56, // 60: library.v1.VoiceHomeShelf.all:type_name -> library.v1.VoiceHomeTarget
-	54, // 61: library.v1.GetVoiceHomeResponse.today:type_name -> library.v1.VoiceTodayBatch
-	57, // 62: library.v1.GetVoiceHomeResponse.continue_listening:type_name -> library.v1.VoiceContinue
-	58, // 63: library.v1.GetVoiceHomeResponse.entries:type_name -> library.v1.VoiceHomeEntry
-	60, // 64: library.v1.GetVoiceHomeResponse.shelves:type_name -> library.v1.VoiceHomeShelf
-	14, // 65: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
-	16, // 66: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
-	18, // 67: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
-	20, // 68: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
-	22, // 69: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
-	25, // 70: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
-	27, // 71: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
-	30, // 72: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
-	32, // 73: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
-	34, // 74: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
-	36, // 75: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
-	38, // 76: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
-	41, // 77: library.v1.LibraryService.QueryVoices:input_type -> library.v1.QueryVoicesRequest
-	44, // 78: library.v1.LibraryService.GetVoiceFilterOptions:input_type -> library.v1.GetVoiceFilterOptionsRequest
-	52, // 79: library.v1.LibraryService.GetVoiceHome:input_type -> library.v1.GetVoiceHomeRequest
-	15, // 80: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
-	17, // 81: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
-	19, // 82: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
-	21, // 83: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
-	23, // 84: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
-	26, // 85: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
-	28, // 86: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
-	31, // 87: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
-	33, // 88: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
-	35, // 89: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
-	37, // 90: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
-	39, // 91: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
-	43, // 92: library.v1.LibraryService.QueryVoices:output_type -> library.v1.QueryVoicesResponse
-	51, // 93: library.v1.LibraryService.GetVoiceFilterOptions:output_type -> library.v1.GetVoiceFilterOptionsResponse
-	61, // 94: library.v1.LibraryService.GetVoiceHome:output_type -> library.v1.GetVoiceHomeResponse
-	80, // [80:95] is the sub-list for method output_type
-	65, // [65:80] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	63, // 6: library.v1.FollowPosition.since:type_name -> google.protobuf.Timestamp
+	11, // 7: library.v1.FollowPosition.media:type_name -> library.v1.MediaRef
+	18, // 8: library.v1.ListFollowsRequest.after:type_name -> library.v1.FollowPosition
+	12, // 9: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
+	18, // 10: library.v1.ListFollowsResponse.last:type_name -> library.v1.FollowPosition
+	13, // 11: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
+	0,  // 12: library.v1.Collection.kind:type_name -> library.v1.CollectionKind
+	11, // 13: library.v1.Collection.preview:type_name -> library.v1.MediaRef
+	63, // 14: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 15: library.v1.ListCollectionsRequest.contains_media:type_name -> library.v1.MediaRef
+	25, // 16: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
+	25, // 17: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
+	63, // 18: library.v1.CollectionItemPosition.added_at:type_name -> google.protobuf.Timestamp
+	11, // 19: library.v1.CollectionItemPosition.media:type_name -> library.v1.MediaRef
+	30, // 20: library.v1.GetCollectionRequest.after:type_name -> library.v1.CollectionItemPosition
+	25, // 21: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
+	11, // 22: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
+	30, // 23: library.v1.GetCollectionResponse.last:type_name -> library.v1.CollectionItemPosition
+	25, // 24: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
+	11, // 25: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
+	11, // 26: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
+	2,  // 27: library.v1.VoiceFilter.series_kind:type_name -> library.v1.VoiceSeriesKind
+	3,  // 28: library.v1.VoiceFilter.listen_status:type_name -> library.v1.VoiceListenStatus
+	4,  // 29: library.v1.VoiceFilter.rating:type_name -> library.v1.VoiceRatingRange
+	5,  // 30: library.v1.VoiceFilter.duration:type_name -> library.v1.VoiceDurationRange
+	5,  // 31: library.v1.VoiceFilter.durations:type_name -> library.v1.VoiceDurationRange
+	41, // 32: library.v1.QueryVoicesRequest.filter:type_name -> library.v1.VoiceFilter
+	1,  // 33: library.v1.QueryVoicesRequest.order:type_name -> library.v1.VoiceOrder
+	64, // 34: library.v1.VoiceItem.progress:type_name -> history.v1.EpisodeProgress
+	43, // 35: library.v1.QueryVoicesResponse.items:type_name -> library.v1.VoiceItem
+	1,  // 36: library.v1.QueryVoicesResponse.order:type_name -> library.v1.VoiceOrder
+	2,  // 37: library.v1.VoiceSeriesKindCount.kind:type_name -> library.v1.VoiceSeriesKind
+	3,  // 38: library.v1.VoiceListenStatusCount.status:type_name -> library.v1.VoiceListenStatus
+	4,  // 39: library.v1.VoiceRatingRangeCount.range:type_name -> library.v1.VoiceRatingRange
+	5,  // 40: library.v1.VoiceDurationRangeOption.range:type_name -> library.v1.VoiceDurationRange
+	1,  // 41: library.v1.GetVoiceFilterOptionsResponse.orders:type_name -> library.v1.VoiceOrder
+	46, // 42: library.v1.GetVoiceFilterOptionsResponse.tags:type_name -> library.v1.VoiceTagCount
+	47, // 43: library.v1.GetVoiceFilterOptionsResponse.authors:type_name -> library.v1.VoiceAuthorCount
+	48, // 44: library.v1.GetVoiceFilterOptionsResponse.series_kinds:type_name -> library.v1.VoiceSeriesKindCount
+	49, // 45: library.v1.GetVoiceFilterOptionsResponse.listen_statuses:type_name -> library.v1.VoiceListenStatusCount
+	50, // 46: library.v1.GetVoiceFilterOptionsResponse.ratings:type_name -> library.v1.VoiceRatingRangeCount
+	51, // 47: library.v1.GetVoiceFilterOptionsResponse.durations:type_name -> library.v1.VoiceDurationRangeOption
+	43, // 48: library.v1.VoiceTodayItem.item:type_name -> library.v1.VoiceItem
+	6,  // 49: library.v1.VoiceTodayItem.reason:type_name -> library.v1.VoiceTodayReason
+	54, // 50: library.v1.VoiceTodayBatch.items:type_name -> library.v1.VoiceTodayItem
+	41, // 51: library.v1.VoiceQueryTarget.filter:type_name -> library.v1.VoiceFilter
+	1,  // 52: library.v1.VoiceQueryTarget.order:type_name -> library.v1.VoiceOrder
+	7,  // 53: library.v1.VoiceHomeTarget.kind:type_name -> library.v1.VoiceHomeTargetKind
+	56, // 54: library.v1.VoiceHomeTarget.query:type_name -> library.v1.VoiceQueryTarget
+	8,  // 55: library.v1.VoiceHomeTarget.picker:type_name -> library.v1.VoiceHomePicker
+	43, // 56: library.v1.VoiceContinue.items:type_name -> library.v1.VoiceItem
+	56, // 57: library.v1.VoiceContinue.all:type_name -> library.v1.VoiceQueryTarget
+	9,  // 58: library.v1.VoiceHomeEntry.key:type_name -> library.v1.VoiceHomeEntryKey
+	57, // 59: library.v1.VoiceHomeEntry.target:type_name -> library.v1.VoiceHomeTarget
+	43, // 60: library.v1.VoiceSeriesProgress.episodes:type_name -> library.v1.VoiceItem
+	10, // 61: library.v1.VoiceHomeShelf.kind:type_name -> library.v1.VoiceHomeShelfKind
+	43, // 62: library.v1.VoiceHomeShelf.items:type_name -> library.v1.VoiceItem
+	60, // 63: library.v1.VoiceHomeShelf.series:type_name -> library.v1.VoiceSeriesProgress
+	57, // 64: library.v1.VoiceHomeShelf.all:type_name -> library.v1.VoiceHomeTarget
+	55, // 65: library.v1.GetVoiceHomeResponse.today:type_name -> library.v1.VoiceTodayBatch
+	58, // 66: library.v1.GetVoiceHomeResponse.continue_listening:type_name -> library.v1.VoiceContinue
+	59, // 67: library.v1.GetVoiceHomeResponse.entries:type_name -> library.v1.VoiceHomeEntry
+	61, // 68: library.v1.GetVoiceHomeResponse.shelves:type_name -> library.v1.VoiceHomeShelf
+	14, // 69: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
+	16, // 70: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
+	19, // 71: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
+	21, // 72: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
+	23, // 73: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
+	26, // 74: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
+	28, // 75: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
+	31, // 76: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
+	33, // 77: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
+	35, // 78: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
+	37, // 79: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
+	39, // 80: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
+	42, // 81: library.v1.LibraryService.QueryVoices:input_type -> library.v1.QueryVoicesRequest
+	45, // 82: library.v1.LibraryService.GetVoiceFilterOptions:input_type -> library.v1.GetVoiceFilterOptionsRequest
+	53, // 83: library.v1.LibraryService.GetVoiceHome:input_type -> library.v1.GetVoiceHomeRequest
+	15, // 84: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
+	17, // 85: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
+	20, // 86: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
+	22, // 87: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
+	24, // 88: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
+	27, // 89: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
+	29, // 90: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
+	32, // 91: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
+	34, // 92: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
+	36, // 93: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
+	38, // 94: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
+	40, // 95: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
+	44, // 96: library.v1.LibraryService.QueryVoices:output_type -> library.v1.QueryVoicesResponse
+	52, // 97: library.v1.LibraryService.GetVoiceFilterOptions:output_type -> library.v1.GetVoiceFilterOptionsResponse
+	62, // 98: library.v1.LibraryService.GetVoiceHome:output_type -> library.v1.GetVoiceHomeResponse
+	84, // [84:99] is the sub-list for method output_type
+	69, // [69:84] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_library_v1_library_proto_init() }
@@ -4381,17 +4464,17 @@ func file_library_v1_library_proto_init() {
 	if File_library_v1_library_proto != nil {
 		return
 	}
-	file_library_v1_library_proto_msgTypes[13].OneofWrappers = []any{}
-	file_library_v1_library_proto_msgTypes[30].OneofWrappers = []any{}
-	file_library_v1_library_proto_msgTypes[41].OneofWrappers = []any{}
-	file_library_v1_library_proto_msgTypes[44].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[14].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[31].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[42].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[45].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_library_v1_library_proto_rawDesc), len(file_library_v1_library_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   51,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

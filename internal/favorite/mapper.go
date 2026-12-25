@@ -7,6 +7,7 @@ import (
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // ============ Favorite / View → Proto ============
@@ -45,6 +46,25 @@ func pageToProto(p *Page) *favoritev1.Page {
 		Page:     int32(p.Page),
 		PageSize: int32(p.PageSize),
 	}
+}
+
+// positionFromProto 没给为 nil。给了但缺时间的留成零值时间, 由 Valid 挡下 (⛔ 不当成没给)。
+func positionFromProto(p *favoritev1.ListPosition) *listposition.Row {
+	if p == nil {
+		return nil
+	}
+	out := &listposition.Row{ID: p.GetId()}
+	if at := p.GetCreatedAt(); at != nil {
+		out.At = at.AsTime()
+	}
+	return out
+}
+
+func positionToProto(p *listposition.Row) *favoritev1.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &favoritev1.ListPosition{CreatedAt: timestamppb.New(p.At), Id: p.ID}
 }
 
 func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {

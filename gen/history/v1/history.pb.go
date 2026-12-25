@@ -585,6 +585,60 @@ func (x *Page) GetPageSize() int32 {
 	return 0
 }
 
+// ListPosition 一条记录在列表里的位置, 与列表同一个排序键: 播放时间倒序, 同一时刻按记录 id 倒序。
+type ListPosition struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	PlayedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=played_at,json=playedAt,proto3" json:"played_at,omitempty"`
+	// HistoryItem.id (观看记录的 id, ⛔ 不是作品 id)
+	Id            int64 `protobuf:"varint,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPosition) Reset() {
+	*x = ListPosition{}
+	mi := &file_history_v1_history_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPosition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPosition) ProtoMessage() {}
+
+func (x *ListPosition) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPosition.ProtoReflect.Descriptor instead.
+func (*ListPosition) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListPosition) GetPlayedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlayedAt
+	}
+	return nil
+}
+
+func (x *ListPosition) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
 type ListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// mediaType 留空 = 全部类型; 否则必须在白名单里 (internal/history/model.go)
@@ -599,13 +653,18 @@ type ListRequest struct {
 	// 在折叠成每部作品一条【之后】过滤 —— 最近一集已看完的作品整部不出现, 不会退回到更早没看完的那集;
 	// 分页与 total 都只算没看完的。
 	UnfinishedOnly bool `protobuf:"varint,5,opt,name=unfinished_only,json=unfinishedOnly,proto3" json:"unfinished_only,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 可选: 从这个位置的下一条起取 page_size 条 (给上一页响应里的 last), 这时不看 page。
+	// ⭐ 翻页途中又播了哪一部 (它排到最前)、看完了哪一部 (unfinished_only 时它离开列表), 都不影响后面的页;
+	// 按 page 取的会漏掉或重复同样多的几条。
+	// ⚠️ 那一条自己可以已经不在这个位置上。page.total 照旧是全部条数, 不是剩下的条数。
+	After         *ListPosition `protobuf:"bytes,6,opt,name=after,proto3" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[4]
+	mi := &file_history_v1_history_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +676,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[4]
+	mi := &file_history_v1_history_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +689,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{4}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListRequest) GetMediaType() string {
@@ -668,16 +727,25 @@ func (x *ListRequest) GetUnfinishedOnly() bool {
 	return false
 }
 
+func (x *ListRequest) GetAfter() *ListPosition {
+	if x != nil {
+		return x.After
+	}
+	return nil
+}
+
 type ListResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Page  *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 这一页最后一条的位置, 取下一页时放进 after。空页没有。
+	Last          *ListPosition `protobuf:"bytes,2,opt,name=last,proto3" json:"last,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[5]
+	mi := &file_history_v1_history_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -689,7 +757,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[5]
+	mi := &file_history_v1_history_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,12 +770,19 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{5}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListResponse) GetPage() *Page {
 	if x != nil {
 		return x.Page
+	}
+	return nil
+}
+
+func (x *ListResponse) GetLast() *ListPosition {
+	if x != nil {
+		return x.Last
 	}
 	return nil
 }
@@ -725,7 +800,7 @@ type GetProgressRequest struct {
 
 func (x *GetProgressRequest) Reset() {
 	*x = GetProgressRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[6]
+	mi := &file_history_v1_history_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -737,7 +812,7 @@ func (x *GetProgressRequest) String() string {
 func (*GetProgressRequest) ProtoMessage() {}
 
 func (x *GetProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[6]
+	mi := &file_history_v1_history_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -750,7 +825,7 @@ func (x *GetProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProgressRequest.ProtoReflect.Descriptor instead.
 func (*GetProgressRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{6}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetProgressRequest) GetMediaType() string {
@@ -794,7 +869,7 @@ type GetProgressResponse struct {
 
 func (x *GetProgressResponse) Reset() {
 	*x = GetProgressResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[7]
+	mi := &file_history_v1_history_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +881,7 @@ func (x *GetProgressResponse) String() string {
 func (*GetProgressResponse) ProtoMessage() {}
 
 func (x *GetProgressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[7]
+	mi := &file_history_v1_history_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +894,7 @@ func (x *GetProgressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProgressResponse.ProtoReflect.Descriptor instead.
 func (*GetProgressResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{7}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetProgressResponse) GetItem() *HistoryItem {
@@ -854,7 +929,7 @@ type ListProgressByMediaRequest struct {
 
 func (x *ListProgressByMediaRequest) Reset() {
 	*x = ListProgressByMediaRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[8]
+	mi := &file_history_v1_history_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +941,7 @@ func (x *ListProgressByMediaRequest) String() string {
 func (*ListProgressByMediaRequest) ProtoMessage() {}
 
 func (x *ListProgressByMediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[8]
+	mi := &file_history_v1_history_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +954,7 @@ func (x *ListProgressByMediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProgressByMediaRequest.ProtoReflect.Descriptor instead.
 func (*ListProgressByMediaRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{8}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListProgressByMediaRequest) GetMediaType() string {
@@ -909,7 +984,7 @@ type MediaProgress struct {
 
 func (x *MediaProgress) Reset() {
 	*x = MediaProgress{}
-	mi := &file_history_v1_history_proto_msgTypes[9]
+	mi := &file_history_v1_history_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -921,7 +996,7 @@ func (x *MediaProgress) String() string {
 func (*MediaProgress) ProtoMessage() {}
 
 func (x *MediaProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[9]
+	mi := &file_history_v1_history_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -934,7 +1009,7 @@ func (x *MediaProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaProgress.ProtoReflect.Descriptor instead.
 func (*MediaProgress) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{9}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MediaProgress) GetMediaId() int64 {
@@ -970,7 +1045,7 @@ type ListProgressByMediaResponse struct {
 
 func (x *ListProgressByMediaResponse) Reset() {
 	*x = ListProgressByMediaResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[10]
+	mi := &file_history_v1_history_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +1057,7 @@ func (x *ListProgressByMediaResponse) String() string {
 func (*ListProgressByMediaResponse) ProtoMessage() {}
 
 func (x *ListProgressByMediaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[10]
+	mi := &file_history_v1_history_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +1070,7 @@ func (x *ListProgressByMediaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProgressByMediaResponse.ProtoReflect.Descriptor instead.
 func (*ListProgressByMediaResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{10}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListProgressByMediaResponse) GetItems() []*MediaProgress {
@@ -1021,7 +1096,7 @@ type ListProgressByTypeRequest struct {
 
 func (x *ListProgressByTypeRequest) Reset() {
 	*x = ListProgressByTypeRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[11]
+	mi := &file_history_v1_history_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1108,7 @@ func (x *ListProgressByTypeRequest) String() string {
 func (*ListProgressByTypeRequest) ProtoMessage() {}
 
 func (x *ListProgressByTypeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[11]
+	mi := &file_history_v1_history_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1121,7 @@ func (x *ListProgressByTypeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProgressByTypeRequest.ProtoReflect.Descriptor instead.
 func (*ListProgressByTypeRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{11}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListProgressByTypeRequest) GetMediaType() string {
@@ -1069,7 +1144,7 @@ type ListProgressByTypeResponse struct {
 
 func (x *ListProgressByTypeResponse) Reset() {
 	*x = ListProgressByTypeResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[12]
+	mi := &file_history_v1_history_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1156,7 @@ func (x *ListProgressByTypeResponse) String() string {
 func (*ListProgressByTypeResponse) ProtoMessage() {}
 
 func (x *ListProgressByTypeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[12]
+	mi := &file_history_v1_history_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1169,7 @@ func (x *ListProgressByTypeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProgressByTypeResponse.ProtoReflect.Descriptor instead.
 func (*ListProgressByTypeResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{12}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListProgressByTypeResponse) GetItems() []*MediaProgress {
@@ -1121,7 +1196,7 @@ type GetAnimeEpisodeProgressRequest struct {
 
 func (x *GetAnimeEpisodeProgressRequest) Reset() {
 	*x = GetAnimeEpisodeProgressRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[13]
+	mi := &file_history_v1_history_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1208,7 @@ func (x *GetAnimeEpisodeProgressRequest) String() string {
 func (*GetAnimeEpisodeProgressRequest) ProtoMessage() {}
 
 func (x *GetAnimeEpisodeProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[13]
+	mi := &file_history_v1_history_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1221,7 @@ func (x *GetAnimeEpisodeProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnimeEpisodeProgressRequest.ProtoReflect.Descriptor instead.
 func (*GetAnimeEpisodeProgressRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{13}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetAnimeEpisodeProgressRequest) GetAnimeId() int64 {
@@ -1173,7 +1248,7 @@ type GetAnimeEpisodeProgressResponse struct {
 
 func (x *GetAnimeEpisodeProgressResponse) Reset() {
 	*x = GetAnimeEpisodeProgressResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[14]
+	mi := &file_history_v1_history_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1260,7 @@ func (x *GetAnimeEpisodeProgressResponse) String() string {
 func (*GetAnimeEpisodeProgressResponse) ProtoMessage() {}
 
 func (x *GetAnimeEpisodeProgressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[14]
+	mi := &file_history_v1_history_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1273,7 @@ func (x *GetAnimeEpisodeProgressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnimeEpisodeProgressResponse.ProtoReflect.Descriptor instead.
 func (*GetAnimeEpisodeProgressResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{14}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetAnimeEpisodeProgressResponse) GetItem() *HistoryItem {
@@ -1219,7 +1294,7 @@ type RecordPlayRequest struct {
 
 func (x *RecordPlayRequest) Reset() {
 	*x = RecordPlayRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[15]
+	mi := &file_history_v1_history_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1306,7 @@ func (x *RecordPlayRequest) String() string {
 func (*RecordPlayRequest) ProtoMessage() {}
 
 func (x *RecordPlayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[15]
+	mi := &file_history_v1_history_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1319,7 @@ func (x *RecordPlayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordPlayRequest.ProtoReflect.Descriptor instead.
 func (*RecordPlayRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{15}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RecordPlayRequest) GetMediaType() string {
@@ -1276,7 +1351,7 @@ type RecordPlayResponse struct {
 
 func (x *RecordPlayResponse) Reset() {
 	*x = RecordPlayResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[16]
+	mi := &file_history_v1_history_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1363,7 @@ func (x *RecordPlayResponse) String() string {
 func (*RecordPlayResponse) ProtoMessage() {}
 
 func (x *RecordPlayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[16]
+	mi := &file_history_v1_history_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1376,7 @@ func (x *RecordPlayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordPlayResponse.ProtoReflect.Descriptor instead.
 func (*RecordPlayResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{16}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{17}
 }
 
 type UpdateProgressRequest struct {
@@ -1317,7 +1392,7 @@ type UpdateProgressRequest struct {
 
 func (x *UpdateProgressRequest) Reset() {
 	*x = UpdateProgressRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[17]
+	mi := &file_history_v1_history_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1404,7 @@ func (x *UpdateProgressRequest) String() string {
 func (*UpdateProgressRequest) ProtoMessage() {}
 
 func (x *UpdateProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[17]
+	mi := &file_history_v1_history_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1417,7 @@ func (x *UpdateProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProgressRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProgressRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{17}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateProgressRequest) GetMediaType() string {
@@ -1390,7 +1465,7 @@ type UpdateProgressResponse struct {
 
 func (x *UpdateProgressResponse) Reset() {
 	*x = UpdateProgressResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[18]
+	mi := &file_history_v1_history_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1402,7 +1477,7 @@ func (x *UpdateProgressResponse) String() string {
 func (*UpdateProgressResponse) ProtoMessage() {}
 
 func (x *UpdateProgressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[18]
+	mi := &file_history_v1_history_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1415,7 +1490,7 @@ func (x *UpdateProgressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProgressResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProgressResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{18}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateProgressResponse) GetProgressPercent() float64 {
@@ -1454,7 +1529,7 @@ type DiaryEntry struct {
 
 func (x *DiaryEntry) Reset() {
 	*x = DiaryEntry{}
-	mi := &file_history_v1_history_proto_msgTypes[19]
+	mi := &file_history_v1_history_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1541,7 @@ func (x *DiaryEntry) String() string {
 func (*DiaryEntry) ProtoMessage() {}
 
 func (x *DiaryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[19]
+	mi := &file_history_v1_history_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1554,7 @@ func (x *DiaryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiaryEntry.ProtoReflect.Descriptor instead.
 func (*DiaryEntry) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{19}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DiaryEntry) GetMediaType() string {
@@ -1552,7 +1627,7 @@ type DiaryDay struct {
 
 func (x *DiaryDay) Reset() {
 	*x = DiaryDay{}
-	mi := &file_history_v1_history_proto_msgTypes[20]
+	mi := &file_history_v1_history_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1639,7 @@ func (x *DiaryDay) String() string {
 func (*DiaryDay) ProtoMessage() {}
 
 func (x *DiaryDay) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[20]
+	mi := &file_history_v1_history_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1652,7 @@ func (x *DiaryDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiaryDay.ProtoReflect.Descriptor instead.
 func (*DiaryDay) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{20}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DiaryDay) GetDate() string {
@@ -1624,7 +1699,7 @@ type DiaryByMonthRequest struct {
 
 func (x *DiaryByMonthRequest) Reset() {
 	*x = DiaryByMonthRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[21]
+	mi := &file_history_v1_history_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1636,7 +1711,7 @@ func (x *DiaryByMonthRequest) String() string {
 func (*DiaryByMonthRequest) ProtoMessage() {}
 
 func (x *DiaryByMonthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[21]
+	mi := &file_history_v1_history_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1649,7 +1724,7 @@ func (x *DiaryByMonthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiaryByMonthRequest.ProtoReflect.Descriptor instead.
 func (*DiaryByMonthRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{21}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DiaryByMonthRequest) GetMonth() string {
@@ -1682,7 +1757,7 @@ type DiaryByMonthResponse struct {
 
 func (x *DiaryByMonthResponse) Reset() {
 	*x = DiaryByMonthResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[22]
+	mi := &file_history_v1_history_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +1769,7 @@ func (x *DiaryByMonthResponse) String() string {
 func (*DiaryByMonthResponse) ProtoMessage() {}
 
 func (x *DiaryByMonthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[22]
+	mi := &file_history_v1_history_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +1782,7 @@ func (x *DiaryByMonthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiaryByMonthResponse.ProtoReflect.Descriptor instead.
 func (*DiaryByMonthResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{22}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DiaryByMonthResponse) GetDays() []*DiaryDay {
@@ -1729,7 +1804,7 @@ type DiarySummaryRequest struct {
 
 func (x *DiarySummaryRequest) Reset() {
 	*x = DiarySummaryRequest{}
-	mi := &file_history_v1_history_proto_msgTypes[23]
+	mi := &file_history_v1_history_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1741,7 +1816,7 @@ func (x *DiarySummaryRequest) String() string {
 func (*DiarySummaryRequest) ProtoMessage() {}
 
 func (x *DiarySummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[23]
+	mi := &file_history_v1_history_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1754,7 +1829,7 @@ func (x *DiarySummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiarySummaryRequest.ProtoReflect.Descriptor instead.
 func (*DiarySummaryRequest) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{23}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DiarySummaryRequest) GetMonth() string {
@@ -1789,7 +1864,7 @@ type DayCount struct {
 
 func (x *DayCount) Reset() {
 	*x = DayCount{}
-	mi := &file_history_v1_history_proto_msgTypes[24]
+	mi := &file_history_v1_history_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1801,7 +1876,7 @@ func (x *DayCount) String() string {
 func (*DayCount) ProtoMessage() {}
 
 func (x *DayCount) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[24]
+	mi := &file_history_v1_history_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1814,7 +1889,7 @@ func (x *DayCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DayCount.ProtoReflect.Descriptor instead.
 func (*DayCount) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{24}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DayCount) GetDate() string {
@@ -1850,7 +1925,7 @@ type DiarySummaryResponse struct {
 
 func (x *DiarySummaryResponse) Reset() {
 	*x = DiarySummaryResponse{}
-	mi := &file_history_v1_history_proto_msgTypes[25]
+	mi := &file_history_v1_history_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +1937,7 @@ func (x *DiarySummaryResponse) String() string {
 func (*DiarySummaryResponse) ProtoMessage() {}
 
 func (x *DiarySummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_history_v1_history_proto_msgTypes[25]
+	mi := &file_history_v1_history_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +1950,7 @@ func (x *DiarySummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiarySummaryResponse.ProtoReflect.Descriptor instead.
 func (*DiarySummaryResponse) Descriptor() ([]byte, []int) {
-	return file_history_v1_history_proto_rawDescGZIP(), []int{25}
+	return file_history_v1_history_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DiarySummaryResponse) GetMonth() string {
@@ -2001,7 +2076,10 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\xa7\x01\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"W\n" +
+	"\fListPosition\x127\n" +
+	"\tplayed_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\x03R\x02id\"\xd7\x01\n" +
 	"\vListRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
@@ -2009,9 +2087,11 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
 	"\vmedia_types\x18\x04 \x03(\tR\n" +
 	"mediaTypes\x12'\n" +
-	"\x0funfinished_only\x18\x05 \x01(\bR\x0eunfinishedOnly\"4\n" +
+	"\x0funfinished_only\x18\x05 \x01(\bR\x0eunfinishedOnly\x12.\n" +
+	"\x05after\x18\x06 \x01(\v2\x18.history.v1.ListPositionR\x05after\"b\n" +
 	"\fListResponse\x12$\n" +
-	"\x04page\x18\x01 \x01(\v2\x10.history.v1.PageR\x04page\"y\n" +
+	"\x04page\x18\x01 \x01(\v2\x10.history.v1.PageR\x04page\x12,\n" +
+	"\x04last\x18\x02 \x01(\v2\x18.history.v1.ListPositionR\x04last\"y\n" +
 	"\x12GetProgressRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
@@ -2130,77 +2210,81 @@ func file_history_v1_history_proto_rawDescGZIP() []byte {
 	return file_history_v1_history_proto_rawDescData
 }
 
-var file_history_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_history_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_history_v1_history_proto_goTypes = []any{
 	(*HistoryItem)(nil),                     // 0: history.v1.HistoryItem
 	(*EpisodeProgress)(nil),                 // 1: history.v1.EpisodeProgress
 	(*MediaInfo)(nil),                       // 2: history.v1.MediaInfo
 	(*Page)(nil),                            // 3: history.v1.Page
-	(*ListRequest)(nil),                     // 4: history.v1.ListRequest
-	(*ListResponse)(nil),                    // 5: history.v1.ListResponse
-	(*GetProgressRequest)(nil),              // 6: history.v1.GetProgressRequest
-	(*GetProgressResponse)(nil),             // 7: history.v1.GetProgressResponse
-	(*ListProgressByMediaRequest)(nil),      // 8: history.v1.ListProgressByMediaRequest
-	(*MediaProgress)(nil),                   // 9: history.v1.MediaProgress
-	(*ListProgressByMediaResponse)(nil),     // 10: history.v1.ListProgressByMediaResponse
-	(*ListProgressByTypeRequest)(nil),       // 11: history.v1.ListProgressByTypeRequest
-	(*ListProgressByTypeResponse)(nil),      // 12: history.v1.ListProgressByTypeResponse
-	(*GetAnimeEpisodeProgressRequest)(nil),  // 13: history.v1.GetAnimeEpisodeProgressRequest
-	(*GetAnimeEpisodeProgressResponse)(nil), // 14: history.v1.GetAnimeEpisodeProgressResponse
-	(*RecordPlayRequest)(nil),               // 15: history.v1.RecordPlayRequest
-	(*RecordPlayResponse)(nil),              // 16: history.v1.RecordPlayResponse
-	(*UpdateProgressRequest)(nil),           // 17: history.v1.UpdateProgressRequest
-	(*UpdateProgressResponse)(nil),          // 18: history.v1.UpdateProgressResponse
-	(*DiaryEntry)(nil),                      // 19: history.v1.DiaryEntry
-	(*DiaryDay)(nil),                        // 20: history.v1.DiaryDay
-	(*DiaryByMonthRequest)(nil),             // 21: history.v1.DiaryByMonthRequest
-	(*DiaryByMonthResponse)(nil),            // 22: history.v1.DiaryByMonthResponse
-	(*DiarySummaryRequest)(nil),             // 23: history.v1.DiarySummaryRequest
-	(*DayCount)(nil),                        // 24: history.v1.DayCount
-	(*DiarySummaryResponse)(nil),            // 25: history.v1.DiarySummaryResponse
-	(*timestamppb.Timestamp)(nil),           // 26: google.protobuf.Timestamp
+	(*ListPosition)(nil),                    // 4: history.v1.ListPosition
+	(*ListRequest)(nil),                     // 5: history.v1.ListRequest
+	(*ListResponse)(nil),                    // 6: history.v1.ListResponse
+	(*GetProgressRequest)(nil),              // 7: history.v1.GetProgressRequest
+	(*GetProgressResponse)(nil),             // 8: history.v1.GetProgressResponse
+	(*ListProgressByMediaRequest)(nil),      // 9: history.v1.ListProgressByMediaRequest
+	(*MediaProgress)(nil),                   // 10: history.v1.MediaProgress
+	(*ListProgressByMediaResponse)(nil),     // 11: history.v1.ListProgressByMediaResponse
+	(*ListProgressByTypeRequest)(nil),       // 12: history.v1.ListProgressByTypeRequest
+	(*ListProgressByTypeResponse)(nil),      // 13: history.v1.ListProgressByTypeResponse
+	(*GetAnimeEpisodeProgressRequest)(nil),  // 14: history.v1.GetAnimeEpisodeProgressRequest
+	(*GetAnimeEpisodeProgressResponse)(nil), // 15: history.v1.GetAnimeEpisodeProgressResponse
+	(*RecordPlayRequest)(nil),               // 16: history.v1.RecordPlayRequest
+	(*RecordPlayResponse)(nil),              // 17: history.v1.RecordPlayResponse
+	(*UpdateProgressRequest)(nil),           // 18: history.v1.UpdateProgressRequest
+	(*UpdateProgressResponse)(nil),          // 19: history.v1.UpdateProgressResponse
+	(*DiaryEntry)(nil),                      // 20: history.v1.DiaryEntry
+	(*DiaryDay)(nil),                        // 21: history.v1.DiaryDay
+	(*DiaryByMonthRequest)(nil),             // 22: history.v1.DiaryByMonthRequest
+	(*DiaryByMonthResponse)(nil),            // 23: history.v1.DiaryByMonthResponse
+	(*DiarySummaryRequest)(nil),             // 24: history.v1.DiarySummaryRequest
+	(*DayCount)(nil),                        // 25: history.v1.DayCount
+	(*DiarySummaryResponse)(nil),            // 26: history.v1.DiarySummaryResponse
+	(*timestamppb.Timestamp)(nil),           // 27: google.protobuf.Timestamp
 }
 var file_history_v1_history_proto_depIdxs = []int32{
-	26, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
+	27, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
 	2,  // 1: history.v1.HistoryItem.media_info:type_name -> history.v1.MediaInfo
-	26, // 2: history.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
-	26, // 3: history.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
+	27, // 2: history.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
+	27, // 3: history.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: history.v1.Page.items:type_name -> history.v1.HistoryItem
-	3,  // 5: history.v1.ListResponse.page:type_name -> history.v1.Page
-	0,  // 6: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
-	1,  // 7: history.v1.GetProgressResponse.episodes:type_name -> history.v1.EpisodeProgress
-	1,  // 8: history.v1.MediaProgress.progress:type_name -> history.v1.EpisodeProgress
-	26, // 9: history.v1.MediaProgress.played_at:type_name -> google.protobuf.Timestamp
-	9,  // 10: history.v1.ListProgressByMediaResponse.items:type_name -> history.v1.MediaProgress
-	9,  // 11: history.v1.ListProgressByTypeResponse.items:type_name -> history.v1.MediaProgress
-	0,  // 12: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
-	2,  // 13: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
-	19, // 14: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
-	20, // 15: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
-	24, // 16: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
-	4,  // 17: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
-	6,  // 18: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
-	8,  // 19: history.v1.HistoryService.ListProgressByMedia:input_type -> history.v1.ListProgressByMediaRequest
-	11, // 20: history.v1.HistoryService.ListProgressByType:input_type -> history.v1.ListProgressByTypeRequest
-	13, // 21: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
-	15, // 22: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
-	17, // 23: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
-	21, // 24: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
-	23, // 25: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
-	5,  // 26: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
-	7,  // 27: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
-	10, // 28: history.v1.HistoryService.ListProgressByMedia:output_type -> history.v1.ListProgressByMediaResponse
-	12, // 29: history.v1.HistoryService.ListProgressByType:output_type -> history.v1.ListProgressByTypeResponse
-	14, // 30: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
-	16, // 31: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
-	18, // 32: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
-	22, // 33: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
-	25, // 34: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	27, // 5: history.v1.ListPosition.played_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: history.v1.ListRequest.after:type_name -> history.v1.ListPosition
+	3,  // 7: history.v1.ListResponse.page:type_name -> history.v1.Page
+	4,  // 8: history.v1.ListResponse.last:type_name -> history.v1.ListPosition
+	0,  // 9: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
+	1,  // 10: history.v1.GetProgressResponse.episodes:type_name -> history.v1.EpisodeProgress
+	1,  // 11: history.v1.MediaProgress.progress:type_name -> history.v1.EpisodeProgress
+	27, // 12: history.v1.MediaProgress.played_at:type_name -> google.protobuf.Timestamp
+	10, // 13: history.v1.ListProgressByMediaResponse.items:type_name -> history.v1.MediaProgress
+	10, // 14: history.v1.ListProgressByTypeResponse.items:type_name -> history.v1.MediaProgress
+	0,  // 15: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
+	2,  // 16: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
+	20, // 17: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
+	21, // 18: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
+	25, // 19: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
+	5,  // 20: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
+	7,  // 21: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
+	9,  // 22: history.v1.HistoryService.ListProgressByMedia:input_type -> history.v1.ListProgressByMediaRequest
+	12, // 23: history.v1.HistoryService.ListProgressByType:input_type -> history.v1.ListProgressByTypeRequest
+	14, // 24: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
+	16, // 25: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
+	18, // 26: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
+	22, // 27: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
+	24, // 28: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
+	6,  // 29: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
+	8,  // 30: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
+	11, // 31: history.v1.HistoryService.ListProgressByMedia:output_type -> history.v1.ListProgressByMediaResponse
+	13, // 32: history.v1.HistoryService.ListProgressByType:output_type -> history.v1.ListProgressByTypeResponse
+	15, // 33: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
+	17, // 34: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
+	19, // 35: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
+	23, // 36: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
+	26, // 37: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
+	29, // [29:38] is the sub-list for method output_type
+	20, // [20:29] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_history_v1_history_proto_init() }
@@ -2217,7 +2301,7 @@ func file_history_v1_history_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_history_v1_history_proto_rawDesc), len(file_history_v1_history_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

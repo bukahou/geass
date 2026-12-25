@@ -30,7 +30,7 @@ type stubSvc struct {
 	repo Repository
 }
 
-func (s *stubSvc) GetCollection(ctx context.Context, u binuuid.ID, id int64, types []string, pg ItemPage) (*CollectionDetail, error) {
+func (s *stubSvc) GetCollection(ctx context.Context, u binuuid.ID, id int64, types []string, pg ListPage) (*CollectionDetail, error) {
 	return NewLibraryService(s.repo, nil, nil, s.favs).GetCollection(ctx, u, id, types, pg)
 }
 

@@ -59,12 +59,17 @@ func (a *API) List(ctx context.Context, req *connect.Request[favoritev1.ListRequ
 		return connect.NewResponse(&favoritev1.ListResponse{Page: pageToProto(&Page{Items: nil, Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize())})}), nil
 	}
 
-	page, err := a.svc.List(ctx, userID, filter.Types, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	page, err := a.svc.List(ctx, userID, filter.Types, PageRequest{
+		Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize()), After: positionFromProto(req.Msg.GetAfter()),
+	})
+	if errors.Is(err, ErrBadListPosition) {
+		return nil, invalidArg(err)
+	}
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}
 
-	resp := connect.NewResponse(&favoritev1.ListResponse{Page: pageToProto(page)})
+	resp := connect.NewResponse(&favoritev1.ListResponse{Page: pageToProto(page), Last: positionToProto(page.Last)})
 	return resp, nil
 }
 

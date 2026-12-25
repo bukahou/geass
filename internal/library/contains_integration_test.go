@@ -36,6 +36,9 @@ func newLibraryTestUser(t *testing.T, db *gorm.DB) binuuid.ID {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		if err := db.Where("user_id = ?", id).Delete(&Follow{}).Error; err != nil {
+			t.Errorf("清理在追失败: %v", err)
+		}
 		var ids []int64
 		if err := db.Model(&Collection{}).Where("user_id = ?", id).Pluck("id", &ids).Error; err != nil {
 			t.Errorf("清理: 取片单 id 失败: %v", err)

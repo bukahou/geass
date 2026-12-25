@@ -10,6 +10,7 @@ import (
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 type listOnlyRepo struct {
@@ -17,7 +18,7 @@ type listOnlyRepo struct {
 	rows []*Favorite
 }
 
-func (r listOnlyRepo) ListByUserID(context.Context, binuuid.ID, int, int) ([]*Favorite, int64, error) {
+func (r listOnlyRepo) ListByUserID(context.Context, binuuid.ID, []string, *listposition.Row, int, int) ([]*Favorite, int64, error) {
 	return r.rows, int64(len(r.rows)), nil
 }
 

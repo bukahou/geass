@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // Repository 封装 history 表的数据访问。
@@ -20,7 +21,8 @@ import (
 //   - 排序按 played_at DESC, id DESC (最近播放优先; 同一秒内后写入的优先)
 type Repository interface {
 	// ListLatestPerMedia 每部作品只取最近播放的那一集, 按 filter 过滤后分页; total 是过滤后的作品数。
-	ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error)
+	// after 给了就从那个位置的下一条起取, 不看 offset。
+	ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, after *listposition.Row, offset, limit int) ([]*History, int64, error)
 
 	// GetLatestByUserAndMedia 取某作品最近播放的那一集。
 	GetLatestByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
@@ -63,7 +65,7 @@ const rankWithinMedia = "*, ROW_NUMBER() OVER (PARTITION BY media_type, media_id
 
 // ============ 查询 ============
 
-func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error) {
+func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, after *listposition.Row, offset, limit int) ([]*History, int64, error) {
 	scoped := func() *gorm.DB {
 		q := r.db.WithContext(ctx).Model(&History{}).Where("user_id = ?", userID)
 		if len(filter.MediaTypes) > 0 {
@@ -85,8 +87,12 @@ func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, 
 	if err := latest().Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	if after != nil {
+		offset = 0
+	}
 	var items []*History
-	err := latest().Order(latestFirst).Offset(offset).Limit(limit).Find(&items).Error
+	// 位置比的是折叠后的那一行, 所以也放在外层: 又播过的作品整部排到最前, 不会退回到更早的那一集
+	err := after.RowsAfter(latest(), "played_at").Order(latestFirst).Offset(offset).Limit(limit).Find(&items).Error
 	if err != nil {
 		return nil, 0, err
 	}

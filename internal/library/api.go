@@ -71,19 +71,20 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: []*libraryv1.Follow{}}), nil
 	}
-	rows, total, err := a.svc.ListFollows(ctx, uid, filter.Types,
-		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	list, err := a.svc.ListFollows(ctx, uid, filter.Types, ListPage{
+		Page: int(req.Msg.GetPage()), Size: int(req.Msg.GetPageSize()), After: followPositionFromProto(req.Msg.GetAfter()),
+	})
 	if err != nil {
 		return nil, mapErr(ctx, err)
 	}
-	items := make([]*libraryv1.Follow, 0, len(rows))
-	for _, f := range rows {
+	items := make([]*libraryv1.Follow, 0, len(list.Items))
+	for _, f := range list.Items {
 		items = append(items, &libraryv1.Follow{
 			Media: &libraryv1.MediaRef{MediaType: f.MediaType, MediaId: f.MediaID},
 			Since: timestamppb.New(f.Since),
 		})
 	}
-	return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: items, Total: total}), nil
+	return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: items, Total: list.Total, Last: followPositionToProto(list.Last)}), nil
 }
 
 func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
@@ -189,14 +190,14 @@ func (a *API) GetCollection(ctx context.Context, req *connect.Request[libraryv1.
 		// 给了集合但一类都不认识: 原样下传, 匹配不到任何成员 ⇒ 片单本身照常返回、成员为空 (⛔ 不退化成"不过滤")
 		types = req.Msg.GetMediaTypes()
 	}
-	d, err := a.svc.GetCollection(ctx, uid, req.Msg.GetId(), types, ItemPage{
-		Page: int(req.Msg.GetPage()), Size: int(req.Msg.GetPageSize()), After: positionFromProto(req.Msg.GetAfter()),
+	d, err := a.svc.GetCollection(ctx, uid, req.Msg.GetId(), types, ListPage{
+		Page: int(req.Msg.GetPage()), Size: int(req.Msg.GetPageSize()), After: itemPositionFromProto(req.Msg.GetAfter()),
 	})
 	if err != nil {
 		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.GetCollectionResponse{
-		Collection: collectionToProto(d.View), Items: refsToProto(d.Items), Total: d.Total, Last: positionToProto(d.Last),
+		Collection: collectionToProto(d.View), Items: refsToProto(d.Items), Total: d.Total, Last: itemPositionToProto(d.Last),
 	}), nil
 }
 
@@ -285,7 +286,7 @@ func mapErr(ctx context.Context, err error) error {
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable), errors.Is(err, ErrBadMediaID),
 		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong), errors.Is(err, ErrMediaOutOfTypes),
-		errors.Is(err, ErrBadVoiceQuery), errors.Is(err, ErrBadItemPosition):
+		errors.Is(err, ErrBadVoiceQuery), errors.Is(err, ErrBadItemPosition), errors.Is(err, ErrBadFollowPosition):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	// ⚠️ 未知错误不透出原文 —— DB 报错里可能带表名与 SQL 片段。
