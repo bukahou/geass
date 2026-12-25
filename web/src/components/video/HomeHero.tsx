@@ -16,7 +16,9 @@
  * ⭐ 每 6 秒换下一部; 鼠标停在上面、页面在后台、或系统要求减少动效时不换 (缩略图底边的进度也不走)。
  *   点后面的缩略图换到那一部; 点当前那张进作品页。
  * ⭐ 网页里带着访客那一份 (seed), 打开就看得到。登录的人的「今日一影」按人挑, 不先画访客那部再换掉:
- *   从首帧起就是同样大小的占位 (脚本接手之前靠 bootMarks 写的标记), 取到自己的再画。
+ *   从首帧起就是同样大小的占位 (脚本接手之前靠 bootMarks 写的标记), 接手后画自己的 ——
+ *   今天取到过的本机记着 (rememberedFeatured), 直接画; 没有就等接口。
+ * ⭐ 后台取回的新阵容换上去时, 正在看的那一部还在里面就不动它, 不在了才淡入新的第一部。
  * ⚠️ 始终是深色的 (压暗的图), 浅色外观下也一样; 底边渐隐到 --bbfade。
  */
 import { useEffect, useRef, useState } from "react";
@@ -30,18 +32,33 @@ import { workHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
 import { cardSubtitleParts } from "./cardSubtitle";
 import { fetchFeatured } from "./homeBlocks";
+import { recallFeatured, rememberFeatured } from "./rememberedFeatured";
 import s from "./HomeHero.module.css";
 
 const AUTO_MS = 6000;
 
 export function HomeHero({ seed }: { seed?: Seed<FeaturedItem[]> }) {
   const authed = useAuthStore((st) => st.isAuthenticated);
-  // 登录状态一变就整块换掉、各取各的
-  return authed ? <Lineup key="member" /> : <Lineup key="visitor" seed={seed} />;
+  const userId = useAuthStore((st) => st.user?.id);
+  // 登录状态、账号一变就整块换掉、各取各的
+  return authed ? <MemberLineup key={`member-${userId}`} userId={userId} /> : <Lineup key="visitor" load={() => fetchFeatured()} seed={seed} visitorOnly={!!seed} />;
 }
 
-function Lineup({ seed }: { seed?: Seed<FeaturedItem[]> }) {
-  const { state, reload } = useSection(() => fetchFeatured(), 0, seed);
+/** 登录的人: 先画本机记着的今天那一份, 同时照样取最新的 */
+function MemberLineup({ userId }: { userId?: string }) {
+  const [remembered] = useState(() => (userId ? recallFeatured(userId) : null));
+  const load = async () => {
+    const items = await fetchFeatured();
+    // 等的时候退出了登录: 不再记
+    if (userId && useAuthStore.getState().user?.id === userId) rememberFeatured(userId, items);
+    return items;
+  };
+  // takenAt 0 = 不算新鲜: 只是先画着, 总要再取
+  return <Lineup load={load} seed={remembered ? { data: remembered, takenAt: 0 } : undefined} />;
+}
+
+function Lineup({ load, seed, visitorOnly = false }: { load: () => Promise<FeaturedItem[]>; seed?: Seed<FeaturedItem[]>; visitorOnly?: boolean }) {
+  const { state, reload } = useSection(load, 0, seed);
   if (state.status === "loading") return <section className={cn(s.bb, s.sk)} aria-busy="true" />;
   if (state.status === "failed")
     return (
@@ -52,10 +69,12 @@ function Lineup({ seed }: { seed?: Seed<FeaturedItem[]> }) {
       </section>
     );
   if (state.data.length === 0) return null;
-  // 在后台换来的阵容和现在不一样时从第一张重来 (按张数轮到的位置对不上新的阵容)
-  const lineup = state.data.map(({ card }) => `${card.mediaType}-${card.mediaId}`).join();
-  return <Billboard key={lineup} items={state.data} visitorOnly={!!seed} />;
+  return <Billboard items={state.data} visitorOnly={visitorOnly} />;
 }
+
+const workKey = (card: MediaCard) => `${card.mediaType}-${card.mediaId}`;
+/** 同一部的图换过地址也算换了一张 */
+const sameBackdrop = (a: MediaCard | null, b: MediaCard) => !!a && workKey(a) === workKey(b) && a.backdropUrl === b.backdropUrl && a.coverUrl === b.coverUrl;
 
 /**
  * 底图: 有横版剧照铺满; 只有竖版封面就放大放在右半边。
@@ -79,25 +98,35 @@ function Billboard({ items, visitorOnly }: { items: FeaturedItem[]; visitorOnly:
   const typeLabel = useMediaTypeLabel();
   const reduced = useReducedMotion();
   const router = useRouter();
-  const [current, setCurrent] = useState(0);
+  // 记的是哪一部, 不是第几张: 后台换来的阵容张数、次序都可能不同
+  const [picked, setPicked] = useState(() => workKey(items[0].card));
   const [hover, setHover] = useState(false);
   const [hidden, setHidden] = useState(false);
   const n = items.length;
+  const current = Math.max(0, items.findIndex((x) => workKey(x.card) === picked));
+  const it = items[current];
+  const c = it.card;
+  const shown = workKey(c);
+  // 计时器到点时看的是那一刻的阵容; 后台换来一份时这一张的 6 秒接着算, 不重来
+  const latestItems = useRef(items);
+  useEffect(() => {
+    latestItems.current = items;
+  }, [items]);
 
-  // 两层底图交替: 新的一层淡入、旧的淡出 (layers 存的是第几部)
-  const [layers, setLayers] = useState<[number, number]>([0, -1]);
+  // 两层底图交替: 新的一层淡入、旧的淡出
+  const [layers, setLayers] = useState<[MediaCard | null, MediaCard | null]>([c, null]);
   const [front, setFront] = useState(0);
   const frontRef = useRef(0);
-  const shownRef = useRef(current);
+  const shownRef = useRef(c);
   useEffect(() => {
-    // 第一张一开始就在第一层上, 不用再淡入一遍
-    if (shownRef.current === current) return;
-    shownRef.current = current;
+    // 已经在前面那一层上 (第一张, 或换了阵容但还是这一部): 不用再淡入一遍
+    if (sameBackdrop(shownRef.current, c)) return;
+    shownRef.current = c;
     const next = 1 - frontRef.current;
     frontRef.current = next;
-    setLayers((l) => (next === 0 ? [current, l[1]] : [l[0], current]));
+    setLayers((l) => (next === 0 ? [c, l[1]] : [l[0], c]));
     setFront(next);
-  }, [current]);
+  }, [c]);
 
   // 后台时不换: 回到前台从头计时
   useEffect(() => {
@@ -110,20 +139,22 @@ function Billboard({ items, visitorOnly }: { items: FeaturedItem[]; visitorOnly:
   const auto = !reduced && !hover && !hidden && n > 1;
   useEffect(() => {
     if (!auto) return;
-    const id = window.setTimeout(() => setCurrent((c) => (c + 1) % n), AUTO_MS);
+    const id = window.setTimeout(() => {
+      const list = latestItems.current;
+      const at = list.findIndex((x) => workKey(x.card) === shown);
+      setPicked(workKey(list[(at + 1) % list.length].card));
+    }, AUTO_MS);
     return () => window.clearTimeout(id);
-  }, [auto, current, n]);
+  }, [auto, shown]);
 
-  const it = items[current];
-  const c = it.card;
   const meta = cardSubtitleParts(c, tb).map((x) => x.text);
 
   return (
     <section className={s.bb} data-visitor={visitorOnly || undefined} aria-label={t("featured")} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      {c.coverUrl && <img key={`amb-${current}`} {...imageAttrs(c.coverUrl, SIZES.thumb)} alt="" aria-hidden loading="lazy" decoding="async" fetchPriority="low" className={s.amb} />}
-      {layers.map((idx, i) => (idx >= 0 ? <Backdrop key={`${i}-${idx}`} card={items[idx].card} on={i === front} /> : null))}
+      {c.coverUrl && <img key={`amb-${shown}`} {...imageAttrs(c.coverUrl, SIZES.thumb)} alt="" aria-hidden loading="lazy" decoding="async" fetchPriority="low" className={s.amb} />}
+      {layers.map((card, i) => card && <Backdrop key={`${i}-${workKey(card)}`} card={card} on={i === front} />)}
       <div className={s.in}>
-        <div className={s.tx} key={current}>
+        <div className={s.tx} key={shown}>
           <div className={s.eyebrow}>
             <i aria-hidden />
             {it.kind === "today" ? t("today") : t("newest", { type: typeLabel(c.mediaType) })}
@@ -166,7 +197,7 @@ function Billboard({ items, visitorOnly }: { items: FeaturedItem[]; visitorOnly:
                   aria-label={x.card.title}
                   title={x.card.title}
                   aria-current={i === current}
-                  onClick={() => (i === current ? router.push(workHref(x.card.mediaType, x.card.mediaId)) : setCurrent(i))}
+                  onClick={() => (i === current ? router.push(workHref(x.card.mediaType, x.card.mediaId)) : setPicked(workKey(x.card)))}
                 >
                   {thumb && <img {...imageAttrs(thumb, SIZES.thumb)} alt="" loading="lazy" decoding="async" fetchPriority="low" />}
                 </button>

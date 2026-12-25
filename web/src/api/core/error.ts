@@ -21,6 +21,8 @@
  * 两边都不猜。
  */
 
+import { isAxiosError, isCancel } from "axios";
+
 /** 后端统一错误响应体, 对应 OpenAPI 的 Error schema。 */
 export interface ApiErrorBody {
   code: string;
@@ -33,14 +35,17 @@ export interface ApiErrorBody {
 export class ApiError extends Error {
   readonly code: string;
   readonly traceId?: string;
+  /** HTTP 状态码 */
+  readonly status?: number;
   /** 整个响应体: 个别错误码另带明细 (如「被别人改过」的是哪几项), 由认得它的调用方取 */
   readonly body: ApiErrorBody;
 
-  constructor(body: ApiErrorBody) {
+  constructor(body: ApiErrorBody, status?: number) {
     super(body.message);
     this.name = "ApiError";
     this.code = body.code;
     this.traceId = body.traceId;
+    this.status = status;
     this.body = body;
   }
 }
@@ -48,6 +53,13 @@ export class ApiError extends Error {
 /** 后端说「太频繁, 过会儿再试」(429)。⛔ 收到它不要自动重试, 那只会一直被拦。 */
 export function isTooManyRequests(error: unknown): boolean {
   return error instanceof ApiError && error.code === "too_many_requests";
+}
+
+/** 过一会儿再发一次可能就好的失败: 没连上 (断网、超时) 或服务端出错 (5xx)。4xx 是这个请求本身不行, 再发也一样。 */
+export function isTransient(error: unknown): boolean {
+  if (error instanceof ApiError) return (error.status ?? 0) >= 500;
+  if (!isAxiosError(error) || isCancel(error)) return false;
+  return error.response ? error.response.status >= 500 : true;
 }
 
 /** 判断一个值是否是后端返回的错误体 —— 拦截器据此把错误响应包成 ApiError 抛出。 */

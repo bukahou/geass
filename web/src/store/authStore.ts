@@ -8,6 +8,7 @@
  *   为了"改动最小"做的兼容, 改版裁定不留兼容层 (2026-09-30)。
  */
 import { registerTokenSink } from "@/api/core/request";
+import { clearAccountStorage } from "@/api/core/accountStorage";
 import { AUTH_STORAGE_KEY } from "@/api/core/authStorageKey";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -78,6 +79,7 @@ export const useAuthStore = create<AuthState>()(
 
       // 登出
       logout: () => {
+        clearAccountStorage();
         set({
           user: null,
           token: null,
