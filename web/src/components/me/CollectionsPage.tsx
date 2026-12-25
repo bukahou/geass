@@ -6,14 +6,18 @@
  * ⭐ 自动片单 (在追 / 收藏) 与手建片单都由后端给出, 顺序照后端 (内置的在前), 前端不区分着拼。
  * ⭐ 拼图用契约给的预览卡 (previewCards, 最多 3 张): 有几张排几张, ⛔ 不画注定空着的格子;
  *   视频优先用横版剧照 (没有就用封面), 音乐用封面。
- * ⚠️ 网页上片单只读 (新建 / 改名 / 删除 / 加入在 App 里做); 手建片单可以在详情里把作品移出。
+ * ⭐ 「新建片单」建好后直接打开那张空片单; 改名、删除、移出作品在片单详情里, 加入作品在作品页上。
  */
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { listCollections } from "@/api/v2/generated/me/me";
+import { createCollection, listCollections } from "@/api/v2/generated/me/me";
 import type { Collection, MissingPart } from "@/api/v2/generated/model";
-import { Badge, MissingNote, SectionEmpty, SectionFailure, SIZES, countWithMissing, hueOf, imageAttrs, useSection, type Refilled, type SectionState } from "@/components/desk";
+import { NameDialog } from "@/components/collections/NameDialog";
+import { toast } from "@/store/toastStore";
+import { Badge, Button, MissingNote, SectionEmpty, SectionFailure, SIZES, countWithMissing, hueOf, imageAttrs, useSection, type Refilled, type SectionState } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useMeHero } from "./meHero";
 import { jstDay } from "./format";
@@ -48,6 +52,7 @@ export function CollectionsPage() {
   const failed = parts.filter((x) => x.state.status === "failed");
   return (
     <div className={s.list}>
+      <NewCollectionBar />
       {parts.map((x) => (
         <MissingNote key={x.domain} parts={x.state.status === "loaded" ? x.state.data.missing : undefined} onRetry={x.refill} />
       ))}
@@ -71,7 +76,35 @@ export function CollectionsPage() {
         <SectionFailure key={x.domain} onRetry={x.reload} />
       ))}
       {both && both.length === 0 && <SectionEmpty>{t("collectionsEmpty")}</SectionEmpty>}
-      <p className={s.fine}>{t("collectionsReadonly")}</p>
+      <p className={s.fine}>{t("collectionsScope")}</p>
+    </div>
+  );
+}
+
+/** 说明 + 「新建片单」: 建好就打开那张空片单 */
+function NewCollectionBar() {
+  const t = useTranslations("me");
+  const tc = useTranslations("collect");
+  const router = useRouter();
+  const [naming, setNaming] = useState(false);
+  async function create(name: string): Promise<string | null> {
+    try {
+      const made = await createCollection({ name });
+      toast(tc("created", { name: made.name }));
+      router.push(`/me/collections/${made.id}`);
+      return null;
+    } catch {
+      return tc("createFailed");
+    }
+  }
+  return (
+    <div className={s.bar}>
+      <p>{t("collectionsHint")}</p>
+      <Button size="sm" variant="pri" onClick={() => setNaming(true)}>
+        <Plus />
+        {tc("new")}
+      </Button>
+      {naming && <NameDialog title={tc("new")} submitLabel={tc("create")} onSubmit={create} onClose={() => setNaming(false)} />}
     </div>
   );
 }

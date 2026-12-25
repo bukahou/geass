@@ -8,6 +8,7 @@
  *   │ │(按 id)│  作品名                                          │
  *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟 · 有声剧         │
  *   │           [▶ 播放（按系列顺序）] [+ 加入播放列表]           │
+ *   │           我的评分 ★★★★☆ 4 星 清除 (后端说能打分才有)          │
  *   └──────────────────────────────────────────────────────┘
  *   同一系列 (行, 本集高亮)                  ┌ 简介 + 题材 ┐
  *   这位作者的其它音声 · 其它相关组 (同题材 …)
@@ -29,7 +30,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { ListPlus, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getVoiceRelated, listVoiceAuthorWorks } from "@/api/v2/generated/browse/browse";
-import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
 import { countPartsText, episodeText } from "./countParts";
 import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
@@ -37,6 +37,7 @@ import { cn } from "@/components/desk/cn";
 import { RowList } from "@/components/browse/VoiceRows";
 import { privateDomain } from "@/components/browse/domains";
 import { Wave } from "@/components/private/heads/PrivateHead";
+import { MyRating } from "@/components/rating/MyRating";
 import { voiceScopeHref } from "@/components/private/voice/voiceScope";
 import { useCrumbs } from "@/components/shell/chrome";
 import { facetHref } from "@/components/shell/routes";
@@ -46,6 +47,7 @@ import { clockText, formatDuration } from "@/components/work/format";
 import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
 import { toast } from "@/store/toastStore";
 import { VoiceArt } from "./VoiceArt";
+import { loadVoiceDetail } from "./voiceDetail";
 import { reportOf, resumeAtOf } from "./voiceResume";
 import s from "./Voice.module.css";
 
@@ -66,7 +68,7 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
     load: detail
       ? undefined
       : async () => {
-          const d = await getMediaDetail("voice", card.mediaId);
+          const d = await loadVoiceDetail(card.mediaId);
           return { src: d.episodes[0]?.url ?? "", description: d.description, report: reportOf(card.mediaId, d.myState), startAt: resumeAtOf(d.myState) };
         },
   };
@@ -76,7 +78,7 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
   const t = useTranslations("voice");
   const tp = useTranslations("private");
   const { state, reload } = useSection(async () => {
-    const [detail, related] = await Promise.all([getMediaDetail("voice", mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
+    const [detail, related] = await Promise.all([loadVoiceDetail(mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
     return { detail, related };
   }, mediaId);
   const title = state.status === "loaded" ? state.data.detail.card.title : undefined;
@@ -196,6 +198,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
               )}
               <WorkActions toggles={toggles} dark />
             </div>
+            <MyRating mediaType="voice" mediaId={card.mediaId} className={s.rate} />
           </div>
         </div>
       </section>

@@ -1,0 +1,14 @@
+/* 新建 / 改名 / 删除 的对话框。⚠️ <dialog> 自己不留内边距 (点在边上会被当成点外面), 留在 .box 上 */
+.dialog { width: 420px; max-width: calc(100vw - 32px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--s1); color: var(--tx); box-shadow: inset 0 0 0 1px var(--line2), 0 30px 90px rgba(0, 0, 0, 0.55); }
+.dialog::backdrop { background: rgba(4, 5, 8, 0.62); animation: fade 0.16s; }
+@keyframes fade { from { opacity: 0; } }
+.box { display: grid; gap: 16px; padding: 26px 26px 22px; }
+.box h2 { margin: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.box p { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--tx2); }
+.field { display: grid; gap: 7px; }
+.field input { background: var(--s2); }
+.field small { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--tx3); }
+.field .over { font-weight: 700; color: var(--danger); }
+@media (prefers-reduced-motion: reduce) {
+  .dialog::backdrop { animation: none; }
+}

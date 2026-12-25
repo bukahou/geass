@@ -147,10 +147,7 @@ func (h *Handler) ListCollections(ctx context.Context, req api.ListCollectionsRe
 		domain = string(*req.Params.Domain)
 	}
 	// ⚠️ 这里没有内容领域参数 —— 本端点的 domain 已被 video / music 占用; 将来要私密片单再另起名字。
-	types, err := collectionTypes(ctx)
-	if err != nil {
-		return nil, err
-	}
+	types := shared.CollectionTypes()
 	contains, err := containsMediaParam(req.Params.MediaType, req.Params.MediaId, types)
 	if err != nil {
 		return nil, err
@@ -191,10 +188,7 @@ func (h *Handler) CreateCollection(ctx context.Context, req api.CreateCollection
 // GetCollection GET /api/v2/me/collections/{id}。
 func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
-	types, err := collectionTypes(ctx)
-	if err != nil {
-		return nil, err
-	}
+	types := shared.CollectionTypes()
 	resp, err := h.lib.GetCollection(ctx, client.NewMediaRequest(ctx,
 		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size, MediaTypes: types}))
 	if err != nil {
@@ -269,16 +263,6 @@ func (h *Handler) RemoveCollectionItem(ctx context.Context, req api.RemoveCollec
 		return nil, err
 	}
 	return api.RemoveCollectionItem204Response{}, nil
-}
-
-// collectionTypes 片单算哪些类型的成员: 只算公开作品。
-// ⭐ 片单的列表 / 详情 / 归属查询都从这里取, 「片单只展示公开作品」只有这一处表达。
-func collectionTypes(ctx context.Context) ([]string, error) {
-	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return pub.Set, nil
 }
 
 // containsMediaParam 片单归属查询的作品 (mediaType + mediaId 一起给; 都不给 = 不查)。

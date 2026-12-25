@@ -5,7 +5,7 @@
  *
  *   ┌ 深色舞台 (背后是封面氛围光) ───────────────────────────┐
  *   │ [ 播放器 (浏览器原生控件) ]              [ 选集 28 ]   │
- *   │ 葬送的芙莉莲  第 9 集 · 断頭台のアウラ   [下一集][在追][收藏][收起播放器] │
+ *   │ 葬送的芙莉莲  第 9 集 · 断頭台のアウラ   [下一集][在追][收藏][加入片单][收起播放器] │
  *   └──────────────────────────────────────────────────────┘
  *
  * ⭐ 播放器是浏览器原生控件 (见 VideoPlayer), ⛔ 不自绘控制条。
@@ -16,6 +16,8 @@ import { ChevronsUp, SkipForward } from "lucide-react";
 import type { MediaDetail } from "@/api/v2/generated/model";
 import { Button, SIZES, imageAttrs } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { CollectButton } from "@/components/collections/CollectButton";
+import type { CollectTarget } from "@/components/collections/useWorkCollections";
 import { EpisodePanel } from "./EpisodePanel";
 import { formatDuration } from "./format";
 import type { Playback } from "./usePlayback";
@@ -28,10 +30,11 @@ interface PlayStageProps {
   detail: MediaDetail;
   pb: Playback;
   toggles: WorkToggles;
+  collect: CollectTarget;
   seen: (num: number) => boolean;
 }
 
-export function PlayStage({ detail, pb, toggles, seen }: PlayStageProps) {
+export function PlayStage({ detail, pb, toggles, collect, seen }: PlayStageProps) {
   const t = useTranslations("work");
   const { card, myState } = detail;
   const { current, next, multi } = pb;
@@ -71,6 +74,7 @@ export function PlayStage({ detail, pb, toggles, seen }: PlayStageProps) {
             </Button>
           )}
           <WorkActions toggles={toggles} dark size="sm" />
+          <CollectButton collect={collect} size="sm" />
           <Button size="sm" className={a.dark} onClick={pb.stop}>
             <ChevronsUp />
             {t("closePlayer")}

@@ -50,6 +50,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 后端说「没有这样东西」(404)。它是稳定的错误码, ⛔ 不比对报错文案。 */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "not_found";
+}
+
 /** 后端说「太频繁, 过会儿再试」(429)。⛔ 收到它不要自动重试, 那只会一直被拦。 */
 export function isTooManyRequests(error: unknown): boolean {
   return error instanceof ApiError && error.code === "too_many_requests";

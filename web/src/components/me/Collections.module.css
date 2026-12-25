@@ -1,5 +1,7 @@
 /* 片单: 一行四张的大卡 (拼图 + 名字 + 件数) */
 .list { margin-top: 30px; display: grid; gap: 18px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.bar p { margin: 0; font-size: 13.5px; color: var(--tx2); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; list-style: none; margin: 0; padding: 0; }
 .card {
   position: relative;
@@ -38,6 +40,7 @@
 
 @media (max-width: 820px) {
   .grid { grid-template-columns: 1fr; gap: 12px; }
+  .bar p { flex-basis: 100%; }
   .ct b { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {

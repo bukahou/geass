@@ -198,7 +198,8 @@
     "removedFromCollection": "已从片单移出「{title}」",
     "removeFailed": "没有移出成功，请再试一次。",
     "unknownDay": "日期未知",
-    "collectionsReadonly": "片单的新建、改名和加入在 App 里做；网页上可以查看，也可以把作品移出手建的片单。",
+    "collectionsHint": "自己建的可以改名、删除；标「自动」的由系统维护。",
+    "collectionsScope": "片单只收公开的作品：动画、电影、剧集和专辑。",
     "auto": "自动",
     "filter": "筛选",
     "favoritesEmpty": "还没有收藏。在作品页点「收藏」，就会出现在这里。",
@@ -231,6 +232,11 @@
     "updatedOn": "{date} 更新",
     "allCollections": "全部片单",
     "collectionEmpty": "这个片单里还没有作品。",
+    "collectionEmptyTitle": "这张片单还是空的",
+    "collectionEmptyHow": "打开一部动画、电影、剧集或一张专辑，点「加入片单」，就会出现在这里。",
+    "goMovies": "去看电影",
+    "goAnime": "去看动画",
+    "goMusic": "去听音乐",
     "privateMineSub": "私密的记录只在这里出现，「我的」里看不到"
   },
   "permission": {
@@ -824,5 +830,51 @@
     "sep": "，",
     "byYear": "按发行年份",
     "sinceNote": "按发行年份 · 最左一柱是 {year} 年以前"
+  },
+  "collect": {
+    "add": "加入片单",
+    "inOne": "已加入片单",
+    "inSome": "已在 {n} 张片单",
+    "close": "关闭",
+    "count": "{n} 件",
+    "none": "还没有片单。起个名字，建好就把这部作品放进去。",
+    "loadFailed": "片单取不到",
+    "loadFailedHint": "网络或服务暂时有问题，再试一次。",
+    "new": "新建片单",
+    "name": "片单名",
+    "nameExample": "例如：周末看",
+    "cancel": "取消",
+    "create": "建好",
+    "createAndAdd": "建好并加入",
+    "tooLong": "名字太长了：{n} 个字，最多 {max} 个。",
+    "done": {
+      "added": "已加入「{name}」",
+      "removed": "已从「{name}」移出",
+      "gone": "「{name}」已经不在了，可能在别处删掉了",
+      "failed": "没有保存成功，已改回去"
+    },
+    "created": "已建好「{name}」",
+    "createdAndAdded": "已建好「{name}」并加入",
+    "createdOnly": "「{name}」已经建好了，但这部作品没有加进去。在上面点它一下再试。",
+    "createFailed": "没有建成，请再试一次。",
+    "rename": "改名",
+    "save": "保存",
+    "renamed": "名字改好了",
+    "renameFailed": "没有改成，请再试一次。",
+    "delete": "删除片单",
+    "deleteTitle": "删除「{name}」？",
+    "deleteText": "只删这张片单。{n, plural, =0 {} other {里面的 {n} 部作品还在片库里，收藏和观看记录也不受影响。}}删了就找不回来了。",
+    "deleted": "片单已删除",
+    "deleteFailed": "没有删成，请再试一次。",
+    "gone": "这张片单已经不在了，可能在别处删掉了"
+  },
+  "rating": {
+    "mine": "我的评分",
+    "stars": "{n} 星",
+    "none": "还没打分",
+    "clear": "清除",
+    "saved": "打了 {n} 星",
+    "cleared": "评分已清除",
+    "failed": "没有保存成功，已改回去"
   }
 }

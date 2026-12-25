@@ -9,7 +9,7 @@
  *   │ │    │  葬送のフリーレン | Frieren: Beyond Journey's End                  │
  *   │ └────┘  「宣传语」                                                         │
  *   │         ★ 8.5 · 2023 年 9 月 29 日 · 28 集 · 已完结 · 1080p               │
- *   │         [▶ 从第 1 集播放] [+ 追番] [♡ 收藏]                              │
+ *   │         [▶ 从第 1 集播放] [+ 追番] [♡ 收藏] [加入片单]                   │
  *   │         不登录就能看。追番、收藏和记住进度要先登录。                       │
  *   └──────────────────────────────────────────────────────────────────────┘
  *
@@ -25,6 +25,8 @@ import { Play, Star } from "lucide-react";
 import type { DetailInfoRow, MediaDetail } from "@/api/v2/generated/model";
 import { Button, DeskCover, SIZES, coverAspect, imageAttrs, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { CollectButton } from "@/components/collections/CollectButton";
+import type { CollectTarget } from "@/components/collections/useWorkCollections";
 import { loginHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
 import {clockText, formatDuration, formatInfoValue, formatReleaseDate } from "./format";
@@ -38,6 +40,7 @@ interface WorkHeroProps {
   detail: MediaDetail;
   pb: Playback;
   toggles: WorkToggles;
+  collect: CollectTarget;
   /** 这一类的浏览页 (窄屏头图里的「现在在哪」) */
   backHref: string;
 }
@@ -66,7 +69,7 @@ function dotted(parts: ReactNode[]): ReactNode[] {
 
 const infoOf = (detail: MediaDetail, key: DetailInfoRow["key"]) => detail.info?.find((r) => r.key === key);
 
-export function WorkHero({ detail, pb, toggles, backHref }: WorkHeroProps) {
+export function WorkHero({ detail, pb, toggles, collect, backHref }: WorkHeroProps) {
   const t = useTranslations("work");
   const locale = useLocale();
   const typeLabel = useMediaTypeLabel();
@@ -161,6 +164,7 @@ export function WorkHero({ detail, pb, toggles, backHref }: WorkHeroProps) {
                 {label}
               </Button>
               <WorkActions toggles={toggles} dark />
+              <CollectButton collect={collect} />
             </div>
             {!authed && (
               <p className={s.hint}>
