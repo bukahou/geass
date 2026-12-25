@@ -37,7 +37,7 @@ type Repository interface {
 	// ---- collection_items ----
 	// ListItems 一页成员与总数。after 给了就从那个位置的下一部起取, 不看 offset。
 	ListItems(ctx context.Context, collectionID int64, types []string, after *ListPosition, offset, limit int) ([]*CollectionItem, int64, error)
-	// PreviewItems 每个片单取前几条, 供列表页画封面堆
+	// PreviewItems 每个片单取前几条, 供列表页画封面堆; 与 ListItems 同一个排序, 封面就是点进去的前几部
 	PreviewItems(ctx context.Context, collectionIDs []int64, perCollection int, types []string) (map[int64][]*CollectionItem, error)
 	CountItems(ctx context.Context, collectionIDs []int64, types []string) (map[int64]int, error)
 	// CollectionsContaining 这些片单里哪些收了 (mediaType, mediaID); 结果只含收了的片单 id。
@@ -189,7 +189,7 @@ func (r *repository) PreviewItems(ctx context.Context, ids []int64, per int, typ
 		if len(types) > 0 {
 			q = q.Where("media_type IN ?", types)
 		}
-		if err := q.Order("added_at DESC").Limit(per).Find(&items).Error; err != nil {
+		if err := q.Order(newestFirst("added_at")).Limit(per).Find(&items).Error; err != nil {
 			return nil, err
 		}
 		out[id] = items
