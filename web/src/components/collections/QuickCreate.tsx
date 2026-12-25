@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/desk";
+import { toast } from "@/store/toastStore";
 import { COLLECTION_NAME_MAX, nameLength, nameProblem, trimName } from "./collectionName";
 import type { CreateOutcome } from "./workCollections";
 import s from "./CollectPanel.module.css";
@@ -33,7 +34,8 @@ export function QuickCreate({ create, onCancel, onMade }: QuickCreateProps) {
     setFailure("");
     const outcome = await create(wanted);
     setBusy(false);
-    if (outcome === "failed") return setFailure(t("createFailed"));
+    // 等的时候面板关掉了: 输入框已经不在, 改用轻提示说
+    if (outcome === "failed") return input.current ? setFailure(t("createFailed")) : toast(t("createFailed"));
     onMade(outcome, wanted);
   }
 
