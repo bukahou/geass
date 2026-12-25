@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 )
@@ -19,9 +18,6 @@ func TestToJWT_键名不变(t *testing.T) {
 	want := map[string]any{"userId": "u1", "username": "tester", "sid": "42"}
 	if got := ToJWT(full()); !maps.Equal(got, want) {
 		t.Errorf("应是 %v, 实际 %v", want, got)
-	}
-	if got := ToLegacy(full()).AsMap(); !maps.Equal(got, want) {
-		t.Errorf("旧格式应是 %v, 实际 %v", want, got)
 	}
 }
 
@@ -48,22 +44,6 @@ func TestFromJWT_没有的与类型不对的留空(t *testing.T) {
 	}
 	if got := FromJWT(nil); got == nil || !proto.Equal(got, &authv1.AccessClaims{}) {
 		t.Errorf("空输入应给空内容, 实际 %v", got)
-	}
-}
-
-func TestPick_有类型的优先_没有时读旧格式(t *testing.T) {
-	legacy, err := structpb.NewStruct(map[string]any{"userId": "旧", "sid": "1", "iat": float64(1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := Pick(full(), legacy); !proto.Equal(got, full()) {
-		t.Errorf("两份都有时应取有类型的, 实际 %v", got)
-	}
-	if got := Pick(nil, legacy); got.GetUserId() != "旧" || got.GetSessionId() != "1" {
-		t.Errorf("只有旧格式时应读旧格式, 实际 %v", got)
-	}
-	if got := Pick(nil, nil); got == nil || got.GetUserId() != "" {
-		t.Errorf("两份都没有时应给空内容, 实际 %v", got)
 	}
 }
 

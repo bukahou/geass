@@ -20,7 +20,6 @@ syntax = "proto3";
 
 package auth.v1;
 
-import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 // ============ Service ============
@@ -60,9 +59,9 @@ message AccessClaims {
 // ============ Sign ============
 
 message SignRequest {
-  // 旧格式 (键名 userId / username / sid)。调用方与 auth 先后换新时两份都写;
-  // auth 只在没有 access_claims 时读它。
-  google.protobuf.Struct claims = 1 [deprecated = true];
+  // 1 曾是无类型的令牌内容 (google.protobuf.Struct), 已由 access_claims 取代
+  reserved 1;
+  reserved "claims";
 
   // TTL (秒), 必须大于 0。有效期由签发方决定, auth 没有默认值。
   int64 ttl_seconds = 2;
@@ -74,8 +73,9 @@ message SignResponse {
   string token = 1;
   google.protobuf.Timestamp issued_at = 2;
   google.protobuf.Timestamp expires_at = 3;
-  // 旧格式: 最终签发的全部 claims (含 iss/iat/exp)。
-  google.protobuf.Struct claims = 4 [deprecated = true];
+  // 4 曾是无类型的令牌内容, 没有调用方读
+  reserved 4;
+  reserved "claims";
 }
 
 // ============ Verify ============
@@ -85,8 +85,9 @@ message VerifyRequest {
 }
 
 message VerifyResponse {
-  // 旧格式: 令牌里的全部 claims (键名同 JWT, 含 iss/iat/exp)。验签方只在没有 access_claims 时读它。
-  google.protobuf.Struct claims = 1 [deprecated = true];
+  // 1 曾是无类型的令牌内容, 已由 access_claims 取代
+  reserved 1;
+  reserved "claims";
   // 秒精度 (JWT 的 iat / exp 就是整秒); 令牌里没有时不带。
   google.protobuf.Timestamp issued_at = 2;
   google.protobuf.Timestamp expires_at = 3;

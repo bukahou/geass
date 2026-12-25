@@ -53,7 +53,6 @@ type Issued struct {
 	Token     string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
-	Claims    map[string]any // 最终签发的完整 claims (含 iss/iat/exp)
 }
 
 // Encode 把 claims 签发为 JWT。
@@ -62,8 +61,6 @@ type Issued struct {
 //   - 删除 caller 传入的 iss / iat / exp / nbf (保留 claims 由本包接管)
 //   - 自动注入 iss = c.issuer / iat = now / exp = now + ttl
 //   - ttl <= 0 报错 (有效期由签发方决定, 这里不兜底)
-//
-// 返回的 Issued.Claims 含完整签发后的 claim set (调用方可直接返回给前端)。
 func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error) {
 	if ttl <= 0 {
 		return nil, errors.New("签发 JWT 必须给出大于 0 的有效期")
@@ -95,7 +92,6 @@ func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error
 		Token:     signed,
 		IssuedAt:  now,
 		ExpiresAt: expiresAt,
-		Claims:    merged,
 	}, nil
 }
 

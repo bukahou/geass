@@ -13,7 +13,6 @@ import (
 
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
-	"github.com/bukahou/geass/pkg/accessclaims"
 )
 
 // 业务错误。
@@ -26,7 +25,7 @@ var (
 
 // VerifyResult 是一张通过验签的 access token。
 type VerifyResult struct {
-	// Claims 令牌的内容。⚠️ 只说明签名是对的, 各项仍可能是空的 (见 auth.v1.AccessClaims)。
+	// Claims 令牌的内容。⚠️ 只说明签名是对的, 各项仍可能是空的 (见 auth.v1.AccessClaims); 整个没有时为 nil, 等于各项都是空的。
 	Claims *authv1.AccessClaims
 	// IssuedAt 签发时间, 整秒。令牌里没有时是零值 —— 早于任何吊销时间, 所以算作已吊销;
 	// ⛔ 不当成刚签发, 否则没有签发时间的令牌就绕过了吊销。
@@ -67,7 +66,7 @@ func (c *authClient) Verify(ctx context.Context, token string) (*VerifyResult, e
 		return nil, err
 	}
 
-	result := &VerifyResult{Claims: accessclaims.Pick(resp.Msg.GetAccessClaims(), resp.Msg.GetClaims())}
+	result := &VerifyResult{Claims: resp.Msg.GetAccessClaims()}
 	if issuedAt := resp.Msg.GetIssuedAt(); issuedAt != nil {
 		result.IssuedAt = issuedAt.AsTime()
 	}

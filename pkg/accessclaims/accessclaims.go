@@ -8,8 +8,6 @@ package accessclaims
 import (
 	"errors"
 
-	"google.golang.org/protobuf/types/known/structpb"
-
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 )
 
@@ -50,26 +48,4 @@ func FromJWT(claims map[string]any) *authv1.AccessClaims {
 		Username:  text(keyUsername),
 		SessionId: text(keySessionID),
 	}
-}
-
-// ============ 旧格式 (无类型的 Struct, 键名与 JWT 相同) ============
-//
-// auth / user / gateway 先后换新, 新旧副本会同时在跑, 所以写的一方两份都写、读的一方两份都认。
-// 三个服务都不会再退回只认 Struct 的版本之后, 这一节与契约里标了 deprecated 的三个字段一起删。
-
-// Pick 取有类型的那份; 对方是旧版、没有它时从旧格式里取。
-func Pick(typed *authv1.AccessClaims, legacy *structpb.Struct) *authv1.AccessClaims {
-	if typed != nil {
-		return typed
-	}
-	return FromJWT(legacy.AsMap())
-}
-
-// ToLegacy 转成旧格式, 给还没换新的 auth 读。
-func ToLegacy(c *authv1.AccessClaims) *structpb.Struct {
-	fields := make(map[string]*structpb.Value, 3)
-	for key, v := range ToJWT(c) {
-		fields[key] = structpb.NewStringValue(v.(string))
-	}
-	return &structpb.Struct{Fields: fields}
 }
