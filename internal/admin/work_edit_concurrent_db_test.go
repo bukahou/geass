@@ -36,13 +36,23 @@ func TestDB_改资料_两个人同时改(t *testing.T) {
 		mu     sync.Mutex
 		saved  int
 		denied int
+		// 第一轮两个人改同一项, 都读完了才开始存: 必有一个被拒绝, 不靠运气撞上
+		bothRead sync.WaitGroup
 	)
+	bothRead.Add(len(people))
 	for i, p := range people {
 		wg.Go(func() {
 			random := rand.New(rand.NewPCG(uint64(i), 11))
 			for n := range 25 {
 				value, id, key := fmt.Sprintf("%d-%d", i, n), ids[random.IntN(3)], []string{"maker", "label"}[random.IntN(2)]
+				if n == 0 {
+					id, key = ids[0], "maker"
+				}
 				form, err := p.svc.Form(context.Background(), workRef{"av", id})
+				if n == 0 {
+					bothRead.Done()
+					bothRead.Wait()
+				}
 				if err != nil {
 					t.Error(err)
 					return
