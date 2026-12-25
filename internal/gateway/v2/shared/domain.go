@@ -54,6 +54,11 @@ func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaTyp
 	if err := RequirePrivate(ctx, private); err != nil {
 		return MeTypeFilter{}, err
 	}
+	return MeTypeFilter{Set: domainTypes(private)}, nil
+}
+
+// domainTypes 一个领域 (公开 / 私密) 里的全部类型, 下游写法, 顺序固定。
+func domainTypes(private bool) []string {
 	set := make([]string, 0, len(allMediaTypes))
 	for _, t := range allMediaTypes {
 		if IsAdultType(t) == private {
@@ -62,5 +67,9 @@ func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaTyp
 			}
 		}
 	}
-	return MeTypeFilter{Set: set}, nil
+	return set
 }
+
+// CollectionTypes 片单算哪些类型的成员: 只算公开作品 (下游写法)。
+// ⭐ 片单的列表 / 详情 / 归属查询, 以及作品页给不给「加入片单」都从这里取, 「片单只展示公开作品」只有这一处表达。
+func CollectionTypes() []string { return domainTypes(false) }

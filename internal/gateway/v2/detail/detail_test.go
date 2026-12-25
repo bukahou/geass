@@ -151,11 +151,16 @@ func Test属性_多值拆开(t *testing.T) {
 type fakeLib struct {
 	libraryv1connect.LibraryServiceClient // 嵌入: 未覆盖的方法被调到就 panic
 	followable                            bool
+	collectable                           bool
+	down                                  bool
 	followed                              []int64
 }
 
 func (f fakeLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
-	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: f.followed, Followable: f.followable}), nil
+	if f.down {
+		return nil, connect.NewError(connect.CodeUnavailable, nil)
+	}
+	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: f.followed, Followable: f.followable, Collectable: f.collectable}), nil
 }
 
 // ⭐ 「能不能追」原样取自 library, ⛔ 网关不再按自己的类型表判断 ——

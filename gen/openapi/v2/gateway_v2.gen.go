@@ -4532,7 +4532,7 @@ type MediaDetail struct {
 	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 	// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate / canCollect 四项 (与人无关): 作品页照常显示「收藏」「追番」「评分」「加入片单」,
 	// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
 	// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
 	// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
@@ -4751,11 +4751,17 @@ type MissingPart struct {
 // MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 // 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate / canCollect 四项 (与人无关): 作品页照常显示「收藏」「追番」「评分」「加入片单」,
 // 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
 // ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
 // ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 type MyMediaState struct {
+	// CanCollect 这部作品能不能「加入片单」: 片单收这一类, 且是公开作品 (片单只展示公开作品, 私密类型一律 false)。
+	// ⭐ 客户端据此决定显不显示「加入片单」按钮, ⛔ 不要自己维护一份类型清单。为 true 时可以带着
+	// mediaType + mediaId 调 GET /me/collections 查它在哪几张片单里。
+	// 访客也带 (点了去登录)。取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
+	CanCollect *bool `json:"canCollect,omitempty"`
+
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 专辑 / 歌曲不可收藏)。
 	// ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
 	// 取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。与 canFollow 同一模式。

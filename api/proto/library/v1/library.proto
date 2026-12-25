@@ -122,6 +122,9 @@ message CheckFollowsResponse {
   // ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
   // ⚠️ 不可追的类型 (电影 / 专辑 / 音声等单集资源, 以及本服务不存的单曲) 【不报错】: 返回 followable=false + 空的 followed_ids。
   bool followable = 2;
+  // 这个类型能不能放进手建片单 (与 AddItem 同一份类型白名单)。同样不需要调用者, 类型不认识时为 false。
+  // ⚠️ 只回答「收不收」; 片单只展示公开作品是网关的规则, 作品页上的「加入片单」要两条都满足。
+  bool collectable = 3;
 }
 
 message ListFollowUpdatesRequest {

@@ -3,6 +3,7 @@ package detail
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -17,7 +18,7 @@ import (
 
 // myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态 + 评分。
 //
-// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏 / 能不能打分」三项 (与人无关, 由 library / favorite 回答),
+// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 收藏 / 打分 / 加入片单」四项 (与人无关, 由 library / favorite 回答),
 // 作品页据此照常显示这些按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited / myRating。
 //
 // ⚠️ 每次调用【都可能失败】, 失败的那一块省略、全都取不到时整个 myState 省略, 而不是给默认值 ——
@@ -48,6 +49,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		canFav       *bool
 		follow       *bool
 		canFol       *bool
+		canCollect   *bool
 		canRate      *bool
 		myRating     *int
 		ratingLevels *[]api.RatingLevel
@@ -88,7 +90,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 			fav = &v
 		}
 	}()
-	// ⭐ 追番态 + 能不能追 —— 作品页的「在追」按钮要靠它们渲染。
+	// ⭐ 追番态 + 能不能追, 以及能不能加入片单 —— 作品页的「在追」「加入片单」按钮要靠它们渲染。
 	//
 	// ⭐ 「哪些类型可追」只问 library (它的业务规则), ⛔ 网关不另抄一份类型清单:
 	//   以前这里有一份, 前端又按自己的理解显示按钮, 结果电影 / AV 上出现了一个点了必报错的「在追」。
@@ -103,6 +105,9 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 			shared.LogDegraded(ctx, "detail.myState.follow", err, "media_type", string(mt), "media_id", id)
 			return
 		}
+		// 片单收不收这一类由 library 说; 片单只展示公开作品 (与片单列表同一个判断), 私密作品加进去也看不到
+		collect := r.Msg.GetCollectable() && slices.Contains(shared.CollectionTypes(), down)
+		canCollect = &collect
 		c := r.Msg.GetFollowable()
 		canFol = &c
 		if c && !visitor {
@@ -176,6 +181,9 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	}
 	if follow != nil {
 		s.IsFollowing = follow
+	}
+	if canCollect != nil {
+		s.CanCollect = canCollect
 	}
 	if canRate != nil {
 		s.CanRate = canRate
