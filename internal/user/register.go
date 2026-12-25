@@ -70,8 +70,6 @@ func Register(mux *http.ServeMux, d Deps) error {
 	// Repository 层
 	userRepo := repository.NewUserRepository(d.DB)
 	sessionRepo := repository.NewSessionRepository(d.DB)
-	settingRepo := repository.NewSettingRepository(d.DB)
-	statsRepo := repository.NewStatsRepository(d.DB)
 	loginRepo := repository.NewLoginRepository(d.DB)
 	identityRepo := repository.NewIdentityRepository(d.DB)
 	permRepo := repository.NewPermissionRepository(d.DB)
@@ -178,7 +176,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
-		userRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
+		userRepo, permRepo, d.PermCache, sessionGuard,
 		passwordGuard, recovery, emailChange,
 	)
 

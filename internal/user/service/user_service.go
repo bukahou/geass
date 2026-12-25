@@ -53,14 +53,6 @@ var (
 	ErrInvalidToken = errors.New("token 无效或已过期")
 )
 
-// LoginHistoryPage 是 ListLoginHistory 的分页返回。
-type LoginHistoryPage struct {
-	Items    []*model.LoginRecord
-	Total    int64
-	Page     int
-	PageSize int
-}
-
 // UserPage 是 ListUsers 的分页返回 (admin)。
 type UserPage struct {
 	Items    []*model.User
@@ -69,7 +61,7 @@ type UserPage struct {
 	PageSize int
 }
 
-// UserService 是用户管理 / 偏好 / 统计 / 邮件 / 管理后台业务层。
+// UserService 是用户管理 / Session / 邮件 / 管理后台业务层。
 type UserService interface {
 	// 基础信息
 	GetInfo(ctx context.Context, userID binuuid.ID) (*model.User, error)
@@ -96,14 +88,6 @@ type UserService interface {
 	RevokeSession(ctx context.Context, userID binuuid.ID, sessionID int64) error
 	RevokeOtherSessions(ctx context.Context, userID binuuid.ID, currentSessionID string) (int, error)
 
-	// 偏好
-	GetSettings(ctx context.Context, userID binuuid.ID) (*model.Setting, error)
-	UpdateSettings(ctx context.Context, userID binuuid.ID, s *model.Setting) (*model.Setting, error)
-
-	// 统计 & 审计
-	GetStats(ctx context.Context, userID binuuid.ID) (*model.Stats, error)
-	ListLoginHistory(ctx context.Context, userID binuuid.ID, page, pageSize int) (*LoginHistoryPage, error)
-
 	// 邮箱验证
 	// RequestEmailChange / ConfirmEmailChange 改邮箱 (批次四 ⑩, 18.5.1)。
 	// 旧的 SendVerifyEmail / VerifyEmail 已并入 (用户裁决 D6)。
@@ -127,18 +111,12 @@ type userService struct {
 	recovery    *localauth.RecoveryGuard
 	emailChange *localauth.EmailChangeGuard
 	*permissionCache
-	userRepo    repository.UserRepository
-	settingRepo repository.SettingRepository
-	statsRepo   repository.StatsRepository
-	loginRepo   repository.LoginRepository
+	userRepo repository.UserRepository
 }
 
 // NewUserService 工厂构造。
 func NewUserService(
 	userRepo repository.UserRepository,
-	settingRepo repository.SettingRepository,
-	statsRepo repository.StatsRepository,
-	loginRepo repository.LoginRepository,
 	permRepo repository.PermissionRepository,
 	permCache cache.Cache,
 	sessions *localauth.SessionGuard,
@@ -150,9 +128,6 @@ func NewUserService(
 		permissionCache: &permissionCache{repo: permRepo, cache: permCache},
 
 		userRepo:      userRepo,
-		settingRepo:   settingRepo,
-		statsRepo:     statsRepo,
-		loginRepo:     loginRepo,
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
 		recovery:      recovery,
@@ -270,74 +245,6 @@ func (s *userService) RevokeOtherSessions(ctx context.Context, userID binuuid.ID
 		return 0, ErrNoCurrentSession
 	}
 	return s.sessions.RevokeOthers(ctx, userID.String(), currentSessionID)
-}
-
-// ============ 偏好 ============
-
-func (s *userService) GetSettings(ctx context.Context, userID binuuid.ID) (*model.Setting, error) {
-	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if !saved {
-		// lazy: 返默认值, 不强制 insert
-		return model.DefaultSetting(userID), nil
-	}
-	return setting, nil
-}
-
-func (s *userService) UpdateSettings(ctx context.Context, userID binuuid.ID, in *model.Setting) (*model.Setting, error) {
-	in.UserID = userID // 强制覆盖, 防止 caller 改别人的
-	if err := s.settingRepo.Upsert(ctx, in); err != nil {
-		return nil, err
-	}
-	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if !saved {
-		return nil, errors.New("偏好写入后读不到")
-	}
-	return setting, nil
-}
-
-// ============ 统计 & 审计 ============
-
-func (s *userService) GetStats(ctx context.Context, userID binuuid.ID) (*model.Stats, error) {
-	stats, found, err := s.statsRepo.FindByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return model.DefaultStats(userID), nil
-	}
-	return stats, nil
-}
-
-func (s *userService) ListLoginHistory(ctx context.Context, userID binuuid.ID, page, pageSize int) (*LoginHistoryPage, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 20
-	}
-	// 单页上限: 登录记录按页翻看; 更大的请求按上限取, 不报错
-	if pageSize > 100 {
-		pageSize = 100
-	}
-	offset := (page - 1) * pageSize
-
-	items, total, err := s.loginRepo.ListByUserID(ctx, userID, offset, pageSize)
-	if err != nil {
-		return nil, err
-	}
-
-	return &LoginHistoryPage{
-		Items:    items,
-		Total:    total,
-		Page:     page,
-		PageSize: pageSize,
-	}, nil
 }
 
 // ============ 内部辅助 ============

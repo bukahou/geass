@@ -40,24 +40,6 @@ func (r *missingIdentity) CreateFederatedUser(context.Context, *model.User, *mod
 	return errStorageDown // 走到建号就够了, 不往下签发
 }
 
-type missingSettings struct {
-	repository.SettingRepository
-	err error
-}
-
-func (r missingSettings) FindByUserID(context.Context, binuuid.ID) (*model.Setting, bool, error) {
-	return nil, false, r.err
-}
-
-type missingStats struct {
-	repository.StatsRepository
-	err error
-}
-
-func (r missingStats) FindByUserID(context.Context, binuuid.ID) (*model.Stats, bool, error) {
-	return nil, false, r.err
-}
-
 // ⭐ ErrUserNotFound 是 gorm.ErrRecordNotFound 的一种, 文案原样给调用方看。
 func Test没有这个用户_两种认法都认得(t *testing.T) {
 	if !errors.Is(ErrUserNotFound, gorm.ErrRecordNotFound) || ErrUserNotFound.Error() != "用户不存在" {
@@ -97,25 +79,6 @@ func Test第三方登录_关联没查成不建号(t *testing.T) {
 		if !errors.Is(err, errStorageDown) || ids.created != c.created {
 			t.Errorf("关联查询返回 %v: 应建号 %d 次, 实际 %d 次 err=%v", c.err, c.created, ids.created, err)
 		}
-	}
-}
-
-// ⭐ 没存过偏好 / 没有统计 → 默认值; 没查成 → 错误, ⛔ 不拿默认值顶上 (用户会看到自己的设置「被重置了」)。
-func Test偏好与统计_没有用默认值_没查成报错(t *testing.T) {
-	ctx, id := context.Background(), binuuid.ID{}
-	ok := &userService{settingRepo: missingSettings{}, statsRepo: missingStats{}}
-	if s, err := ok.GetSettings(ctx, id); err != nil || s == nil || s.Language != model.DefaultSetting(id).Language {
-		t.Errorf("没存过偏好应给默认值, 实际 %+v err=%v", s, err)
-	}
-	if s, err := ok.GetStats(ctx, id); err != nil || s == nil {
-		t.Errorf("没有统计应给零值, 实际 %+v err=%v", s, err)
-	}
-	down := &userService{settingRepo: missingSettings{err: errStorageDown}, statsRepo: missingStats{err: errStorageDown}}
-	if s, err := down.GetSettings(ctx, id); !errors.Is(err, errStorageDown) {
-		t.Errorf("偏好没查成应报错, 实际 %+v err=%v", s, err)
-	}
-	if s, err := down.GetStats(ctx, id); !errors.Is(err, errStorageDown) {
-		t.Errorf("统计没查成应报错, 实际 %+v err=%v", s, err)
 	}
 }
 
