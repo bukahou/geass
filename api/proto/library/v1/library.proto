@@ -188,17 +188,29 @@ message ListCollectionsResponse {
 message CreateCollectionRequest { string name = 1; }
 message CreateCollectionResponse { Collection collection = 1; }
 
+// CollectionItemPosition 手建片单里一个成员在列表中的位置, 与列表同一个排序键: 加入时间倒序、类型、作品 id。
+message CollectionItemPosition {
+  google.protobuf.Timestamp added_at = 1;
+  MediaRef media = 2;
+}
+
 message GetCollectionRequest {
   int64 id = 1;
   int32 page = 2;
   int32 page_size = 3;
   // 成员按类型集合过滤 (语义同 ListCollectionsRequest.media_types)。空 = 不过滤。
   repeated string media_types = 4;
+  // 可选: 从这个位置的下一部起取 page_size 部 (给上一页响应里的 last), 这时不看 page。
+  // ⭐ 翻页途中移出、加入作品都不影响后面的页; 按 page 取的会漏掉或重复同样多的几部。
+  // ⚠️ 那一部自己可以已经不在片单里。内置片单的成员是算出来的, 没有这个位置, 照旧按 page 取。
+  CollectionItemPosition after = 5;
 }
 message GetCollectionResponse {
   Collection collection = 1;
   repeated MediaRef items = 2;
   int64 total = 3;
+  // 这一页最后一部的位置, 取下一页时放进 after。内置片单与空页没有。
+  CollectionItemPosition last = 4;
 }
 
 message UpdateCollectionRequest {

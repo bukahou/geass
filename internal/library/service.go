@@ -30,6 +30,8 @@ var (
 	// ErrMediaOutOfTypes 查片单归属的作品类型不在这次的类型集合里 —— 列表不算这类成员, 归属也不回答。
 	ErrMediaOutOfTypes = errors.New("这部作品的类型不在片单的类型范围内, 不能查片单归属")
 	ErrNameTooLong     = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
+	// ErrBadItemPosition 翻页位置不是列表给出来的那种 (类型不认识、作品 id 不是正整数、没有或离谱的加入时间)。
+	ErrBadItemPosition = errors.New("片单的翻页位置无效")
 )
 
 // MediaMeta 一部作品的轻量元信息。
@@ -116,7 +118,7 @@ type Service interface {
 	// contains 非 nil 时同时回答各手建片单有没有收这部作品 (CollectionView.ContainsMedia)
 	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) (CollectionList, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
-	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
+	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ItemPage) (*CollectionDetail, error)
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error
 	AddItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
@@ -456,24 +458,29 @@ func (s *service) CreateCollection(ctx context.Context, userID binuuid.ID, name 
 	return &CollectionView{Collection: c, ItemCount: 0}, nil
 }
 
-func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error) {
+func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ItemPage) (*CollectionDetail, error) {
 	// ⭐ 内置片单: 成员是算出来的, 不在 collection_items 里。
 	// ⚠️ 这【不是】"看输入选路"的分发 —— id 是【标识符】, 负号只是标明这一条
 	// 不落在自增主键空间里。同一个操作 (取某个片单及其成员), 两种存储来源。
 	if key := AutoKeyByID(id); key != "" {
-		return s.getAuto(ctx, userID, id, key, types, page, size)
+		return s.getAuto(ctx, userID, id, key, types, pg)
+	}
+	if pg.After != nil && !pg.After.valid() {
+		return nil, ErrBadItemPosition
 	}
 	c, err := s.findCollection(ctx, userID, id)
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, err
 	}
-	off, lim := paging(page, size)
-	items, total, err := s.repo.ListItems(ctx, id, types, off, lim)
+	off, lim := paging(pg.Page, pg.Size)
+	items, total, err := s.repo.ListItems(ctx, id, types, pg.After, off, lim)
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, err
 	}
 	// ⭐ 数量与成员同一口径 (领域内), ⛔ 不出现「3 部」却只列出 1 部
-	return &CollectionView{Collection: c, ItemCount: int(total)}, toRefs(items), total, nil
+	return &CollectionDetail{
+		View: &CollectionView{Collection: c, ItemCount: int(total)}, Items: toRefs(items), Total: total, Last: lastPosition(items),
+	}, nil
 }
 
 func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error) {
@@ -572,7 +579,7 @@ func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) 
 //
 // ⚠️ 分页在内存里做 —— 成员是算出来的, 没有可分页的表。
 // ⛔ 不要因此把上限去掉: autoView 里取收藏时已经封了 200 条。
-func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, types []string, page, size int) (*CollectionView, []MediaRef, int64, error) {
+func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, types []string, pg ItemPage) (*CollectionDetail, error) {
 	name := key
 	for _, spec := range autoSpecs {
 		if spec.key == key {
@@ -581,19 +588,19 @@ func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key 
 	}
 	v, err := s.autoView(ctx, userID, id, key, name, types)
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, err
 	}
 	refs := v.allRefs
 	total := int64(len(refs))
-	off, lim := paging(page, size)
+	off, lim := paging(pg.Page, pg.Size)
 	if off >= len(refs) {
-		return v, []MediaRef{}, total, nil
+		return &CollectionDetail{View: v, Items: []MediaRef{}, Total: total}, nil
 	}
 	end := off + lim
 	if end > len(refs) {
 		end = len(refs)
 	}
-	return v, refs[off:end], total, nil
+	return &CollectionDetail{View: v, Items: refs[off:end], Total: total}, nil
 }
 
 // ---- helper ----
