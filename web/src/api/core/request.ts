@@ -6,6 +6,7 @@
 import axios, { AxiosInstance, AxiosResponse, AxiosRequestConfig } from "axios";
 import { apiConfig } from "./config";
 import { ApiError, isApiErrorBody } from "./error";
+import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
 
 /**
@@ -217,13 +218,13 @@ axiosInstance.interceptors.response.use(
     // ⚠️ 但同一组端点里也有要带 token 的 (登录设备列表、退出): token 过期时后端带
     //   X-Token-Expired: true —— 那种 401 要照常走下面的刷新, 否则过期后进「登录设备」页永远不会续期。
     if (error.response?.status === 401 && originalRequest?.url?.includes("/api/auth/") && !isTokenExpired(error)) {
-      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
+      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
     }
 
     // ⭐ 访客 (没带 token) 的 401: 只是"这个要登录", ⛔ 不走刷新 / 过期流程 ——
     //   过期流程会清登录态并跳回首页, 若首页本身触发了这个请求就成了无限刷新。
     if (error.response?.status === 401 && !originalRequest?.headers?.Authorization) {
-      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
+      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
     }
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
@@ -255,7 +256,7 @@ axiosInstance.interceptors.response.use(
     //   没有人做那层检查, 于是: 取数失败被显示成"这里还没有作品", 收藏失败时按钮不回滚,
     //   404 的错误体被当成作品数据去渲染 —— 所有失败处理都形同虚设, 且零报错。
     if (isApiErrorBody(error.response?.data)) {
-      throw new ApiError(error.response.data);
+      throw new ApiError(error.response.data, error.response.status);
     }
 
     throw error;
@@ -279,6 +280,7 @@ function handleTokenExpired(message: string) {
 
   if (typeof window !== "undefined") {
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    clearAccountStorage();
     console.warn("[Auth]", message || "Session expired");
     window.location.href = "/";
   }
