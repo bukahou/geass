@@ -30,7 +30,14 @@ type harness struct {
 func newHarness(t *testing.T, spec []byte, mode Mode, next http.HandlerFunc) *harness {
 	t.Helper()
 	h := &harness{logs: &bytes.Buffer{}}
-	logger := slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	// 不写时间: 下面要查日志里有没有请求里的值, 时间戳的小数部分可能恰好含有那几个数字
+	noTime := func(_ []string, a slog.Attr) slog.Attr {
+		if a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}
+	logger := slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug, ReplaceAttr: noTime}))
 	reject := func(w http.ResponseWriter, _ *http.Request, err error) {
 		w.WriteHeader(http.StatusBadRequest)
 		var ce *connect.Error
