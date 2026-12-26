@@ -33,10 +33,10 @@ import { SongRows } from "@/components/music/SongRows";
 import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
 import { SearchTooFast } from "./SearchTooFast";
-import { foundOf, mergeFound, typesToRetry, type Found } from "./foundGroups";
+import { foundOf, mergeFound, type Found } from "./foundGroups";
+import { KEYWORD_MAX, keywordOf } from "./keyword";
 import s from "./Search.module.css";
 
-const MAX_Q = 100;
 /** 分组总览每组几条 (更多走「全部 ›」) */
 const PER_GROUP = 12;
 /** 单类型视图每页几条 (契约上限 20) */
@@ -58,7 +58,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const q = (params.get("q") ?? "").trim().slice(0, MAX_Q);
+  const q = keywordOf(params.get("q"));
   const type = (params.get("type") || null) as MediaType | null;
   const [draft, setDraft] = useState(q);
   const [total, setTotal] = useState<number | null>(null);
@@ -87,7 +87,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
 
   // 防抖: 停止输入 300ms 后写进网址 (replace: 打字过程不该堆历史条目); 换关键词回到分组总览
   useEffect(() => {
-    const next = draft.trim().slice(0, MAX_Q);
+    const next = keywordOf(draft);
     if (next === q) return;
     const timer = setTimeout(() => {
       pushed.current = next;
@@ -118,7 +118,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
             ref={input}
             type="search"
             value={draft}
-            maxLength={MAX_Q}
+            maxLength={KEYWORD_MAX}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={t(domain === "private" ? "placeholderPrivate" : "placeholder")}
             aria-label={name}
@@ -154,8 +154,7 @@ function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
     }
   });
   const found = state.status === "loaded" && state.data !== "tooFast" ? state.data : null;
-  // 有没搜成的类时不报总数 (说不准)
-  const total = found && !found.missing?.length ? found.groups.reduce((n, g) => n + g.total, 0) : null;
+  const total = found?.total ?? null;
   useEffect(() => onTotal(total), [total, onTotal]);
   useEffect(() => {
     if (found) onFound(found.groups.length > 0 || found.actresses?.length ? found : null);
@@ -175,9 +174,9 @@ function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
       </>
     );
   if (found.groups.length === 0 && !found.actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
-  // 只重搜没搜成的那几类, 已经列出来的不动
+  // 再搜一遍, 补上没搜成的; 已经列出来的不动
   const retryMissing = async () => {
-    const next = await refill(async () => mergeFound(found, foundOf(q, await searchAll({ q, domain, types: typesToRetry(found.missing ?? []), limit: PER_GROUP }))));
+    const next = await refill(async () => mergeFound(found, foundOf(q, await searchAll({ q, domain, limit: PER_GROUP }))));
     return next === "tooFast" ? null : next;
   };
   return (

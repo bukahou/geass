@@ -117,6 +117,15 @@ func episodesFromSongs(songs []*musicv1.Song) []api.Episode {
 	return out
 }
 
+// totalDurationOf 专辑的总时长 (music 服务算好的); 有一首的时长未知时下游不设, 这里照样省略。
+func totalDurationOf(r *musicv1.GetAlbumResponse) *int {
+	if r.TotalDuration == nil {
+		return nil
+	}
+	v := int(r.GetTotalDuration())
+	return &v
+}
+
 // songEpisode 单首歌的"分集列表"—— 只有它自己一条。
 func songEpisode(s *musicv1.Song) []api.Episode {
 	if s == nil || s.GetUrl() == "" {

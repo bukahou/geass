@@ -30,6 +30,10 @@ type Config struct {
 	AccessTokenTTLSeconds  int64 `env:"GEASS_USER_ACCESS_TTL"  envDefault:"3600"`
 	RefreshTokenTTLSeconds int64 `env:"GEASS_USER_REFRESH_TTL" envDefault:"2592000"`
 
+	// RefreshReuseGrace 刚被换下的 refresh 在这段时间内再来, 重新发一把而不判重放; 0 = 关掉。
+	// 要盖过客户端等回答的时限加上重试的间隔, ⛔ 也不要更长: 越长, 重放检测越迟钝。
+	RefreshReuseGrace time.Duration `env:"GEASS_USER_REFRESH_REUSE_GRACE" envDefault:"60s"`
+
 	// ========== 验证码 (批次四: 存 verification_tokens 表, 不再用 Redis) ==========
 	//
 	// VerificationPepper 6 位码的 HMAC-SHA256 密钥。⛔ 凭证: 无默认值, 必填。
@@ -131,6 +135,9 @@ type Config struct {
 	RetentionLogins time.Duration `env:"GEASS_USER_RETENTION_LOGINS" envDefault:"4320h"`
 }
 
+// maxReuseGrace 重用宽限的上限: 再长就等于没有重放检测。
+const maxReuseGrace = 2 * time.Minute
+
 // minRetention 是各表保留期的下限。
 const minRetention = 24 * time.Hour
 
@@ -142,6 +149,9 @@ func LoadConfig() (Config, error) {
 	if cfg.AccessTokenTTLSeconds <= 0 || cfg.RefreshTokenTTLSeconds <= 0 {
 		return cfg, fmt.Errorf("GEASS_USER_ACCESS_TTL (%d) 与 GEASS_USER_REFRESH_TTL (%d) 必须大于 0",
 			cfg.AccessTokenTTLSeconds, cfg.RefreshTokenTTLSeconds)
+	}
+	if cfg.RefreshReuseGrace < 0 || cfg.RefreshReuseGrace > maxReuseGrace {
+		return cfg, fmt.Errorf("GEASS_USER_REFRESH_REUSE_GRACE (%s) 必须在 0 到 %s 之间", cfg.RefreshReuseGrace, maxReuseGrace)
 	}
 	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
 	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {

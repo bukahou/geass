@@ -18,6 +18,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { recordPlaybackStarted, updatePlaybackProgress } from "@/api/v2/generated/me/me";
 import { useAuthStore } from "@/store/authStore";
+import type { ProgressResult } from "@/api/v2/generated/model";
 import { createPlaybackReports, type PlaybackTarget } from "./playbackReports";
 
 export type { PlaybackTarget };
@@ -33,10 +34,13 @@ const reports = createPlaybackReports({
   now: Date.now,
 });
 
-export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, target: PlaybackTarget | null) {
+/** @param onSaved 报上去之后后端的回答 (看完没有、下次从第几秒放) */
+export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, target: PlaybackTarget | null, onSaved?: (episode: number | undefined, result: ProgressResult) => void) {
   // ⚠️ target 每次渲染都是新对象; 用 ref 持有最新值, 事件监听只挂一次
   const current = useRef(target);
   current.current = target;
+  const saved = useRef(onSaved);
+  saved.current = onSaved;
   // ⭐ 访客 (免登录浏览) 没有观看记录: 不上报 (打了也是 401)
   const authed = useAuthStore((s) => s.isAuthenticated);
 
@@ -48,6 +52,7 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
     if (!el || !reportTo || !authed) return;
     let started = false;
     let lastSent = 0;
+    const answer = (result: ProgressResult) => saved.current?.(reportTo.episode, result);
 
     // leaving = 页面被切走 / 离开时的最后一次上报
     const report = (leaving = false) => {
@@ -55,7 +60,7 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
       // ⚠️ 直播流 / 元数据还没到时 duration 是 NaN 或 Infinity —— 那时报上去就是脏数据
       if (!Number.isFinite(total) || total <= 0) return;
       lastSent = Date.now();
-      reports.progress({ ...reportTo, watchedSeconds: Math.floor(el.currentTime), totalSeconds: Math.floor(total) }, leaving);
+      reports.progress({ ...reportTo, watchedSeconds: Math.floor(el.currentTime), totalSeconds: Math.floor(total) }, leaving, answer);
     };
     const reportNow = () => report();
 

@@ -90,6 +90,14 @@ describe("我的评分: 全站一份", () => {
     expect([r.get("movie", 1), r.get("voice", 2)]).toEqual([undefined, undefined]);
   });
 
+  it("记着是音声的哪个库 (说明里的量词跟着它), 打分之后还在", async () => {
+    const { r, gates, done } = setup();
+    r.accept("voice", 1, state(), r.readStart(), "hanmai");
+    r.rate("voice", 1, 1, done);
+    await gates[0].ok();
+    expect(r.get("voice", 1)).toMatchObject({ stars: 1, voiceType: "hanmai" });
+  });
+
   it("换了账号: 清空, 排着的改动不再发 (否则会记到新账号名下)", async () => {
     const { r, sent, gates, outcomes, done, stars } = setup();
     r.accept("voice", 1, state(), r.readStart());

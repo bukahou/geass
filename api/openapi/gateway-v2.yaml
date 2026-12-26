@@ -247,6 +247,9 @@ paths:
 
         ⛔ 不返回任何凭证（refresh 只存哈希，哈希也不返回）。
 
+
+        ⭐ 顺序由服务端定：当前会话排第一，其余按最近活跃从近到远（没有记录的排最后）。客户端照着列，⛔ 不自己排。
+
         '
       responses:
         '200':
@@ -768,6 +771,13 @@ paths:
           required: false
           description: 缺省 50, 最大 200
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: name
+          in: query
+          required: false
+          description: |
+            只要这一位 (主歌手本名精确匹配, 与 by-facet 的 field=artist 同一口径) —— 歌手页、专辑页的歌手头像用, ⛔ 不必取整份目录再找。
+            目录里没有这位 ⇒ 200 + 空 items (不是错误); 取失败 ⇒ 错误响应, 两种分得开。缺省或空串 = 整份目录。
+          schema: { type: string }
       responses:
         '200':
           description: OK
@@ -1334,7 +1344,8 @@ paths:
         · album: 发行日; 只知到年 / 月的按库里补的 01-01 / 01 参与排序 (卡片上照精度显示)。
         · song: 借【所在专辑里最早那张】的发行日 (歌曲自己没有日期, D4c);
           不在任何专辑里的沉底。
-        · clip: 支持, 但目前大部分没有真实日期 (D4b) —— 客户端可以先不提供这个入口。
+        · clip: 收, 但发布日不可靠 (卡片因此不带 year / releaseDate) —— 客户端不要提供这个入口
+          (filter-options 的 orders 里也没有 release_desc)。
         ⛔ 【不接受 voice】(400): 音声没有发布日 (D4a)。
 
         ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult,
@@ -4012,6 +4023,13 @@ components:
         remainingSeconds:
           type: integer
           description: '这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失'
+        resumeSeconds:
+          type: integer
+          minimum: 0
+          description: |
+            再放这一集时从第几秒开始 (history 服务算): 没看完 = 看到的位置, 看完了 = 0 (从头)。
+            ⭐ 直接 seek 到这里, ⛔ 不按 isCompleted / watchedSeconds 自己再判一遍。与 myState.resumeSeconds 同名同义。
+            ⚠️ 缺失 = 这次取不到 (⛔ 不是 0), 与「从头」是两件事。
 
     DetailFacet:
       type: object
@@ -4087,9 +4105,9 @@ components:
           type: array
           description: |
             评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
-            ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+            ⭐ 选到几星就按那一项显示说明 (notRecommended 为 true, 或直接用 note; 都没有的不显示); 星数范围与哪几档带说明都由服务端定,
             ⛔ 客户端不写死门槛、不为显示说明再发请求。
-            规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+            规则只在 favorite 服务一处: notRecommended 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
             音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
             取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
           items: { $ref: '#/components/schemas/RatingLevel' }
@@ -4102,6 +4120,19 @@ components:
           description: |
             续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
             那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
+        resumeEpisode:
+          type: integer
+          description: |
+            点「播放」时从哪一集开始, 与 resumeSeconds 同时出现、同时缺失 (规则在 history 服务):
+              · 最近看的那一集没看完 → 那一集、看到的位置 (刚换到这一集还没有位置时是 0 秒)
+              · 最近看的那一集看完了、或没看过 → 从头 = episodes 的第一集、0 秒
+            值是 episodes[].num 里的一个。⭐ 客户端照着放, ⛔ 不按 episode / isCompleted / watchedSeconds 自己判断能不能续。
+            登录且取到了进度就【一定给】(没看过也给)。⚠️ 缺失 = 访客、这一类不记进度、没有可播放的集, 或进度没取到:
+            此时从头放, 且【不要上报进度】—— ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。
+        resumeSeconds:
+          type: integer
+          minimum: 0
+          description: 点「播放」时从第几秒开始 (0 = 从这一集的开头), 见 resumeEpisode。
         progressUnavailable:
           type: boolean
           description: |
@@ -4125,6 +4156,11 @@ components:
           type: array
           description: '⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器'
           items: { $ref: '#/components/schemas/Episode' }
+        totalDurationSeconds:
+          type: integer
+          description: |
+            只有 album: 各首时长相加 (秒)。有一首的时长未知时缺失 (⛔ 不把不知道的按 0 加), 客户端不显示总时长。
+            曲目数在 card.totalEpisodes。
         stills:
           type: array
           description: 剧照完整 URL; 目前 av / drama / uraanime / threed 有 (无剧照时省略)
@@ -4132,7 +4168,7 @@ components:
         releaseDate:
           type: string
           description: |
-            发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
+            发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略 (voice / clip 恒省略, 同 card.releaseDate)。
 
             ⚠️⚠️ 【album 例外, 长度可变】: 音乐的发行日只知到年 / 月的, 分别给
             'YYYY' 与 'YYYY-MM' (2026-09-16 用户裁定)。
@@ -4337,9 +4373,16 @@ components:
       required: [stars]
       properties:
         stars: { $ref: '#/components/schemas/RatingStars' }
+        notRecommended:
+          type: boolean
+          description: |
+            打了这一星的作品以后不再推荐 (规则见 ratingLevels)。每一项都给; 旧版服务端不给。
+            ⭐ 界面有多种语言的客户端看它、说明用自己的文案; 不给时退回 note。
         note:
           type: string
-          description: '选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。'
+          description: |
+            选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。
+            只有中文; notRecommended 为 true 的那几项才有。
           example: 以后不再推荐这一集
 
     RatingInput:
@@ -4387,6 +4430,12 @@ components:
           minimum: 0
           description: '百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶'
         isCompleted:     { type: boolean }
+        resumeSeconds:
+          type: integer
+          minimum: 0
+          description: |
+            再放这一集时从第几秒开始, 与 EpisodeProgress.resumeSeconds 同名同义 (看完了 = 0)。
+            ⭐ 同一页里换到别的集又换回来时用它: 打开页面时取的那一份已经旧了。
 
     PlayState:
       type: object
@@ -4401,6 +4450,11 @@ components:
         episode:         { type: integer, description: 多集资源的集号 }
         watchedSeconds:  { type: integer }
         totalSeconds:    { type: integer }
+        remainingSeconds:
+          type: integer
+          description: |
+            这一集还剩几秒 (时长 − 看到的位置, 不小于 0), 与 myState.remainingSeconds 同名同义, 由 history 服务算。
+            时长未知时缺失。⛔ 客户端不用 totalSeconds − watchedSeconds 自己算。
         progressPercent: { type: number, format: double }
         isCompleted:     { type: boolean }
         playedAt:        { type: string, format: date-time }
@@ -4457,12 +4511,12 @@ components:
             ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
             客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
             ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
-        year:            { type: integer }
+        year:            { type: integer, description: '发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate)' }
         releaseDate:
           type: string
           description: |
             发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
-            未知时省略 (voice 恒省略: 没有这个数据)。
+            未知时省略 (voice 恒省略: 没有这个数据; clip 恒省略: 库里的发行日不可靠, 多数记成同一天)。
             ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
             客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
             ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
@@ -4486,7 +4540,7 @@ components:
         totalEpisodes:
           type: integer
           description: |
-            anime / drama / threed / clip。
+            anime / drama / threed / clip 是集数, album 是曲目数。
             ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
             (重建前 186 行全是 1, 是个恒定值)。
             ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:
@@ -4641,10 +4695,12 @@ components:
         ⭐ 没取到 ≠ 没有: 作品已从片库删掉、这一类本来就没有内容, 都不在这里。
         ⭐ 都取到时 missing 整个字段省略; 一块内容都没取到时回错误, 不回空列表。
         客户端: 照常显示取到的内容, 在这一块里提示一句并给重试 (同一个请求再发一次);
-        不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数。
+        不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数 (搜索的 total 例外, 见 SearchResult)。
       properties:
         kind:      { $ref: '#/components/schemas/MissingKind' }
         mediaType: { $ref: '#/components/schemas/MediaType' }
+        # 这一类属于公开还是私密, 带 mediaType 时一定给。直接 $ref 不带同级 description (OpenAPI 3.0 会忽略 $ref 的同级字段)。
+        domain:    { $ref: '#/components/schemas/ContentDomain' }
         count:     { type: integer, minimum: 1, description: 'kind = items: 几部; kind = collections: 几个' }
 
     MediaCardPage:
@@ -5457,7 +5513,20 @@ components:
       required: [mediaType, count]
       properties:
         mediaType: { $ref: '#/components/schemas/MediaType' }
+        # 这一类属于公开还是私密 (由服务端定), 每一段都给。直接 $ref 不带同级 description (OpenAPI 3.0 会忽略 $ref 的同级字段)。
+        domain:    { $ref: '#/components/schemas/ContentDomain' }
         count:     { type: integer, description: 该类型的作品总数 }
+        canFavorite:
+          type: boolean
+          description: |
+            这一类能不能「收藏」(规则在 favorite 服务, 与作品页 myState.canFavorite 同一份)。与人无关, 访客也带。
+            ⭐ 收藏页的类型筛选、要不要查这一类的收藏状态都看它, ⛔ 不自己维护类型清单。取不到时缺失 —— 按「不知道」处理, 不显示那排筛选。
+        canFollow:
+          type: boolean
+          description: 这一类能不能「追」(规则在 library 服务, 与 myState.canFollow 同一份)。其余同 canFavorite。
+        recordsHistory:
+          type: boolean
+          description: 这一类记不记观看历史 (规则在 history 服务; 历史页的类型筛选看它)。其余同 canFavorite。
         following: { type: integer, description: 我在追的数量 (未登录时省略) }
         facetTotals:
           type: array
@@ -5496,6 +5565,14 @@ components:
         sections:
           type: array
           items: { $ref: '#/components/schemas/LibrarySection' }
+        publicUpdates:
+          type: integer
+          description: |
+            我在追的公开作品里有新集的部数 = 公开各类 updates 之和 (「在追」旁的记号)。
+            未登录、或有一类没取到时省略 (⛔ 不给一个偏小的数)。
+        privateUpdates:
+          type: integer
+          description: 同上, 私密作品; 无 content:adult 时省略。
         publicYears:
           allOf: [{ $ref: '#/components/schemas/YearChart' }]
           description: |
@@ -5590,6 +5667,12 @@ components:
           type: array
           items: { $ref: '#/components/schemas/MissingPart' }
           description: 没搜成的组 (不是「没有结果」); 都搜成时省略
+        total:
+          type: integer
+          format: int64
+          description: |
+            这次搜的各类命中总数之和 = groups 各组 total 相加 (没有命中的类是 0; 主演不算)。
+            ⚠️ 有没搜成的类 (missing) 时省略: 那时的和偏小, 不是总数。
 
     # ===== admin —— 人员管理 =====
     UserStatus:

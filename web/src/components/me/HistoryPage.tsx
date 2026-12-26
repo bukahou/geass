@@ -7,13 +7,12 @@
  * ⭐ 公开与私密分开 (2026-10-11): /me/history 只有公开 (后端缺省); 私密的历史在私密区里 (private/me/PrivateHistory)。
  */
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { listContinueWatching } from "@/api/v2/generated/me/me";
 import type { PlayState } from "@/api/v2/generated/model";
 import { ShelfRow, useSection } from "@/components/desk";
-import { MeTypeChips, useMeTypes } from "./MeTypeChips";
-import { HISTORY_TYPES } from "./meTypes";
+import { MeTypeChips } from "./MeTypeChips";
+import { useTypeFilter } from "./useTypeFilter";
 import { HistoryList } from "./HistoryList";
 import { Unfinished, unfinishedTotal, type ContinueData, type ContinueItem } from "./Unfinished";
 import { useMeHero } from "./meHero";
@@ -30,9 +29,7 @@ export function HistoryPage() {
 function HistoryContent() {
   const t = useTranslations("me");
   const locale = useLocale();
-  const allowed = useMeTypes(HISTORY_TYPES);
-  const raw = useSearchParams().get("type");
-  const type = allowed.find((mt) => mt === raw) ?? null;
+  const { types, type } = useTypeFilter("recordsHistory");
   const cont = useSection<ContinueData>(async () => {
     const page = await listContinueWatching({ limit: 20 });
     return { items: (page?.items ?? []).filter((x): x is ContinueItem => !!x.card), more: !!page?.nextCursor, missing: page?.missing };
@@ -52,9 +49,9 @@ function HistoryContent() {
     <>
       <Unfinished state={cont.state} onRetry={cont.reload} onRefill={cont.refill} />
       <ShelfRow first={!continueShown} title={t("allHistory")} sub={t("byDay")} noArrows>
-        <MeTypeChips types={allowed} current={type} />
+        <MeTypeChips types={types} current={type} />
         {/* key 随筛选变: 条件一变整张列表重建, 游标一并清空 */}
-        <HistoryList key={type ?? "all"} type={type} domain="public" onFirst={type === null ? setLatest : undefined} />
+        {type !== undefined && <HistoryList key={type ?? "all"} type={type} domain="public" onFirst={type === null ? setLatest : undefined} />}
       </ShelfRow>
     </>
   );

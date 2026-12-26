@@ -14,7 +14,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
@@ -24,6 +26,7 @@ import (
 // 让"测试悄悄走到没预期的 RPC 上"变成一个显式失败而不是零值。
 
 type fakeHistory struct {
+	historyv1connect.HistoryServiceClient
 	items []*historyv1.HistoryItem
 	// untrackable: 模拟 history 对没有进度的类型 (音声等) 回答 trackable=false
 	untrackable bool
@@ -72,6 +75,7 @@ func (f *fakeHistory) UpdateProgress(context.Context, *connect.Request[historyv1
 }
 
 type fakeFavorite struct {
+	favoritev1connect.FavoriteServiceClient
 	items   []*favoritev1.FavoriteItem
 	last    *favoritev1.ListRequest
 	addErr  error
@@ -285,6 +289,24 @@ func Test进度_百分比原样透出下游算的值(t *testing.T) {
 	// 后者会在网关自己算的时候仍然通过, 那就测不出"谁算的"这件事了。
 	if r.ProgressPercent != 77.7 || !r.IsCompleted {
 		t.Fatalf("应原样透出下游算的值 (77.7/true), 实际 %v/%v", r.ProgressPercent, r.IsCompleted)
+	}
+}
+
+// 「下次从第几秒放」也原样透出; 下游没设 (旧版本) 时省略, ⛔ 不变成 0 —— 0 会让客户端从头放。
+func Test进度_下次从第几秒放原样透出(t *testing.T) {
+	seconds := func(v int32) *int32 { return &v }
+	for name, down := range map[string]*int32{"看到一半": seconds(600), "看完了": seconds(0), "旧版下游没设": nil} {
+		h := &Handler{history: &fakeHistory{prog: &historyv1.UpdateProgressResponse{ProgressPercent: 40, ResumeSeconds: down}}}
+		out, err := h.UpdatePlaybackProgress(context.Background(), api.UpdatePlaybackProgressRequestObject{
+			Body: &api.ProgressInput{MediaType: api.MediaTypeAnime, MediaId: 1, WatchedSeconds: 600, TotalSeconds: 1440},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.(api.UpdatePlaybackProgress200JSONResponse).ResumeSeconds
+		if (got == nil) != (down == nil) || (got != nil && *got != int(*down)) {
+			t.Errorf("%s: 下游给 %v, 实际透出 %v", name, down, got)
+		}
 	}
 }
 

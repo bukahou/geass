@@ -75,6 +75,10 @@ func (f *Failures) add(ctx context.Context, where string, err error, part *api.M
 		f.first = err
 	}
 	if part != nil {
+		if part.MediaType != nil {
+			domain := DomainOf(*part.MediaType)
+			part.Domain = &domain
+		}
 		f.missing = append(f.missing, *part)
 	}
 }

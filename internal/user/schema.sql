@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   UNIQUE KEY `uk_email` (`email`) COMMENT '⚠️ NULL 豁免唯一约束 —— 所以多个纯 OIDC 账号(email 为 NULL)不会互撞; 而两个密码账号不得共用邮箱, 否则按邮箱找回密码会有歧义'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户主体; ⛔ 无 role 列, 权限在 user_permissions';
 
+-- prev_refresh_hash 另有一个用处: 重用宽限内认出刚被换下的那一把 (见 repository/session_store.go)。
 CREATE TABLE IF NOT EXISTS `user_sessions` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `user_id` binary(16) NOT NULL,
@@ -80,48 +81,6 @@ CREATE TABLE IF NOT EXISTS `identities` (
   UNIQUE KEY `uk_provider_subject` (`provider`,`subject`),
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='上游身份 → geass 账号的映射; 一个上游身份永远只对应一个账号';
-
-CREATE TABLE IF NOT EXISTS `user_settings` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `user_id` binary(16) NOT NULL,
-  `language` varchar(10) COLLATE utf8mb4_general_ci DEFAULT 'zh',
-  `theme` varchar(20) COLLATE utf8mb4_general_ci DEFAULT 'system',
-  `autoplay` tinyint(1) DEFAULT '1',
-  `default_quality` varchar(20) COLLATE utf8mb4_general_ci DEFAULT 'auto',
-  `volume_level` int DEFAULT '80',
-  `playback_speed` decimal(2,1) DEFAULT '1.0',
-  `show_subtitles` tinyint(1) DEFAULT '1',
-  `subtitle_language` varchar(10) COLLATE utf8mb4_general_ci DEFAULT 'zh',
-  `notifications_enabled` tinyint(1) DEFAULT '1',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
-  UNIQUE KEY `user_id` (`user_id`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
-CREATE TABLE IF NOT EXISTS `user_stats` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `user_id` binary(16) NOT NULL,
-  `login_count` int NOT NULL DEFAULT '0' COMMENT '登录累计次数; 从 users 搬来(2026-09-05), 与 total_plays 同类',
-  `total_watch_time` int DEFAULT '0',
-  `total_plays` int DEFAULT '0',
-  `anime_count` int DEFAULT '0',
-  `av_count` int DEFAULT '0',
-  `ura_anime_count` int DEFAULT '0',
-  `threed_count` int DEFAULT '0',
-  `music_count` int DEFAULT '0',
-  `favorite_count` int DEFAULT '0',
-  `last_watch_date` date DEFAULT NULL,
-  `most_watched_genre` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `streak_days` int DEFAULT '0',
-  `longest_streak` int DEFAULT '0',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
-  UNIQUE KEY `user_id` (`user_id`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS `verification_tokens` (
   `id` bigint NOT NULL AUTO_INCREMENT,

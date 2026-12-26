@@ -4,7 +4,7 @@
  *   竖版海报卡   主演名 (AV) / 片名            番号 · 年份 (AV) / 制作 · 年份
  *   横版卡       片名                          工作室 / 出演 · N 集 · 年份
  *
- * ⭐ 哪一类的大字写主演名、哪一类写年份, 全看领域配置 (castHeadline / released), ⛔ 这里不写 if (type === …)。
+ * ⭐ 哪一类的大字写主演名看领域配置 (castHeadline), ⛔ 这里不写 if (type === …)。年份有就写: 发布日不可靠的类型后端不给。
  * ⛔ 番号用后端给的 code, 不从 title 里拆 (title 仍是「番号 片名」)。
  */
 import type { MediaCard } from "@/api/v2/generated/model";
@@ -36,12 +36,9 @@ export function headlineOf(card: MediaCard, t: Translate): string {
   return (castHeadline(card) && castText(card, t)) || workTitleOf(card);
 }
 
-/** 这一类的发布日靠得住 (配了「最新发布」的类型) —— 靠不住的不写年份 */
-const dated = (card: MediaCard) => !!srcOf(card)?.released;
-
 /** 竖版海报卡的第二行: 有番号 → 番号 · 年份; 没有 → 制作 · 年份 */
 export function jacketMeta(card: MediaCard): { code?: string; rest: string } {
-  const year = dated(card) && card.year ? String(card.year) : "";
+  const year = card.year ? String(card.year) : "";
   return card.code ? { code: card.code, rest: year } : { rest: [card.maker, year].filter(Boolean).join(" · ") };
 }
 
@@ -50,7 +47,7 @@ export function wideMeta(card: MediaCard, t: Translate): string {
   return [
     card.maker ?? card.cast?.join(" · "),
     card.totalEpisodes && card.totalEpisodes > 1 ? t("epsN", { n: card.totalEpisodes }) : null,
-    dated(card) && card.year ? String(card.year) : null,
+    card.year ? String(card.year) : null,
   ]
     .filter(Boolean)
     .join(" · ");

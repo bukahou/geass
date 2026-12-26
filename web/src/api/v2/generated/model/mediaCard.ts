@@ -35,10 +35,11 @@ export interface MediaCard {
      * ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
      */
   backdropUrl?: string;
+  /** 发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate) */
   year?: number;
   /**
      * 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
-     * 未知时省略 (voice 恒省略: 没有这个数据)。
+     * 未知时省略 (voice 恒省略: 没有这个数据; clip 恒省略: 库里的发行日不可靠, 多数记成同一天)。
      * ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
      * 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
      * ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
@@ -60,7 +61,7 @@ export interface MediaCard {
   /** 0–10, 一位小数 */
   rating?: number;
   /**
-     * anime / drama / threed / clip。
+     * anime / drama / threed / clip 是集数, album 是曲目数。
      * ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
      * (重建前 186 行全是 1, 是个恒定值)。
      * ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:

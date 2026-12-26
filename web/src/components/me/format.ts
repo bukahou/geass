@@ -3,9 +3,9 @@
  *
  * ⚠️ 日期与时刻钉在 JST: 全站时间语义都是东京时间 (后端日记、历史按 JST 切日)。
  */
-type Translate = (key: string, values?: Record<string, string | number>) => string;
+import { SITE_TIME_ZONE as TZ } from "@/i18n/siteTimeZone";
 
-export const TZ = "Asia/Tokyo";
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** JST 下的 "YYYY-MM-DD" —— 按天分组、比较「是不是同一天」用 */
 export function jstDay(iso: string | Date): string {
@@ -40,10 +40,4 @@ export function clockLabel(seconds: number): string {
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
-/** 还剩多久: 两个字段都有、且还没放完时才有; 否则 null (不显示, ⛔ 不编) */
-export function remainingSeconds(watched?: number, total?: number): number | null {
-  if (watched === undefined || !total || total <= watched) return null;
-  return total - watched;
 }

@@ -52,9 +52,9 @@ export interface MyMediaState {
   myRating?: RatingStars;
   /**
      * 评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
-     * ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+     * ⭐ 选到几星就按那一项显示说明 (notRecommended 为 true, 或直接用 note; 都没有的不显示); 星数范围与哪几档带说明都由服务端定,
      * ⛔ 客户端不写死门槛、不为显示说明再发请求。
-     * 规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+     * 规则只在 favorite 服务一处: notRecommended 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
      * 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
      * 取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
      */
@@ -70,6 +70,20 @@ export interface MyMediaState {
      * 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
      */
   remainingSeconds?: number;
+  /**
+     * 点「播放」时从哪一集开始, 与 resumeSeconds 同时出现、同时缺失 (规则在 history 服务):
+     *   · 最近看的那一集没看完 → 那一集、看到的位置 (刚换到这一集还没有位置时是 0 秒)
+     *   · 最近看的那一集看完了、或没看过 → 从头 = episodes 的第一集、0 秒
+     * 值是 episodes[].num 里的一个。⭐ 客户端照着放, ⛔ 不按 episode / isCompleted / watchedSeconds 自己判断能不能续。
+     * 登录且取到了进度就【一定给】(没看过也给)。⚠️ 缺失 = 访客、这一类不记进度、没有可播放的集, 或进度没取到:
+     * 此时从头放, 且【不要上报进度】—— ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。
+     */
+  resumeEpisode?: number;
+  /**
+     * 点「播放」时从第几秒开始 (0 = 从这一集的开头), 见 resumeEpisode。
+     * @minimum 0
+     */
+  resumeSeconds?: number;
   /**
      * 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
      * ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——

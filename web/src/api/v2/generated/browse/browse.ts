@@ -711,7 +711,8 @@ export const listRecentByType = (
  * · album: 发行日; 只知到年 / 月的按库里补的 01-01 / 01 参与排序 (卡片上照精度显示)。
  * · song: 借【所在专辑里最早那张】的发行日 (歌曲自己没有日期, D4c);
  *   不在任何专辑里的沉底。
- * · clip: 支持, 但目前大部分没有真实日期 (D4b) —— 客户端可以先不提供这个入口。
+ * · clip: 收, 但发布日不可靠 (卡片因此不带 year / releaseDate) —— 客户端不要提供这个入口
+ *   (filter-options 的 orders 里也没有 release_desc)。
  * ⛔ 【不接受 voice】(400): 音声没有发布日 (D4a)。
  *
  * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult,

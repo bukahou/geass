@@ -64,6 +64,9 @@ const (
 	// LibraryServiceCheckFollowsProcedure is the fully-qualified name of the LibraryService's
 	// CheckFollows RPC.
 	LibraryServiceCheckFollowsProcedure = "/library.v1.LibraryService/CheckFollows"
+	// LibraryServiceListFollowableTypesProcedure is the fully-qualified name of the LibraryService's
+	// ListFollowableTypes RPC.
+	LibraryServiceListFollowableTypesProcedure = "/library.v1.LibraryService/ListFollowableTypes"
 	// LibraryServiceListFollowUpdatesProcedure is the fully-qualified name of the LibraryService's
 	// ListFollowUpdates RPC.
 	LibraryServiceListFollowUpdatesProcedure = "/library.v1.LibraryService/ListFollowUpdates"
@@ -107,6 +110,8 @@ type LibraryServiceClient interface {
 	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
 	// 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
 	CheckFollows(context.Context, *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error)
+	// ListFollowableTypes 能追的类型 (与 CheckFollowsResponse.followable 同一份规则)。不需要调用者。
+	ListFollowableTypes(context.Context, *connect.Request[v1.ListFollowableTypesRequest]) (*connect.Response[v1.ListFollowableTypesResponse], error)
 	// ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
 	ListFollowUpdates(context.Context, *connect.Request[v1.ListFollowUpdatesRequest]) (*connect.Response[v1.ListFollowUpdatesResponse], error)
 	// ---- 片单 ----
@@ -162,6 +167,12 @@ func NewLibraryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+LibraryServiceCheckFollowsProcedure,
 			connect.WithSchema(libraryServiceMethods.ByName("CheckFollows")),
+			connect.WithClientOptions(opts...),
+		),
+		listFollowableTypes: connect.NewClient[v1.ListFollowableTypesRequest, v1.ListFollowableTypesResponse](
+			httpClient,
+			baseURL+LibraryServiceListFollowableTypesProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("ListFollowableTypes")),
 			connect.WithClientOptions(opts...),
 		),
 		listFollowUpdates: connect.NewClient[v1.ListFollowUpdatesRequest, v1.ListFollowUpdatesResponse](
@@ -239,6 +250,7 @@ type libraryServiceClient struct {
 	unfollow              *connect.Client[v1.UnfollowRequest, v1.UnfollowResponse]
 	listFollows           *connect.Client[v1.ListFollowsRequest, v1.ListFollowsResponse]
 	checkFollows          *connect.Client[v1.CheckFollowsRequest, v1.CheckFollowsResponse]
+	listFollowableTypes   *connect.Client[v1.ListFollowableTypesRequest, v1.ListFollowableTypesResponse]
 	listFollowUpdates     *connect.Client[v1.ListFollowUpdatesRequest, v1.ListFollowUpdatesResponse]
 	listCollections       *connect.Client[v1.ListCollectionsRequest, v1.ListCollectionsResponse]
 	createCollection      *connect.Client[v1.CreateCollectionRequest, v1.CreateCollectionResponse]
@@ -270,6 +282,11 @@ func (c *libraryServiceClient) ListFollows(ctx context.Context, req *connect.Req
 // CheckFollows calls library.v1.LibraryService.CheckFollows.
 func (c *libraryServiceClient) CheckFollows(ctx context.Context, req *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error) {
 	return c.checkFollows.CallUnary(ctx, req)
+}
+
+// ListFollowableTypes calls library.v1.LibraryService.ListFollowableTypes.
+func (c *libraryServiceClient) ListFollowableTypes(ctx context.Context, req *connect.Request[v1.ListFollowableTypesRequest]) (*connect.Response[v1.ListFollowableTypesResponse], error) {
+	return c.listFollowableTypes.CallUnary(ctx, req)
 }
 
 // ListFollowUpdates calls library.v1.LibraryService.ListFollowUpdates.
@@ -336,6 +353,8 @@ type LibraryServiceHandler interface {
 	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
 	// 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
 	CheckFollows(context.Context, *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error)
+	// ListFollowableTypes 能追的类型 (与 CheckFollowsResponse.followable 同一份规则)。不需要调用者。
+	ListFollowableTypes(context.Context, *connect.Request[v1.ListFollowableTypesRequest]) (*connect.Response[v1.ListFollowableTypesResponse], error)
 	// ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
 	ListFollowUpdates(context.Context, *connect.Request[v1.ListFollowUpdatesRequest]) (*connect.Response[v1.ListFollowUpdatesResponse], error)
 	// ---- 片单 ----
@@ -387,6 +406,12 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 		LibraryServiceCheckFollowsProcedure,
 		svc.CheckFollows,
 		connect.WithSchema(libraryServiceMethods.ByName("CheckFollows")),
+		connect.WithHandlerOptions(opts...),
+	)
+	libraryServiceListFollowableTypesHandler := connect.NewUnaryHandler(
+		LibraryServiceListFollowableTypesProcedure,
+		svc.ListFollowableTypes,
+		connect.WithSchema(libraryServiceMethods.ByName("ListFollowableTypes")),
 		connect.WithHandlerOptions(opts...),
 	)
 	libraryServiceListFollowUpdatesHandler := connect.NewUnaryHandler(
@@ -465,6 +490,8 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 			libraryServiceListFollowsHandler.ServeHTTP(w, r)
 		case LibraryServiceCheckFollowsProcedure:
 			libraryServiceCheckFollowsHandler.ServeHTTP(w, r)
+		case LibraryServiceListFollowableTypesProcedure:
+			libraryServiceListFollowableTypesHandler.ServeHTTP(w, r)
 		case LibraryServiceListFollowUpdatesProcedure:
 			libraryServiceListFollowUpdatesHandler.ServeHTTP(w, r)
 		case LibraryServiceListCollectionsProcedure:
@@ -510,6 +537,10 @@ func (UnimplementedLibraryServiceHandler) ListFollows(context.Context, *connect.
 
 func (UnimplementedLibraryServiceHandler) CheckFollows(context.Context, *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.CheckFollows is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) ListFollowableTypes(context.Context, *connect.Request[v1.ListFollowableTypesRequest]) (*connect.Response[v1.ListFollowableTypesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.ListFollowableTypes is not implemented"))
 }
 
 func (UnimplementedLibraryServiceHandler) ListFollowUpdates(context.Context, *connect.Request[v1.ListFollowUpdatesRequest]) (*connect.Response[v1.ListFollowUpdatesResponse], error) {

@@ -31,10 +31,9 @@ interface PlayStageProps {
   pb: Playback;
   toggles: WorkToggles;
   collect: CollectTarget;
-  seen: (num: number) => boolean;
 }
 
-export function PlayStage({ detail, pb, toggles, collect, seen }: PlayStageProps) {
+export function PlayStage({ detail, pb, toggles, collect }: PlayStageProps) {
   const t = useTranslations("work");
   const { card, myState } = detail;
   const { current, next, multi } = pb;
@@ -45,16 +44,16 @@ export function PlayStage({ detail, pb, toggles, collect, seen }: PlayStageProps
       <div className={cn(s.stageIn, !multi && s.solo)}>
         <div className={s.player}>
           {current && (
-            <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onEnded={next ? () => pb.play(next.num) : undefined} />
+            <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onSaved={pb.onSaved} onEnded={next ? () => pb.play(next.num) : undefined} />
           )}
         </div>
         {multi && (
           <EpisodePanel
             episodes={detail.episodes}
             current={current?.num}
-            seen={seen}
             resumeEp={pb.resumeEp}
             resumeAt={pb.resumeAt}
+            saved={pb.saved}
             completed={card.isCompleted}
             onPick={pb.play}
           />

@@ -3,7 +3,7 @@
 /**
  * 「我的评分」: 一排星, 点哪颗就是几星, 马上生效; 想改点别的星, 不想要了点「清除」。
  *
- * ⭐ 有几颗星、哪几颗带说明 (「以后不再推荐这一集」) 都由后端给的档位定; 后端说不能打分、没给档位时整个不显示。
+ * ⭐ 有几颗星、哪几颗带说明 (「以后不再推荐这一集」, 见 ratingNote) 都由后端给的档位定; 后端说不能打分、没给档位时整个不显示。
  * ⭐ 星是一组单选按钮: 键盘与读屏照浏览器自带的规矩走 (方向键换、Tab 整组进出)。
  * ⭐ 作品页与全屏播放是同一份 (见 ratings.ts); 只画当前这一部, 换一集就换成那一集的。
  */
@@ -16,6 +16,7 @@ import { cn } from "@/components/desk/cn";
 import { loginHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/store/toastStore";
+import { ratingNote } from "./ratingNote";
 import { ratings } from "./ratings";
 import s from "./MyRating.module.css";
 
@@ -34,9 +35,13 @@ export function MyRating({ mediaType, mediaId, beside, className }: { mediaType:
   const [hover, setHover] = useState(0);
   if (!rating) return null;
 
-  const { levels, stars } = rating;
+  const { levels, stars, voiceType } = rating;
   const shown = hover || stars;
-  const note = levels.find((l) => l.stars === shown)?.note;
+  const note = ratingNote(
+    t,
+    levels.find((l) => l.stars === shown),
+    voiceType,
+  );
 
   function rate(n: number) {
     if (!authed) return router.push(loginHref(pathname));

@@ -32,6 +32,8 @@ func (a *API) GetAlbum(ctx context.Context, req *connect.Request[musicv1.GetAlbu
 	return connect.NewResponse(&musicv1.GetAlbumResponse{
 		Album: albumToProto(album),
 		Songs: songsToProto(songs),
+		// ⛔ 有一首的时长不知道就不给: 把不知道的按 0 加, 出来的是一个偏小的数
+		TotalDuration: totalDurationOf(songs),
 	}), nil
 }
 
@@ -98,7 +100,7 @@ func (a *API) RandomAlbums(ctx context.Context, req *connect.Request[musicv1.Ran
 // ============ 歌手 ============
 
 func (a *API) ListArtists(ctx context.Context, req *connect.Request[musicv1.ListArtistsRequest]) (*connect.Response[musicv1.ListArtistsResponse], error) {
-	items, err := a.svc.ListArtists(ctx, int(req.Msg.GetLimit()))
+	items, err := a.svc.ListArtists(ctx, req.Msg.GetName(), int(req.Msg.GetLimit()))
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}

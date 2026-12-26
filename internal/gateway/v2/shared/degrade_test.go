@@ -58,8 +58,8 @@ func Test没取到的块_合并与顺序(t *testing.T) {
 			f.AddType(ctx, "t", api.MediaTypeMovie, connect.NewError(connect.CodeNotFound, errors.New("没有")))
 		},
 	}
-	const want = `[{"kind":"mediaType","mediaType":"anime"},{"kind":"mediaType","mediaType":"song"},` +
-		`{"count":1,"kind":"items","mediaType":"anime"},{"count":5,"kind":"items","mediaType":"drama"},` +
+	const want = `[{"domain":"public","kind":"mediaType","mediaType":"anime"},{"domain":"public","kind":"mediaType","mediaType":"song"},` +
+		`{"count":1,"domain":"public","kind":"items","mediaType":"anime"},{"count":5,"domain":"public","kind":"items","mediaType":"drama"},` +
 		`{"kind":"actresses"},{"count":1,"kind":"collections"},{"kind":"unspecified"}]`
 	for start := range steps {
 		var f Failures

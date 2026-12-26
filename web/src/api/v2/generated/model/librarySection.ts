@@ -7,14 +7,25 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
 import type { FacetTotal } from './facetTotal';
 import type { MediaCard } from './mediaCard';
 import type { MediaType } from './mediaType';
 
 export interface LibrarySection {
   mediaType: MediaType;
+  domain?: ContentDomain;
   /** 该类型的作品总数 */
   count: number;
+  /**
+     * 这一类能不能「收藏」(规则在 favorite 服务, 与作品页 myState.canFavorite 同一份)。与人无关, 访客也带。
+     * ⭐ 收藏页的类型筛选、要不要查这一类的收藏状态都看它, ⛔ 不自己维护类型清单。取不到时缺失 —— 按「不知道」处理, 不显示那排筛选。
+     */
+  canFavorite?: boolean;
+  /** 这一类能不能「追」(规则在 library 服务, 与 myState.canFollow 同一份)。其余同 canFavorite。 */
+  canFollow?: boolean;
+  /** 这一类记不记观看历史 (规则在 history 服务; 历史页的类型筛选看它)。其余同 canFavorite。 */
+  recordsHistory?: boolean;
   /** 我在追的数量 (未登录时省略) */
   following?: number;
   /**

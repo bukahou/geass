@@ -16,9 +16,8 @@ import type { MissingPart, UpdateItem } from "@/api/v2/generated/model";
 import { BlockSkeleton, LandscapeCard, MissingNote, SectionFailure, Shelf, ShelfRow, countWithMissing, useSection, type Refilled, type SectionState } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
+import { SITE_TIME_ZONE } from "@/i18n/siteTimeZone";
 import { CardListPage } from "./CardListPage";
-import { FOLLOW_TYPES } from "./meTypes";
-import { TZ } from "./format";
 import s from "./Me.module.css";
 
 const UPDATES_MAX = 50;
@@ -39,7 +38,7 @@ export function FollowsPage() {
   const hasRow = updates.state.status !== "loaded" || list.length > 0;
   return (
     <CardListPage
-      types={FOLLOW_TYPES}
+      rule="canFollow"
       emptyText={t("followsEmpty")}
       gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}
@@ -54,7 +53,7 @@ function Updates({ state, onRetry, onRefill }: { state: SectionState<UpdatesData
   const t = useTranslations("me");
   const tb = useTranslations("browse");
   const locale = useLocale();
-  const day = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "numeric", day: "numeric" });
+  const day = new Intl.DateTimeFormat(locale, { timeZone: SITE_TIME_ZONE, month: "numeric", day: "numeric" });
   const items = state.status === "loaded" ? state.data.items : [];
   const total = state.status === "loaded" ? updatesTotal(state.data) : undefined;
   return (

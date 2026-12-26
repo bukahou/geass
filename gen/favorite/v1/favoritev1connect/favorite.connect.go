@@ -66,6 +66,9 @@ const (
 	// FavoriteServiceBatchCheckProcedure is the fully-qualified name of the FavoriteService's
 	// BatchCheck RPC.
 	FavoriteServiceBatchCheckProcedure = "/favorite.v1.FavoriteService/BatchCheck"
+	// FavoriteServiceListFavoritableTypesProcedure is the fully-qualified name of the FavoriteService's
+	// ListFavoritableTypes RPC.
+	FavoriteServiceListFavoritableTypesProcedure = "/favorite.v1.FavoriteService/ListFavoritableTypes"
 	// FavoriteServiceSetRatingProcedure is the fully-qualified name of the FavoriteService's SetRating
 	// RPC.
 	FavoriteServiceSetRatingProcedure = "/favorite.v1.FavoriteService/SetRating"
@@ -93,6 +96,8 @@ type FavoriteServiceClient interface {
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
 	// BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
 	BatchCheck(context.Context, *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error)
+	// ListFavoritableTypes 能收藏的类型 (与 CheckResponse.favoritable 同一份规则)。不需要调用者。
+	ListFavoritableTypes(context.Context, *connect.Request[v1.ListFavoritableTypesRequest]) (*connect.Response[v1.ListFavoritableTypesResponse], error)
 	// SetRating 打分 / 改分。幂等: 已是同一分数时同样成功, 由 SetRatingResponse.unchanged 说明这次没有改动。
 	// 不可打分的类型 (见 CheckRatingsResponse.rateable)、stars 不在 1–5、media_id 不是正整数 ⇒ invalid_argument;
 	// 缺调用者 ⇒ unauthenticated。只写调用者自己的评分 (user_id 取自 metadata)。
@@ -151,6 +156,12 @@ func NewFavoriteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(favoriteServiceMethods.ByName("BatchCheck")),
 			connect.WithClientOptions(opts...),
 		),
+		listFavoritableTypes: connect.NewClient[v1.ListFavoritableTypesRequest, v1.ListFavoritableTypesResponse](
+			httpClient,
+			baseURL+FavoriteServiceListFavoritableTypesProcedure,
+			connect.WithSchema(favoriteServiceMethods.ByName("ListFavoritableTypes")),
+			connect.WithClientOptions(opts...),
+		),
 		setRating: connect.NewClient[v1.SetRatingRequest, v1.SetRatingResponse](
 			httpClient,
 			baseURL+FavoriteServiceSetRatingProcedure,
@@ -180,15 +191,16 @@ func NewFavoriteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // favoriteServiceClient implements FavoriteServiceClient.
 type favoriteServiceClient struct {
-	list         *connect.Client[v1.ListRequest, v1.ListResponse]
-	add          *connect.Client[v1.AddRequest, v1.AddResponse]
-	remove       *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
-	check        *connect.Client[v1.CheckRequest, v1.CheckResponse]
-	batchCheck   *connect.Client[v1.BatchCheckRequest, v1.BatchCheckResponse]
-	setRating    *connect.Client[v1.SetRatingRequest, v1.SetRatingResponse]
-	clearRating  *connect.Client[v1.ClearRatingRequest, v1.ClearRatingResponse]
-	checkRatings *connect.Client[v1.CheckRatingsRequest, v1.CheckRatingsResponse]
-	listMarks    *connect.Client[v1.ListMarksRequest, v1.ListMarksResponse]
+	list                 *connect.Client[v1.ListRequest, v1.ListResponse]
+	add                  *connect.Client[v1.AddRequest, v1.AddResponse]
+	remove               *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
+	check                *connect.Client[v1.CheckRequest, v1.CheckResponse]
+	batchCheck           *connect.Client[v1.BatchCheckRequest, v1.BatchCheckResponse]
+	listFavoritableTypes *connect.Client[v1.ListFavoritableTypesRequest, v1.ListFavoritableTypesResponse]
+	setRating            *connect.Client[v1.SetRatingRequest, v1.SetRatingResponse]
+	clearRating          *connect.Client[v1.ClearRatingRequest, v1.ClearRatingResponse]
+	checkRatings         *connect.Client[v1.CheckRatingsRequest, v1.CheckRatingsResponse]
+	listMarks            *connect.Client[v1.ListMarksRequest, v1.ListMarksResponse]
 }
 
 // List calls favorite.v1.FavoriteService.List.
@@ -214,6 +226,11 @@ func (c *favoriteServiceClient) Check(ctx context.Context, req *connect.Request[
 // BatchCheck calls favorite.v1.FavoriteService.BatchCheck.
 func (c *favoriteServiceClient) BatchCheck(ctx context.Context, req *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error) {
 	return c.batchCheck.CallUnary(ctx, req)
+}
+
+// ListFavoritableTypes calls favorite.v1.FavoriteService.ListFavoritableTypes.
+func (c *favoriteServiceClient) ListFavoritableTypes(ctx context.Context, req *connect.Request[v1.ListFavoritableTypesRequest]) (*connect.Response[v1.ListFavoritableTypesResponse], error) {
+	return c.listFavoritableTypes.CallUnary(ctx, req)
 }
 
 // SetRating calls favorite.v1.FavoriteService.SetRating.
@@ -249,6 +266,8 @@ type FavoriteServiceHandler interface {
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
 	// BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
 	BatchCheck(context.Context, *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error)
+	// ListFavoritableTypes 能收藏的类型 (与 CheckResponse.favoritable 同一份规则)。不需要调用者。
+	ListFavoritableTypes(context.Context, *connect.Request[v1.ListFavoritableTypesRequest]) (*connect.Response[v1.ListFavoritableTypesResponse], error)
 	// SetRating 打分 / 改分。幂等: 已是同一分数时同样成功, 由 SetRatingResponse.unchanged 说明这次没有改动。
 	// 不可打分的类型 (见 CheckRatingsResponse.rateable)、stars 不在 1–5、media_id 不是正整数 ⇒ invalid_argument;
 	// 缺调用者 ⇒ unauthenticated。只写调用者自己的评分 (user_id 取自 metadata)。
@@ -303,6 +322,12 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 		connect.WithSchema(favoriteServiceMethods.ByName("BatchCheck")),
 		connect.WithHandlerOptions(opts...),
 	)
+	favoriteServiceListFavoritableTypesHandler := connect.NewUnaryHandler(
+		FavoriteServiceListFavoritableTypesProcedure,
+		svc.ListFavoritableTypes,
+		connect.WithSchema(favoriteServiceMethods.ByName("ListFavoritableTypes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	favoriteServiceSetRatingHandler := connect.NewUnaryHandler(
 		FavoriteServiceSetRatingProcedure,
 		svc.SetRating,
@@ -339,6 +364,8 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 			favoriteServiceCheckHandler.ServeHTTP(w, r)
 		case FavoriteServiceBatchCheckProcedure:
 			favoriteServiceBatchCheckHandler.ServeHTTP(w, r)
+		case FavoriteServiceListFavoritableTypesProcedure:
+			favoriteServiceListFavoritableTypesHandler.ServeHTTP(w, r)
 		case FavoriteServiceSetRatingProcedure:
 			favoriteServiceSetRatingHandler.ServeHTTP(w, r)
 		case FavoriteServiceClearRatingProcedure:
@@ -374,6 +401,10 @@ func (UnimplementedFavoriteServiceHandler) Check(context.Context, *connect.Reque
 
 func (UnimplementedFavoriteServiceHandler) BatchCheck(context.Context, *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.BatchCheck is not implemented"))
+}
+
+func (UnimplementedFavoriteServiceHandler) ListFavoritableTypes(context.Context, *connect.Request[v1.ListFavoritableTypesRequest]) (*connect.Response[v1.ListFavoritableTypesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.ListFavoritableTypes is not implemented"))
 }
 
 func (UnimplementedFavoriteServiceHandler) SetRating(context.Context, *connect.Request[v1.SetRatingRequest]) (*connect.Response[v1.SetRatingResponse], error) {

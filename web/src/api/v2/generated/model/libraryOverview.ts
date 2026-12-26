@@ -14,6 +14,13 @@ import type { YearChart } from './yearChart';
 export interface LibraryOverview {
   sections: LibrarySection[];
   /**
+     * 我在追的公开作品里有新集的部数 = 公开各类 updates 之和 (「在追」旁的记号)。
+     * 未登录、或有一类没取到时省略 (⛔ 不给一个偏小的数)。
+     */
+  publicUpdates?: number;
+  /** 同上, 私密作品; 无 content:adult 时省略。 */
+  privateUpdates?: number;
+  /**
      * 公开首页「片库一条」的柱图: 动画与电影 (anime → movie) 各年份的作品数, 带 since (更早的并成第一柱; 从哪一年起由服务端定)。
      * 对谁都给 (访客也有)。某一类取不到时整张省略 (⛔ 不把取不到的那类画成 0)。
      */

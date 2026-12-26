@@ -135,6 +135,10 @@ func Test评分态_星级清单与说明取自favorite的档位(t *testing.T) {
 			if l.Note != nil {
 				out[l.Stars] = *l.Note
 			}
+			// 稳定的字段每一档都给 (客户端据此用自己的文案), 与带不带说明是同一件事
+			if l.NotRecommended == nil || *l.NotRecommended != (l.Note != nil) {
+				t.Fatalf("%d 星: notRecommended 应为 %v, 实际 %v", l.Stars, l.Note != nil, l.NotRecommended)
+			}
 		}
 		return out
 	}

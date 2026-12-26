@@ -15,7 +15,7 @@ import { BlockSkeleton, LandscapeCard, MissingNote, SectionFailure, Shelf, Shelf
 import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
 import { useCardMarks } from "./useCardMarks";
-import { minutesLabel, remainingSeconds } from "./format";
+import { minutesLabel } from "./format";
 import s from "./Me.module.css";
 
 export type ContinueItem = PlayState & { card: NonNullable<PlayState["card"]> };
@@ -49,8 +49,7 @@ export function Unfinished({ state, onRetry, onRefill }: { state: SectionState<C
           items={items}
           itemKey={(x) => `${x.mediaType}-${x.mediaId}`}
           renderItem={(x) => {
-            const left = remainingSeconds(x.watchedSeconds, x.totalSeconds);
-            const sub = [x.episode && x.card.totalEpisodes !== undefined ? t("episode", { ep: x.episode }) : null, left !== null ? t("leftTime", { time: minutesLabel(left, t) }) : null].filter(Boolean).join(" · ");
+            const sub = [x.episode && x.card.totalEpisodes !== undefined ? t("episode", { ep: x.episode }) : null, x.remainingSeconds ? t("leftTime", { time: minutesLabel(x.remainingSeconds, t) }) : null].filter(Boolean).join(" · ");
             return (
               <Link href={workHref(x.mediaType, x.mediaId, { play: true })}>
                 <LandscapeCard card={x.card} subtitle={sub || undefined} stat={cardStat(x.card, tb)} badge={mark(x.card)} progress={x.progressPercent / 100} />

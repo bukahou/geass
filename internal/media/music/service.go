@@ -47,7 +47,7 @@ type Service interface {
 	ListAlbumsByCategory(ctx context.Context, category string, page, pageSize int) (*AlbumPage, error)
 	SearchAlbums(ctx context.Context, keyword string, page, pageSize int) (*AlbumPage, error)
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*AlbumView, error)
-	ListArtists(ctx context.Context, limit int) ([]*ArtistView, error)
+	ListArtists(ctx context.Context, name string, limit int) ([]*ArtistView, error)
 
 	GetSong(ctx context.Context, id int64) (*SongView, error)
 	ListSongs(ctx context.Context, page, pageSize int) (*SongPage, error)
@@ -82,6 +82,21 @@ func (s *service) GetAlbum(ctx context.Context, id int64) (*AlbumView, []*SongVi
 		return nil, nil, err
 	}
 	return s.albumView(a), views, nil
+}
+
+// totalDurationOf 各首时长相加 (秒); 一首都没有、或有一首的时长未知 (0) 时为 nil。
+func totalDurationOf(songs []*SongView) *int32 {
+	if len(songs) == 0 {
+		return nil
+	}
+	var total int32
+	for _, s := range songs {
+		if s.Duration <= 0 {
+			return nil
+		}
+		total += s.Duration
+	}
+	return &total
 }
 
 func (s *service) ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*AlbumView, error) {
@@ -156,8 +171,8 @@ func artistLimit(limit int) int {
 	return limit
 }
 
-func (s *service) ListArtists(ctx context.Context, limit int) ([]*ArtistView, error) {
-	rows, err := s.repo.ListArtists(ctx, artistLimit(limit))
+func (s *service) ListArtists(ctx context.Context, name string, limit int) ([]*ArtistView, error) {
+	rows, err := s.repo.ListArtists(ctx, name, artistLimit(limit))
 	if err != nil {
 		return nil, err
 	}

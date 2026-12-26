@@ -3,6 +3,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, useContext, useEffect, useState } from "react";
 import { defaultLocale, type Locale } from "./config";
+import { SITE_TIME_ZONE } from "./siteTimeZone";
 import zh from "../../messages/zh.json";
 import ja from "../../messages/ja.json";
 
@@ -41,7 +42,7 @@ export function LocaleClientProvider({ children }: { children: React.ReactNode }
         ⭐ 时区钉在 JST —— 全站时间语义都是东京时间 (后端日记按 JST 切日)。
         ⚠️ 不配的话 next-intl 报 ENVIRONMENT_FALLBACK: 服务端预渲染与浏览器时区不同, 日期会对不上。
       */}
-      <NextIntlClientProvider locale={locale} messages={messagesMap[locale]} timeZone="Asia/Tokyo">
+      <NextIntlClientProvider locale={locale} messages={messagesMap[locale]} timeZone={SITE_TIME_ZONE}>
         {children}
       </NextIntlClientProvider>
     </SetLocaleContext.Provider>

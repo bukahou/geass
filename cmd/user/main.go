@@ -163,12 +163,13 @@ func run() int {
 		AuthSvcCfg: service.AuthServiceConfig{
 			AccessTokenTTL: time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
 		},
-		RefreshTokenTTL: time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
-		Admission:       admission,
-		BreachChecker:   breachChecker,
-		Revocation:      revocation,
-		PermCache:       permCache,
-		LoginsKeptFor:   cfg.RetentionLogins,
+		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
+		RefreshReuseGrace: cfg.RefreshReuseGrace,
+		Admission:         admission,
+		BreachChecker:     breachChecker,
+		Revocation:        revocation,
+		PermCache:         permCache,
+		LoginsKeptFor:     cfg.RetentionLogins,
 	}); err != nil {
 		slog.Error("业务装配失败", "err", err)
 		return 1

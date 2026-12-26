@@ -34,6 +34,8 @@ type core struct {
 	facets   []api.DetailFacet
 	// releaseDate 发售 / 首播日期 'YYYY-MM-DD' (JST); nil = 未知。
 	releaseDate *string
+	// totalDuration 专辑各首时长相加 (秒); nil = 不是专辑, 或有一首的时长未知。
+	totalDuration *int
 	// resolution 源片画质 (目前只有 uraanime 实测); 空串 = 未知。
 	resolution string
 	// profile 资料 / 别名 / 宣传语 / 演职员 (见 profile.go)。
@@ -57,21 +59,22 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	}
 
 	var (
-		wg        sync.WaitGroup
-		c         core
-		cErr      error
-		state     *api.MyMediaState
-		byEpisode map[int32]*historyv1.EpisodeProgress
+		wg      sync.WaitGroup
+		c       core
+		cErr    error
+		state   *api.MyMediaState
+		watched watchProgress
 	)
 	wg.Add(2)
 	go func() { defer wg.Done(); c, cErr = h.fetchCore(ctx, req.MediaType, req.Id) }()
-	go func() { defer wg.Done(); state, byEpisode = h.myState(ctx, req.MediaType, req.Id) }()
+	go func() { defer wg.Done(); state, watched = h.myState(ctx, req.MediaType, req.Id) }()
 	wg.Wait()
 
 	if cErr != nil {
 		return nil, cErr
 	}
-	attachEpisodeProgress(c.episodes, byEpisode)
+	attachEpisodeProgress(c.episodes, watched.byEpisode)
+	setResume(state, watched.resume, c.episodes)
 	if c.card.VoiceType != nil {
 		relabelRatingNotes(state, shared.WorkMeasureWord(req.MediaType, *c.card.VoiceType))
 	}
@@ -103,7 +106,10 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	if len(c.stills) > 0 {
 		out.Stills = &c.stills
 	}
-	out.ReleaseDate = c.releaseDate
+	if shared.ReleaseDateReliable(req.MediaType) {
+		out.ReleaseDate = c.releaseDate
+	}
+	out.TotalDurationSeconds = c.totalDuration
 	if c.resolution != "" {
 		out.SourceResolution = &c.resolution
 	}
@@ -293,7 +299,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			releaseDate: shared.DateByPrecision(x.GetReleaseDate(), x.GetDatePrecision()),
 			// ⭐ 专辑的"分集"就是曲目 —— 同一个 Episode 形状, 多带时长与歌词。
 			// ⛔ 不为音乐另开一种结构: 客户端的播放列表逻辑因此只有一套。
-			episodes: episodesFromSongs(r.Msg.GetSongs()),
+			episodes:      episodesFromSongs(r.Msg.GetSongs()),
+			totalDuration: totalDurationOf(r.Msg),
 			facets: facets(
 				// ⭐ 跳转用【主歌手本名】, ⛔ 不是 artist_display —— 后者是「许嵩 & 黄龄」,
 				// 拿它去 by-facet 一张都查不到, 而那是 200 + 空列表的静默失败。

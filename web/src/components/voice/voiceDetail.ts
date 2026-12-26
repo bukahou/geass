@@ -9,6 +9,6 @@ export async function loadVoiceDetail(id: number): Promise<MediaDetail> {
   // 详情在路上时可能又改了评分, 晚回来的旧值不能盖掉它
   const readAt = ratings.readStart();
   const detail = await getMediaDetail("voice", id);
-  ratings.accept("voice", id, detail.myState, readAt);
+  ratings.accept("voice", id, detail.myState, readAt, detail.card.voiceType);
   return detail;
 }

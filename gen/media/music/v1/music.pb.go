@@ -760,7 +760,9 @@ type GetAlbumResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Album *Album                 `protobuf:"bytes,1,opt,name=album,proto3" json:"album,omitempty"`
 	// 曲目, 按 music_album_song.position 升序。
-	Songs         []*Song `protobuf:"bytes,2,rep,name=songs,proto3" json:"songs,omitempty"`
+	Songs []*Song `protobuf:"bytes,2,rep,name=songs,proto3" json:"songs,omitempty"`
+	// 各首时长相加 (秒)。⭐ 有一首的时长未知、或一首都没有时不设 —— ⛔ 不把不知道的按 0 加。
+	TotalDuration *int32 `protobuf:"varint,3,opt,name=total_duration,json=totalDuration,proto3,oneof" json:"total_duration,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -807,6 +809,13 @@ func (x *GetAlbumResponse) GetSongs() []*Song {
 		return x.Songs
 	}
 	return nil
+}
+
+func (x *GetAlbumResponse) GetTotalDuration() int32 {
+	if x != nil && x.TotalDuration != nil {
+		return *x.TotalDuration
+	}
+	return 0
 }
 
 // ListAlbumsByIDs: 按 id 批量取 (片单里的条目要按存下来的 id 还原成卡片)。
@@ -2032,8 +2041,10 @@ func (x *ArtistSummary) GetCountry() string {
 //
 //	在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在这里。
 type ListArtistsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Limit int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 给了就只要这一位 (主歌手本名精确匹配, 与 ListAlbumsByArtist 同一口径); 目录里没有这位 ⇒ 空列表, ⛔ 不报错。
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2073,6 +2084,13 @@ func (x *ListArtistsRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListArtistsRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
 }
 
 type ListArtistsResponse struct {
@@ -2177,10 +2195,12 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"!\n" +
 	"\x0fGetAlbumRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"k\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\xaa\x01\n" +
 	"\x10GetAlbumResponse\x12+\n" +
 	"\x05album\x18\x01 \x01(\v2\x15.media.music.v1.AlbumR\x05album\x12*\n" +
-	"\x05songs\x18\x02 \x03(\v2\x14.media.music.v1.SongR\x05songs\"*\n" +
+	"\x05songs\x18\x02 \x03(\v2\x14.media.music.v1.SongR\x05songs\x12*\n" +
+	"\x0etotal_duration\x18\x03 \x01(\x05H\x00R\rtotalDuration\x88\x01\x01B\x11\n" +
+	"\x0f_total_duration\"*\n" +
 	"\x16ListAlbumsByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"F\n" +
 	"\x17ListAlbumsByIDsResponse\x12+\n" +
@@ -2252,9 +2272,10 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\n" +
 	"first_year\x18\x06 \x01(\x05R\tfirstYear\x12\x1b\n" +
 	"\tlast_year\x18\a \x01(\x05R\blastYear\x12\x18\n" +
-	"\acountry\x18\b \x01(\tR\acountry\"*\n" +
+	"\acountry\x18\b \x01(\tR\acountry\">\n" +
 	"\x12ListArtistsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"J\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"J\n" +
 	"\x13ListArtistsResponse\x123\n" +
 	"\x05items\x18\x01 \x03(\v2\x1d.media.music.v1.ArtistSummaryR\x05items*Z\n" +
 	"\n" +
@@ -2394,6 +2415,7 @@ func file_media_music_v1_music_proto_init() {
 	if File_media_music_v1_music_proto != nil {
 		return
 	}
+	file_media_music_v1_music_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

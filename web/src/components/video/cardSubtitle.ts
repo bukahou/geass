@@ -30,10 +30,10 @@ export function cardSubtitleParts(card: MediaCard, t: Translate): SubtitlePart[]
   switch (card.mediaType) {
     case "anime":
     case "drama":
-      // ⭐ 连载中只是一个状态, 用普通灰字 —— 强调色只给「我」正在进行的事 (新集、续播), 不给作品本身的状态
+      // ⭐ 后端明说没完结才写 (不知道就不写, 与作品页一致)。连载中只是一个状态, 用普通灰字 —— 强调色只给「我」正在进行的事 (新集、续播), 不给作品本身的状态
       p.push(txt(card.year));
       if (card.totalEpisodes) p.push({ text: t("episodes.total", { n: card.totalEpisodes }) });
-      if (card.totalEpisodes && !card.isCompleted) p.push({ text: t("airing") });
+      if (card.totalEpisodes && card.isCompleted === false) p.push({ text: t("airing") });
       break;
     case "movie":
       p.push(txt(card.year), txt(minutes(card.durationSeconds, t)));

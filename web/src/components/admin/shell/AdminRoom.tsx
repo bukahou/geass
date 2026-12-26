@@ -12,6 +12,7 @@
 import { Suspense, type ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getAdminShell } from "@/api/v2/generated/admin/admin";
+import { SITE_TIME_ZONE } from "@/i18n/siteTimeZone";
 import zh from "../../../../messages/zh.json";
 import { useAdminVersion } from "../adminVersion";
 import { AdminSheet } from "../sheet/AdminSheet";
@@ -25,7 +26,7 @@ export function AdminRoom({ children }: { children: ReactNode }) {
   // 改过资料、标过画质之后重取: 左边栏的数要跟着变
   const { data } = useReport(() => getAdminShell(), useAdminVersion());
   return (
-    <NextIntlClientProvider locale="zh" messages={zh} timeZone="Asia/Tokyo">
+    <NextIntlClientProvider locale="zh" messages={zh} timeZone={SITE_TIME_ZONE}>
       <ConsoleShellContext value={data}>
         <div lang="zh-CN">
           <AdminSideNav />

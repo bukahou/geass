@@ -6,14 +6,13 @@
  * ⭐ 头部: 「N 部没看完 · 最近一次是今天 21:14」, 底图取没看完的第一部 (没有就取最近一条记录)。
  */
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { PlayState } from "@/api/v2/generated/model";
 import { ShelfRow, useSection } from "@/components/desk";
 import { HistoryList } from "@/components/me/HistoryList";
 import { unfinishedTotal } from "@/components/me/Unfinished";
-import { MeTypeChips, useMeTypes } from "@/components/me/MeTypeChips";
-import { HISTORY_TYPES } from "@/components/me/meTypes";
+import { MeTypeChips } from "@/components/me/MeTypeChips";
+import { useTypeFilter } from "@/components/me/useTypeFilter";
 import { useMeHero } from "@/components/me/meHero";
 import { whenLabel } from "@/components/me/format";
 import { headlineOf } from "../cards/cardText";
@@ -31,9 +30,7 @@ function HistoryContent() {
   const t = useTranslations("me");
   const tc = useTranslations("private.card");
   const locale = useLocale();
-  const allowed = useMeTypes(HISTORY_TYPES, "private");
-  const raw = useSearchParams().get("type");
-  const type = allowed.find((mt) => mt === raw) ?? null;
+  const { types, type } = useTypeFilter("recordsHistory", "private");
   const cont = useSection(loadPrivateContinue);
   const [latest, setLatest] = useState<PlayState | null>(null);
   const items = cont.state.status === "loaded" ? cont.state.data.items : [];
@@ -45,9 +42,9 @@ function HistoryContent() {
     <>
       <ContinueShelf first title={t("unfinished")} state={cont.state} onRetry={cont.reload} onRefill={cont.refill} />
       <ShelfRow first={!contShown} title={t("allHistory")} sub={t("byDay")} noArrows>
-        <MeTypeChips types={allowed} current={type} />
+        <MeTypeChips types={types} current={type} />
         {/* key 随筛选变: 条件一变整张列表重建, 游标一并清空 */}
-        <HistoryList key={type ?? "all"} type={type} domain="private" onFirst={type === null ? setLatest : undefined} titleOf={(c) => headlineOf(c, tc)} />
+        {type !== undefined && <HistoryList key={type ?? "all"} type={type} domain="private" onFirst={type === null ? setLatest : undefined} titleOf={(c) => headlineOf(c, tc)} />}
       </ShelfRow>
     </>
   );

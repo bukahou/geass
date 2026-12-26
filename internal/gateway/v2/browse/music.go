@@ -41,7 +41,7 @@ func (h *Handler) RandomAlbums(ctx context.Context, req api.RandomAlbumsRequestO
 func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtistsRequestObject) (api.ListAlbumArtistsResponseObject, error) {
 	// 契约: 默认 50, 最大 200
 	limit := shared.ClampLimit(req.Params.Limit, 50, 200)
-	r, err := h.media.Music.ListArtists(ctx, client.NewMediaRequest(ctx, &musicv1.ListArtistsRequest{Limit: limit}))
+	r, err := h.media.Music.ListArtists(ctx, client.NewMediaRequest(ctx, &musicv1.ListArtistsRequest{Limit: limit, Name: textOf(req.Params.Name)}))
 	if err != nil {
 		return nil, err
 	}
@@ -56,6 +56,14 @@ func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtists
 		})
 	}
 	return api.ListAlbumArtists200JSONResponse(api.ArtistList{Items: items}), nil
+}
+
+// textOf 可选的文字参数: 没给 = 空串。
+func textOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // GetSongLyrics GET /api/v2/browse/song/{id}/lyrics —— 播放时按需取一首歌的歌词。

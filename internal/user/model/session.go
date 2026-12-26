@@ -34,7 +34,8 @@ type Session struct {
 
 	// PrevRefreshHash 是【上一个】refresh 哈希。
 	//
-	// ⭐ 它不是宽限期用的（我们没有宽限期），是【归属判定】用的:
+	// ⭐ 两个用处: 宽限内认出「刚被换下的那一把」重新发放 (见 repository.WithReuseGrace);
+	// 过了宽限做【归属判定】:
 	// 轮换会覆盖 refresh_hash, 于是重放来的旧 token 匹配不到任何行 ——
 	// 连"这是谁的会话"都不知道, 就无从吊销。
 	//

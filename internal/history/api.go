@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/bukahou/geass/pkg/identity"
 	"github.com/bukahou/geass/pkg/rpcerror"
@@ -95,7 +97,7 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 	}
 	if errors.Is(err, ErrHistoryNotFound) {
 		// 没看过是正常结果: item 缺失, ⛔ 不报 NotFound
-		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
+		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true, Resume: resumePointOf(nil)}), nil
 	}
 	if err != nil {
 		return nil, internalErr(ctx, err)
@@ -103,8 +105,14 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 
 	resp := connect.NewResponse(&historyv1.GetProgressResponse{
 		Item: historyViewToProto(view), Trackable: true, Episodes: episodeProgressToProto(episodes),
+		Resume: resumePointOf(view.History),
 	})
 	return resp, nil
+}
+
+// ListRecordedTypes 会记观看历史的类型 (validMediaTypes)。与人无关, 不需要调用者。
+func (a *API) ListRecordedTypes(context.Context, *connect.Request[historyv1.ListRecordedTypesRequest]) (*connect.Response[historyv1.ListRecordedTypesResponse], error) {
+	return connect.NewResponse(&historyv1.ListRecordedTypesResponse{MediaTypes: slices.Sorted(maps.Keys(validMediaTypes))}), nil
 }
 
 // listProgressMax ListProgressByMedia 一次最多查几部 (契约)。
@@ -220,6 +228,7 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 	resp := connect.NewResponse(&historyv1.UpdateProgressResponse{
 		ProgressPercent: result.ProgressPercent,
 		IsCompleted:     result.IsCompleted,
+		ResumeSeconds:   &result.ResumeSeconds,
 	})
 	return resp, nil
 }

@@ -3,7 +3,9 @@ package browse
 import (
 	"context"
 
-	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
@@ -24,11 +26,15 @@ type Handler struct {
 	// lib 供片库目录填"我在追几部 / 几部有更新"。
 	// ⚠️ 可为 nil (单测) —— 那时这两个数字省略, 目录照常返回。
 	lib libraryv1connect.LibraryServiceClient
+	// history / favorite 只问「哪些类型记历史 / 能收藏」(片库目录)。⚠️ 可为 nil (单测) —— 那时这两项省略。
+	history  historyv1connect.HistoryServiceClient
+	favorite favoritev1connect.FavoriteServiceClient
 }
 
 // NewHandler 构造 browse BFF handler。
-func NewHandler(media *client.MediaClients, lib libraryv1connect.LibraryServiceClient) *Handler {
-	return &Handler{media: media, lib: lib}
+func NewHandler(media *client.MediaClients, lib libraryv1connect.LibraryServiceClient,
+	history historyv1connect.HistoryServiceClient, favorite favoritev1connect.FavoriteServiceClient) *Handler {
+	return &Handler{media: media, lib: lib, history: history, favorite: favorite}
 }
 
 // relatedPage 是 related 各组的取数页大小 —— 多取一点以便剔除自身后仍够 relatedMax。

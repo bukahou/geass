@@ -120,8 +120,10 @@ func TimeOf(ts *timestamppb.Timestamp) *time.Time {
 // 哪个类型给哪几项在 cardmeta —— 浏览卡片 (下面的 CardFromXxx) 与「我的」里的卡
 // (CardFromHistoryInfo / CardFromFavoriteInfo) 都经这里, 这里只管零值省略与日期按站点时区取。
 func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
-	c.Year = yearOf(m.ReleaseDate)
-	c.ReleaseDate = DateOf(m.ReleaseDate)
+	if ReleaseDateReliable(c.MediaType) {
+		c.Year = yearOf(m.ReleaseDate)
+		c.ReleaseDate = DateOf(m.ReleaseDate)
+	}
 	c.AddedAt = TimeOf(m.AddedAt)
 	c.Rating = ratingPtr(m.Rating)
 	c.TotalEpisodes = intPtr(m.TotalEpisodes)

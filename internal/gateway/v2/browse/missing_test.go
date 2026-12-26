@@ -75,7 +75,7 @@ func Test搜索_没搜成的类要说明(t *testing.T) {
 		return strings.Contains(p, "SearchSongs") || strings.Contains(p, "DramaService")
 	})}
 	some.media.Anime = oneAnime{}
-	if got, want := search(context.Background(), some, api.ContentDomainPublic), `[{"kind":"mediaType","mediaType":"drama"},{"kind":"mediaType","mediaType":"song"}]`; got != want {
+	if got, want := search(context.Background(), some, api.ContentDomainPublic), `[{"domain":"public","kind":"mediaType","mediaType":"drama"},{"domain":"public","kind":"mediaType","mediaType":"song"}]`; got != want {
 		t.Errorf("应为 %s, 实际 %q", want, got)
 	}
 	none := &Handler{media: mediaServer(t, func(string) bool { return false })}
@@ -143,12 +143,12 @@ func Test片库目录_缺的段与没查成的权限(t *testing.T) {
 		{"都取到 (访客)", "", guest, ""},
 		{"都取到 (普通)", "", plain, ""},
 		{"都取到 (有私密权限)", "", adult, ""},
-		{"公开的一段没取到", "MovieService", plain, `[{"kind":"mediaType","mediaType":"movie"}]`},
-		{"私密的一段没取到 (有权限的人)", "ClipService", adult, `[{"kind":"mediaType","mediaType":"clip"}]`},
+		{"公开的一段没取到", "MovieService", plain, `[{"domain":"public","kind":"mediaType","mediaType":"movie"}]`},
+		{"私密的一段没取到 (有权限的人)", "ClipService", adult, `[{"domain":"private","kind":"mediaType","mediaType":"clip"}]`},
 		{"私密的一段没取到 (普通)", "ClipService", plain, ""},
 		{"私密的一段没取到 (访客)", "ClipService", guest, ""},
 		{"权限没查成", "", unknown, `[{"kind":"unspecified"}]`},
-		{"权限没查成, 公开的一段也没取到", "MovieService", unknown, `[{"kind":"mediaType","mediaType":"movie"},{"kind":"unspecified"}]`},
+		{"权限没查成, 公开的一段也没取到", "MovieService", unknown, `[{"domain":"public","kind":"mediaType","mediaType":"movie"},{"kind":"unspecified"}]`},
 	} {
 		body := open(c.ctx, c.failing)
 		if got := missingOf(t, []byte(body)); got != c.want {
@@ -179,6 +179,10 @@ func (updatesPartly) ListFollowUpdates(context.Context, *connect.Request[library
 		Items:            []*libraryv1.FollowUpdate{{Media: &libraryv1.MediaRef{MediaType: "anime", MediaId: 1}}},
 		FailedMediaTypes: []string{"drama"},
 	}), nil
+}
+
+func (updatesPartly) ListFollowableTypes(context.Context, *connect.Request[libraryv1.ListFollowableTypesRequest]) (*connect.Response[libraryv1.ListFollowableTypesResponse], error) {
+	return connect.NewResponse(&libraryv1.ListFollowableTypesResponse{}), nil
 }
 
 // 目录各段的「更新几部」: 这次没取到的那一类省略, ⛔ 不报 0; 真的没有更新的类型照报 0。

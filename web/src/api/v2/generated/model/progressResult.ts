@@ -18,4 +18,10 @@ export interface ProgressResult {
      */
   progressPercent: number;
   isCompleted: boolean;
+  /**
+     * 再放这一集时从第几秒开始, 与 EpisodeProgress.resumeSeconds 同名同义 (看完了 = 0)。
+     * ⭐ 同一页里换到别的集又换回来时用它: 打开页面时取的那一份已经旧了。
+     * @minimum 0
+     */
+  resumeSeconds?: number;
 }
