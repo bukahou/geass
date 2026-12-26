@@ -119,15 +119,14 @@ func (r *userRepository) UpdateLastLogin(ctx context.Context, id binuuid.ID) err
 		Where("id = ?", id).
 		Updates(map[string]any{
 			model.ColUserLastLoginAt: gorm.Expr("NOW()"),
-			// ⛔ 这里【不能】再写 login_count —— 它不在 users 表上, 而在 user_stats。
+			// ⛔ 这里【不能】再写 login_count —— users 表上没有这一列。
 			//
 			// ⚠️ 曾经写过, 于是【每一次成功登录】都在 1054 报错, 整条 UPDATE 回滚,
 			// last_login_at 也跟着写不进去。而调用方用 `_ = err` 把错误吞了,
 			// 所以它没有任何症状 —— 生产日志里刷了一整天
 			// "Unknown column 'login_count' in 'field list'" 没人看见。
 			//
-			// ⭐ 要统计登录次数请去 user_stats, 那是另一张表、另一次写入,
-			// ⛔ 不要为了省一次写而把两张表的列混进同一条 UPDATE。
+			// ⭐ 要统计登录次数从 user_logins 数 (每次登录一行)。
 		}).Error
 }
 

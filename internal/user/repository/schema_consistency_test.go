@@ -27,7 +27,7 @@ import (
 //	Updates{"name": ...}         → 表里是 display_name
 //	  → PUT /api/user 改资料 500
 //	Update("role", ...)          → 该列已随权限表化被删除 (死方法)
-//	Updates{"login_count": ...}  → 该列在 user_stats 不在 users
+//	Updates{"login_count": ...}  → users 上没有这一列
 //	  → ⭐ 每一次成功登录都 1054, 整条 UPDATE 回滚, last_login_at 从此不再更新;
 //	    而调用方 `_ = err` 把错误吞了, 所以【完全没有症状】
 //
