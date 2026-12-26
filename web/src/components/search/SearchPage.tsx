@@ -34,9 +34,9 @@ import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
 import { SearchTooFast } from "./SearchTooFast";
 import { foundOf, mergeFound, typesToRetry, type Found } from "./foundGroups";
+import { KEYWORD_MAX, keywordOf } from "./keyword";
 import s from "./Search.module.css";
 
-const MAX_Q = 100;
 /** 分组总览每组几条 (更多走「全部 ›」) */
 const PER_GROUP = 12;
 /** 单类型视图每页几条 (契约上限 20) */
@@ -58,7 +58,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const q = (params.get("q") ?? "").trim().slice(0, MAX_Q);
+  const q = keywordOf(params.get("q"));
   const type = (params.get("type") || null) as MediaType | null;
   const [draft, setDraft] = useState(q);
   const [total, setTotal] = useState<number | null>(null);
@@ -87,7 +87,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
 
   // 防抖: 停止输入 300ms 后写进网址 (replace: 打字过程不该堆历史条目); 换关键词回到分组总览
   useEffect(() => {
-    const next = draft.trim().slice(0, MAX_Q);
+    const next = keywordOf(draft);
     if (next === q) return;
     const timer = setTimeout(() => {
       pushed.current = next;
@@ -118,7 +118,7 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
             ref={input}
             type="search"
             value={draft}
-            maxLength={MAX_Q}
+            maxLength={KEYWORD_MAX}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={t(domain === "private" ? "placeholderPrivate" : "placeholder")}
             aria-label={name}

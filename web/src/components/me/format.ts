@@ -3,9 +3,9 @@
  *
  * ⚠️ 日期与时刻钉在 JST: 全站时间语义都是东京时间 (后端日记、历史按 JST 切日)。
  */
-type Translate = (key: string, values?: Record<string, string | number>) => string;
+import { SITE_TIME_ZONE as TZ } from "@/i18n/siteTimeZone";
 
-export const TZ = "Asia/Tokyo";
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** JST 下的 "YYYY-MM-DD" —— 按天分组、比较「是不是同一天」用 */
 export function jstDay(iso: string | Date): string {

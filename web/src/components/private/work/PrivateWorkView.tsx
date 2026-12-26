@@ -91,8 +91,6 @@ function WorkBody({ src, detail }: { src: TypeSource; detail: MediaDetail }) {
   const [descRef, descOverflow] = useOverflow<HTMLParagraphElement>(detail.description);
   const [jacketOpen, setJacketOpen] = useState(false);
 
-  const watched = myState?.episode;
-  const seen = (num: number) => watched !== undefined && (num < watched || (num === watched && !!myState?.isCompleted));
   const volumes = detail.volumes ?? [];
   const showVols = volumes.length > 1 && !pb.playing;
   const showEps = pb.multi && !pb.playing;
@@ -111,12 +109,12 @@ function WorkBody({ src, detail }: { src: TypeSource; detail: MediaDetail }) {
 
   return (
     <>
-      {pb.playing ? <PlayHead src={src} detail={detail} pb={pb} toggles={toggles} seen={seen} /> : <WorkHead src={src} detail={detail} pb={pb} toggles={toggles} />}
+      {pb.playing ? <PlayHead src={src} detail={detail} pb={pb} toggles={toggles} /> : <WorkHead src={src} detail={detail} pb={pb} toggles={toggles} />}
       <SubNav items={nav} />
       <div className={cn(w.body, facts.length === 0 && !jacket && w.noSide)}>
         <div className={w.left}>
           {showVols && <VolumeRow id="vols" series={card.series} volumes={volumes} current={card.mediaId} shape={src.card} />}
-          {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} seen={seen} progressPercent={myState?.progressPercent} summary={t("meta.eps", { n: episodes.length })} />}
+          {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} progressPercent={myState?.progressPercent} summary={t("meta.eps", { n: episodes.length })} />}
           {hasIntro && (
             <section id="intro" className={w.blk}>
               <div className={w.blkH}>

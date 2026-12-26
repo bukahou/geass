@@ -126,7 +126,7 @@ export function WorkHead({ src, detail, pb, toggles }: HeadProps) {
   );
 }
 
-export function PlayHead({ src, detail, pb, toggles, seen }: HeadProps & { seen: (num: number) => boolean }) {
+export function PlayHead({ src, detail, pb, toggles }: HeadProps) {
   const t = useTranslations("work");
   const tc = useTranslations("private.card");
   const { card, myState } = detail;
@@ -142,7 +142,7 @@ export function PlayHead({ src, detail, pb, toggles, seen }: HeadProps & { seen:
           {current && <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onEnded={next ? () => pb.play(next.num) : undefined} />}
         </div>
         {side === "vols" && <VolumeList volumes={volumes} current={card.mediaId} shape={src.card} />}
-        {side === "eps" && <EpisodePanel episodes={detail.episodes} current={current?.num} seen={seen} resumeEp={pb.resumeEp} resumeAt={pb.resumeAt} completed={card.isCompleted} onPick={pb.play} />}
+        {side === "eps" && <EpisodePanel episodes={detail.episodes} current={current?.num} resumeEp={pb.resumeEp} resumeAt={pb.resumeAt} completed={card.isCompleted} onPick={pb.play} />}
       </div>
       {myState?.progressUnavailable && <p className={s.note}>{t("progressUnavailable")}</p>}
       <div className={s.bar}>

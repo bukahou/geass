@@ -104,8 +104,6 @@ function WorkBody({ detail, cardShape, loadRelated, tagHref, backHref }: WorkBod
   const [descOpen, setDescOpen] = useState(false);
   const [descRef, descOverflow] = useOverflow<HTMLParagraphElement>(detail.description);
 
-  const watched = myState?.episode;
-  const seen = (num: number) => watched !== undefined && (num < watched || (num === watched && !!myState?.isCompleted));
   const showEps = pb.multi && !pb.playing;
   const credits = detail.credits ?? [];
   const stills = detail.stills ?? [];
@@ -124,11 +122,11 @@ function WorkBody({ detail, cardShape, loadRelated, tagHref, backHref }: WorkBod
 
   return (
     <>
-      {pb.playing ? <PlayStage detail={detail} pb={pb} toggles={toggles} collect={collect} seen={seen} /> : <WorkHero detail={detail} pb={pb} toggles={toggles} collect={collect} backHref={backHref} />}
+      {pb.playing ? <PlayStage detail={detail} pb={pb} toggles={toggles} collect={collect} /> : <WorkHero detail={detail} pb={pb} toggles={toggles} collect={collect} backHref={backHref} />}
       <SubNav items={nav} />
       <div className={cn(s.body, facts.length === 0 && s.noSide)}>
         <div className={s.left}>
-          {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} seen={seen} progressPercent={myState?.progressPercent} summary={epsSummary} />}
+          {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} progressPercent={myState?.progressPercent} summary={epsSummary} />}
           {(hasIntro || credits.length > 0) && (
             <div className={cn(s.two, !(hasIntro && credits.length) && s.one)}>
               {hasIntro && (
