@@ -8,6 +8,7 @@ import { apiConfig } from "./config";
 import { ApiError, isApiErrorBody } from "./error";
 import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
+import { renewAccessToken, storedToken } from "./renewal";
 
 /**
  * Create base Axios instance
@@ -18,89 +19,11 @@ const axiosInstance: AxiosInstance = axios.create({
 });
 
 /**
- * Get token from Zustand persisted storage
- */
-function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!stored) return null;
-
-    const parsed = JSON.parse(stored);
-    return parsed?.state?.token || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Update token in Zustand persisted storage
- */
-// ⭐⭐ token 的【唯一真理源是 zustand store】, localStorage 只是它的持久化副本。
-//
-// 2026-09-06 生产实测的坑: 这里直接改 localStorage 之后, 任何一次 store 变更
-// (比如改邮箱成功后 updateUser) 都会让 zustand 的 persist 把【内存里的旧 token】
-// 重新序列化写回 localStorage —— 于是新 token 被静默覆盖, 下一次请求 401。
-// 401 刷新路径其实一直有同样的潜伏问题, 只是刷新后很少紧跟着 store 变更。
-//
-// 修法: 写完存储后同步通知 store (由 authStore 在模块加载时注册 sink),
-// 让内存与存储一致。⛔ 不在这里直接 import store —— store → api → request 会成环。
-type TokenSink = (token: string, refresh?: string | null) => void;
-let tokenSink: TokenSink | null = null;
-
-/** authStore 注册: 收到新 token 时同步更新内存状态。 */
-export function registerTokenSink(fn: TokenSink) {
-  tokenSink = fn;
-}
-
-// 续期拿到的新 token 写回存储, 并经 tokenSink 同步 store 的内存 (否则 persist 下次序列化会用旧值覆盖)。
-function updateStoredToken(newToken: string, newRefresh?: string | null) {
-  if (typeof window === "undefined") return;
-
-  try {
-    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!stored) return;
-
-    const parsed = JSON.parse(stored);
-    if (parsed?.state) {
-      parsed.state.token = newToken;
-      // ⭐ 轮换后的新 refresh 也要写回 —— ⚠️ 服务端启用轮换后, 旧 refresh
-      // 用过即失效; 不写回的话下一次刷新必然失败 → 用户被登出。
-      // ⚠️ newRefresh 为空时【保持原值】: 对不轮换的服务端完全兼容,
-      // 所以本改动可以先于后端单独上线。
-      if (newRefresh) {
-        parsed.state.refreshToken = newRefresh;
-      }
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
-    }
-  } catch {
-    // ignore
-  }
-  // ⭐ 同步内存, 否则下一次 persist 会用旧值覆盖上面刚写的存储。
-  tokenSink?.(newToken, newRefresh);
-}
-
-/**
- * Get refreshToken from Zustand persisted storage
- */
-function getStoredRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!stored) return null;
-    return JSON.parse(stored)?.state?.refreshToken || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Request interceptor - Auto inject token
  */
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = getStoredToken();
+    const token = storedToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -113,96 +36,6 @@ axiosInstance.interceptors.request.use(
  * Response interceptor - Auto unwrap response data
  */
 let isHandlingAuthError = false;
-
-/**
- * 单飞刷新 (single-flight): 并发 401 共享同一次刷新请求。
- *
- * 修复旧实现的漏洞: 旧版用 isRefreshing 布尔量, 刷新期间到达的其他 401
- * 直接落到 handleTokenExpired → 并发请求时误登出 + 硬跳首页。
- * 新语义 (对齐 iOS SessionAuthority):
- *   1. 已被别的请求刷新过 (存储里 token != 我用的旧 token) → 直接复用
- *   2. 已有刷新在飞 → await 同一个 Promise, 拿同一结果
- *   3. 都没有 → 自己发起, 成功写回存储, 失败返回 null (由调用侧登出)
- */
-let refreshPromise: Promise<string | null> | null = null;
-
-/** 跨 tab 刷新锁的名字。同一浏览器下所有 tab 共用。 */
-const REFRESH_LOCK = "geass-auth-refresh";
-
-/**
- * withCrossTabLock 让【整个浏览器】同时只有一次刷新在飞。
- *
- * # 为什么模块级的 refreshPromise 不够
- *
- * 它只在【单个 JS 上下文】内单飞 —— 每个 tab 是独立上下文, 各有各的变量。
- * 两个 tab 同时触发刷新时, 两次请求都会发出去。
- *
- * ⚠️ 而服务端启用【轮换 + 重放即吊销】之后, 这会变成一次真实故障:
- * 先到的一方轮换成功, 后到的一方带着已失效的旧 token ——
- * 在服务端看来那就是一次重放, 后果是【该用户全部会话被吊销】。
- *
- * ⭐ 所以这个锁不是优化, 是轮换的前置条件。
- *
- * # 实现
- *
- * Web Locks API 正是为此设计的, 且天然跨 tab。⚠️ 不可用时【降级为直接执行】
- * 而不是报错 —— 刷新失败的代价(登出)比锁不住的代价(偶发吊销)更确定地伤人,
- * 而且不支持 Web Locks 的环境本来也很少同时开多个 tab。
- */
-async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
-  // ⚠️ 用 window 判定而【不是】navigator: Node 21+ 有全局 navigator 对象,
-  // 所以 `typeof navigator !== "undefined"` 在 SSR/预渲染下【为真】——
-  // 它判不出"是不是浏览器"。window 才判得出。
-  //
-  // ⚠️ 更正记录: 我一度以为这处能修掉构建时的 Error: ENVIRONMENT_FALLBACK。
-  // ⛔ 那是错的 —— 本地 A/B 实测(撤掉本文件全部改动后重建)确认那条报错
-  // 【改动前就存在】, 与本处无关。它非致命, 属于另一个待查项。
-  if (typeof window === "undefined") {
-    return fn();
-  }
-  const locks = window.navigator?.locks;
-  if (!locks?.request) {
-    return fn();
-  }
-  return locks.request(REFRESH_LOCK, fn);
-}
-
-async function refreshAccessToken(oldToken: string | null): Promise<string | null> {
-  const current = getStoredToken();
-  if (current && oldToken && current !== oldToken) {
-    return current; // 别的请求已刷新过, 复用
-  }
-  if (refreshPromise) {
-    return refreshPromise; // 等在飞的那次
-  }
-  refreshPromise = withCrossTabLock(async () => {
-    // ⚠️ 拿到锁之后【重新读一次】存储 —— 等锁期间别的 tab 可能已经刷过了。
-    // ⛔ 不重读的话, 我们会拿一个已经被轮换掉的 refresh 去请求,
-    // 而那在服务端【看起来就是一次重放】—— 会触发全部会话吊销。
-    const afterLock = getStoredToken();
-    if (afterLock && oldToken && afterLock !== oldToken) {
-      return afterLock;
-    }
-
-    try {
-      const storedRefresh = getStoredRefreshToken();
-      if (!storedRefresh) return null;
-      const res = await axios.post(`${apiConfig.baseURL}/api/auth/refresh`, {
-        refreshToken: storedRefresh,
-      });
-      const newToken = res.data?.accessToken;
-      if (!newToken) return null;
-      // ⭐ 服务端启用轮换后会返回新 refresh; 未启用时该字段缺席, 保持原值。
-      updateStoredToken(newToken, res.data?.refreshToken ?? null);
-      return newToken as string;
-    } catch {
-      return null;
-    }
-  });
-  const result = await refreshPromise;
-  refreshPromise = null;
-  return result;
-}
 
 axiosInstance.interceptors.response.use(
   // 拦截器把 response 换成 response.data 往下交; axios 的类型要求这里仍返回 AxiosResponse, 只能用 any 跳过
@@ -227,18 +60,25 @@ axiosInstance.interceptors.response.use(
       throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
     }
 
+    // ⚠️ keepalive = 页面正在离开时发的最后一次上报: ⛔ 不去续期 —— 续到的新令牌来不及存下, 手里的旧令牌却已经作废,
+    //   下次打开再用它会被当成被盗。丢的只是这一次上报 (播放中每 10 秒、暂停时都已报过)。
+    if (error.response?.status === 401 && originalRequest?.fetchOptions?.keepalive) {
+      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
+    }
+
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       const oldToken =
         typeof originalRequest.headers?.Authorization === "string"
           ? originalRequest.headers.Authorization.replace("Bearer ", "")
           : null;
-      const newToken = await refreshAccessToken(oldToken);
+      // 没续成但登录还有效时这里直接抛出: 只有这次请求失败, 不登出
+      const newToken = await renewAccessToken(oldToken);
       if (newToken) {
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return axiosInstance(originalRequest);
       }
-      // 刷新失败 (refresh token 也过期/无效) → 清除登录状态
+      // 服务器说这次登录不再有效 → 清除登录状态
       handleTokenExpired("Session expired, please login again");
       throw new Error("Session expired");
     }
