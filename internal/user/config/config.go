@@ -31,7 +31,7 @@ type Config struct {
 	RefreshTokenTTLSeconds int64 `env:"GEASS_USER_REFRESH_TTL" envDefault:"2592000"`
 
 	// RefreshReuseGrace 刚被换下的 refresh 在这段时间内再来, 重新发一把而不判重放; 0 = 关掉。
-	// 取 60 秒: 要盖过客户端等回答的时限 (网页 30 秒) 加上重试间隔 (iOS 15 秒)。越长, 被偷的旧令牌越晚被发现。
+	// 要盖过客户端等回答的时限加上重试的间隔, ⛔ 也不要更长: 越长, 重放检测越迟钝。
 	RefreshReuseGrace time.Duration `env:"GEASS_USER_REFRESH_REUSE_GRACE" envDefault:"60s"`
 
 	// ========== 验证码 (批次四: 存 verification_tokens 表, 不再用 Redis) ==========

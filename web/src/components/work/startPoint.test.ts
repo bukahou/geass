@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Episode, MyMediaState, ProgressResult } from "@/api/v2/generated/model";
-import { knowsStart, startPointOf } from "./startPoint";
+import { knowsStart, rememberSaved, startPointOf } from "./startPoint";
 
 const eps = (n: number): Episode[] => Array.from({ length: n }, (_, i) => ({ num: i + 1, url: "x" }));
 const at = (episodes: number, myState?: MyMediaState, picked?: number) => {
@@ -56,5 +56,15 @@ describe("从哪开始放照后端给的", () => {
 
   it("没有可放的集", () => {
     expect(startPointOf({ episodes: [], myState: undefined }).current).toBeUndefined();
+  });
+
+  it("回答里没有「下次从第几秒放」(对方是旧版本): 不记, 接着用手里有的", () => {
+    const known = rememberSaved(new Map(), 4, { progressPercent: 50, isCompleted: false, resumeSeconds: 700 });
+    expect(rememberSaved(known, 4, { progressPercent: 52, isCompleted: false })).toBe(known);
+    const episodes = eps(6).map((e) => ({ ...e, myProgress: e.num === 5 ? { isCompleted: false, watchedSeconds: 700, progressPercent: 50, resumeSeconds: 700 } : undefined }));
+    const saved = rememberSaved(new Map(), 5, { progressPercent: 55, isCompleted: false });
+    expect(startPointOf({ episodes, myState: { resumeEpisode: 3, resumeSeconds: 10 } }, 5, saved).startAt).toBe(700);
+    // 单集作品不带集号
+    expect([...rememberSaved(new Map(), undefined, { progressPercent: 1, isCompleted: false, resumeSeconds: 9 }).keys()]).toEqual([1]);
   });
 });

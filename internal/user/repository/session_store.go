@@ -34,7 +34,7 @@ type SessionStoreOption func(*sessionStore)
 //
 // ⭐ 为什么需要: 续期的回答丢在路上 (断网、应用被杀、页面关掉) 时, 服务端已经换了, 客户端手里却只有旧的;
 // 它照约定重试就会被判成重放, 全部设备被登出。
-// ⚠️ 代价: 旧 refresh 被偷走后在这段时间内使用, 不会被发现 —— 所以窗口从换下那一刻算, ⛔ 不因再用而延长。
+// ⚠️ 窗口从换下那一刻算, ⛔ 不因再用而延长; 过了就照重放处理。
 func WithReuseGrace(d time.Duration) SessionStoreOption {
 	return func(s *sessionStore) { s.reuseGrace = d }
 }
@@ -265,6 +265,8 @@ func (s *sessionStore) FindByHash(ctx context.Context, hash []byte) (localauth.S
 
 // RevokeByHash 登出。⚠️ 找不到时返回 nil —— 登出是幂等的，
 // 而且「这个 token 存不存在」本身就是不该泄漏的信息。
+//
+// ⭐ 宽限内刚被换下的那一把也认: 续期的回答丢了就去退出时, 客户端手里只有它。
 func (s *sessionStore) RevokeByHash(ctx context.Context, hash []byte) error {
 	err := s.db.WithContext(ctx).
 		Model(&model.Session{}).
@@ -272,6 +274,17 @@ func (s *sessionStore) RevokeByHash(ctx context.Context, hash []byte) error {
 		Update("is_valid", false).Error
 	if err != nil {
 		return fmt.Errorf("吊销会话失败: %w", err)
+	}
+	if s.reuseGrace <= 0 {
+		return nil
+	}
+	now := time.Now()
+	err = s.db.WithContext(ctx).
+		Model(&model.Session{}).
+		Where(justReplaced, hash, now.Add(-s.reuseGrace), now).
+		Update("is_valid", false).Error
+	if err != nil {
+		return fmt.Errorf("吊销刚换下的会话失败: %w", err)
 	}
 	return nil
 }

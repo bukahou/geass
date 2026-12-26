@@ -35,11 +35,13 @@ export function VideoPlayer({ src, target, startAt, onSaved, onEnded }: VideoPla
   const t = useTranslations("work");
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
-  // 点「重试」= 重新挂一次音源
+  // 点「重试」= 重新挂一次音源, 从出错前放到的地方接着放 —— 从起点重放的话, 几秒后的上报会把进度写小
   const [attempt, setAttempt] = useState(0);
   usePlaybackReporter(video, target, onSaved);
   // ⚠️ 起点只认打开播放器那一刻的: 边放边报, 「上次的位置」一直在变, 跟着变就会不停重新挂音源
-  const [from] = useState(startAt);
+  const [from, setFrom] = useState(startAt);
+  // 放到哪了。出错时元素上的时间会归零, 所以边放边记
+  const at = useRef(0);
 
   useEffect(() => {
     const el = video.current;
@@ -63,13 +65,27 @@ export function VideoPlayer({ src, target, startAt, onSaved, onEnded }: VideoPla
     };
   }, [src, from, attempt]);
 
+  function retry() {
+    if (at.current) setFrom(at.current);
+    setAttempt((n) => n + 1);
+  }
+
   return (
     <>
-      <video ref={video} className={s.video} controls playsInline onEnded={onEnded} />
+      <video
+        ref={video}
+        className={s.video}
+        controls
+        playsInline
+        onTimeUpdate={(e) => {
+          if (e.currentTarget.currentTime > 0) at.current = e.currentTarget.currentTime;
+        }}
+        onEnded={onEnded}
+      />
       {failed && (
         <div role="alert" className={s.fail}>
           <span>{t("playFailed")}</span>
-          <Button variant="glass" size="sm" className={a.dark} onClick={() => setAttempt((n) => n + 1)}>
+          <Button variant="glass" size="sm" className={a.dark} onClick={retry}>
             <RotateCw />
             {t("retry")}
           </Button>
