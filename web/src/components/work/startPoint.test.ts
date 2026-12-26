@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Episode, MyMediaState } from "@/api/v2/generated/model";
+import type { Episode, MyMediaState, ProgressResult } from "@/api/v2/generated/model";
 import { knowsStart, startPointOf } from "./startPoint";
 
 const eps = (n: number): Episode[] => Array.from({ length: n }, (_, i) => ({ num: i + 1, url: "x" }));
@@ -17,10 +17,28 @@ describe("从哪开始放照后端给的", () => {
     ["单集看了一点: 不说第几集", 1, { resumeEpisode: 1, resumeSeconds: 600 }, { ep: 1, from: 600, label: [undefined, 600] }],
   ])("%s", (_, n, state, want) => expect(at(n, state)).toEqual(want));
 
-  it("网址点名了别的集: 放那一集, 从头; 点名的就是上次那一集: 接着放", () => {
+  it("网址点名了哪一集, 就从那一集自己上次的位置放", () => {
     const state = { resumeEpisode: 3, resumeSeconds: 500 };
-    expect(at(12, state, 5)).toMatchObject({ ep: 5, from: 0 });
-    expect(at(12, state, 3)).toMatchObject({ ep: 3, from: 500 });
+    const half = { isCompleted: false, watchedSeconds: 700, progressPercent: 50, resumeSeconds: 700 };
+    const done = { isCompleted: true, watchedSeconds: 1400, progressPercent: 98, resumeSeconds: 0 };
+    const episodes = eps(12).map((e) => ({ ...e, myProgress: e.num === 5 ? half : e.num === 6 ? done : undefined }));
+    const from = (picked: number, saved?: ReadonlyMap<number, ProgressResult>) => startPointOf({ episodes, myState: state }, picked, saved).startAt ?? 0;
+    expect(from(3)).toBe(500); // 上次看的那一集 (这一集自己的记录没带时看 myState)
+    expect(from(5)).toBe(700); // 看到一半
+    expect(from(6)).toBe(0); // 看完了
+    expect(from(7)).toBe(0); // 没看过
+  });
+
+  it("同一页里换出去又换回来: 用后来报进度时后端答的位置, 不用打开页面时的那一份", () => {
+    const state = { resumeEpisode: 3, resumeSeconds: 500 };
+    const saved = new Map<number, ProgressResult>([[3, { progressPercent: 60, isCompleted: false, resumeSeconds: 860 }], [4, { progressPercent: 99, isCompleted: true, resumeSeconds: 0 }]]);
+    const from = (picked: number) => startPointOf({ episodes: eps(12), myState: state }, picked, saved).startAt ?? 0;
+    expect([from(3), from(4), from(5)]).toEqual([860, 0, 0]);
+  });
+
+  it("后端没说从哪放时, 点哪一集都从头 (这时也不上报)", () => {
+    const episodes = eps(3).map((e) => ({ ...e, myProgress: { isCompleted: false, watchedSeconds: 700, progressPercent: 50, resumeSeconds: 700 } }));
+    expect(startPointOf({ episodes, myState: { progressUnavailable: true } }, 2).startAt).toBeUndefined();
   });
 
   it("⛔ 不拿旧字段自己判: 只有旧字段 (旧版后端) 时从头放, 而且不上报", () => {

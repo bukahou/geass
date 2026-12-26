@@ -6,10 +6,10 @@
  * ⭐ 当前集: 网址指定的 → 后端说的那一集 → 第一集; 从第几秒开始也由后端说 (见 startPoint)。
  * ⭐ 后端没说从哪放 (访客 / 进度这次取不到): 从头放、不上报 —— ⛔ 照常上报会用从头播放的位置覆盖真实进度。
  */
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { Episode, MediaDetail } from "@/api/v2/generated/model";
-import { knowsStart, startPointOf, type StartPoint } from "./startPoint";
+import type { Episode, MediaDetail, ProgressResult } from "@/api/v2/generated/model";
+import { knowsStart, startPointOf, type SavedEpisodes, type StartPoint } from "./startPoint";
 import type { PlaybackTarget } from "./usePlaybackReporter";
 
 export interface Playback extends StartPoint {
@@ -18,6 +18,9 @@ export interface Playback extends StartPoint {
   next?: Episode;
   /** 播放器要上报到哪; null = 这次不上报 */
   target: PlaybackTarget | null;
+  /** 这次打开页面之后报过进度的各集 */
+  saved: SavedEpisodes;
+  onSaved: (episode: number | undefined, result: ProgressResult) => void;
   play: (num?: number) => void;
   /** 收起播放器, 回到头图 */
   stop: () => void;
@@ -30,7 +33,9 @@ export function usePlayback(detail: MediaDetail): Playback {
   const { card, episodes, myState } = detail;
   const multi = episodes.length > 1;
   const playing = params.get("play") === "1" && episodes.length > 0;
-  const start = startPointOf(detail, Number(params.get("ep")));
+  const [saved, setSaved] = useState<SavedEpisodes>(() => new Map());
+  const onSaved = useCallback((episode: number | undefined, result: ProgressResult) => setSaved((old) => new Map(old).set(episode ?? 1, result)), []);
+  const start = startPointOf(detail, Number(params.get("ep")), saved);
   const { current } = start;
   const next = current ? episodes.find((e) => e.num > current.num) : undefined;
 
@@ -59,6 +64,8 @@ export function usePlayback(detail: MediaDetail): Playback {
     multi,
     next,
     target: !knowsStart(myState) || !current ? null : { mediaType: card.mediaType, mediaId: card.mediaId, episode: multi ? current.num : undefined },
+    saved,
+    onSaved,
     play,
     stop,
   };

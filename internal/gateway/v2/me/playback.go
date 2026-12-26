@@ -200,6 +200,7 @@ func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req api.UpdatePlay
 	return api.UpdatePlaybackProgress200JSONResponse{
 		ProgressPercent: resp.Msg.GetProgressPercent(),
 		IsCompleted:     resp.Msg.GetIsCompleted(),
+		ResumeSeconds:   shared.SecondsOrNil(resp.Msg.ResumeSeconds),
 	}, nil
 }
 

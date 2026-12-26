@@ -228,6 +228,7 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 	resp := connect.NewResponse(&historyv1.UpdateProgressResponse{
 		ProgressPercent: result.ProgressPercent,
 		IsCompleted:     result.IsCompleted,
+		ResumeSeconds:   &result.ResumeSeconds,
 	})
 	return resp, nil
 }

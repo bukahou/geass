@@ -108,3 +108,21 @@ func Test会记历史的类型_与白名单同一份(t *testing.T) {
 		}
 	}
 }
+
+// 上报之后答的「下次从第几秒放」与再取一次这一集的进度给的是同一个数: 没看完 = 报的位置, 看完 = 0。
+func Test从哪接着放_上报的回答(t *testing.T) {
+	svc := NewService(newMemRepo(), emptyMediaClient{}, nil)
+	api := NewAPI(svc)
+	ctx, user := context.Background(), uid(t)
+	for watched, want := range map[int32]int32{0: 0, 600: 600, 1400: 0} {
+		req := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: mediatype.Anime, MediaId: 5, Episode: 2, WatchDuration: watched, TotalDuration: 1440})
+		req.Header().Set(MetadataKeyUserID, user.String())
+		resp, err := api.UpdateProgress(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Msg.ResumeSeconds == nil || resp.Msg.GetResumeSeconds() != want {
+			t.Errorf("报到 %d 秒: 应答 %d, 实际 %v", watched, want, resp.Msg.ResumeSeconds)
+		}
+	}
+}

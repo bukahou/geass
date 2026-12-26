@@ -313,6 +313,8 @@ message UpdateProgressRequest {
 message UpdateProgressResponse {
   double progress_percent = 1;
   bool is_completed = 2;
+  // 再放这一集时从第几秒开始 (与 EpisodeProgress.resume_seconds 同一条规则); 不设 = 对方是没有这个字段的旧版本。
+  optional int32 resume_seconds = 3;
 }
 
 // ---- 日记 ----

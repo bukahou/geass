@@ -10,7 +10,7 @@
  * ⚠️ 标签页关掉之后脚本已经不在, 那一次没发成就救不回来。
  */
 import { isTransient } from "@/api/core/error";
-import type { MediaType } from "@/api/v2/generated/model";
+import type { MediaType, ProgressResult } from "@/api/v2/generated/model";
 
 export interface PlaybackTarget {
   mediaType: MediaType;
@@ -27,7 +27,7 @@ export interface PlaybackPosition extends PlaybackTarget {
 export interface PlaybackRequests {
   started: (target: PlaybackTarget) => Promise<unknown>;
   /** leaving = 页面可能马上就没了, 要用关掉页面也会发完的方式发 */
-  progress: (position: PlaybackPosition, leaving: boolean) => Promise<unknown>;
+  progress: (position: PlaybackPosition, leaving: boolean) => Promise<ProgressResult>;
   /** 现在登录的是谁 */
   account: () => string | undefined;
   now: () => number;
@@ -53,8 +53,8 @@ export function createPlaybackReports(requests: PlaybackRequests) {
     return count;
   }
 
-  async function retry(position: PlaybackPosition) {
-    await requests.progress(position, true);
+  async function retry(position: PlaybackPosition, answered: (result: ProgressResult) => void) {
+    answered(await requests.progress(position, true));
     if (current && keyOf(current) !== keyOf(position)) await requests.started(current);
   }
 
@@ -65,16 +65,21 @@ export function createPlaybackReports(requests: PlaybackRequests) {
       requests.started(target).catch(() => {});
     },
 
-    progress(position: PlaybackPosition, leaving = false) {
+    /** @param saved 写成了, 后端答的「看完没有、下次从第几秒放」 */
+    progress(position: PlaybackPosition, leaving = false, saved?: (result: ProgressResult) => void) {
       const { mediaType, mediaId, episode } = position;
       const nth = mark({ mediaType, mediaId, episode });
       const account = requests.account();
-      requests.progress(position, leaving).catch((error: unknown) => {
+      const answered = (result: ProgressResult) => {
+        // 同一集后来又报过: 以后来那一次的回答为准
+        if (latest.get(keyOf(position)) === nth) saved?.(result);
+      };
+      requests.progress(position, leaving).then(answered, (error: unknown) => {
         if (!leaving || !isTransient(error)) return;
         const due = requests.now() + RETRY_AFTER_MS;
         setTimeout(() => {
           if (latest.get(keyOf(position)) !== nth || requests.now() > due + RETRY_LATE_MS || requests.account() !== account) return;
-          retry(position).catch(() => {});
+          retry(position, answered).catch(() => {});
         }, RETRY_AFTER_MS);
       });
     },

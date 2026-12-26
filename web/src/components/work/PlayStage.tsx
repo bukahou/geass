@@ -44,7 +44,7 @@ export function PlayStage({ detail, pb, toggles, collect }: PlayStageProps) {
       <div className={cn(s.stageIn, !multi && s.solo)}>
         <div className={s.player}>
           {current && (
-            <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onEnded={next ? () => pb.play(next.num) : undefined} />
+            <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onSaved={pb.onSaved} onEnded={next ? () => pb.play(next.num) : undefined} />
           )}
         </div>
         {multi && (
@@ -53,6 +53,7 @@ export function PlayStage({ detail, pb, toggles, collect }: PlayStageProps) {
             current={current?.num}
             resumeEp={pb.resumeEp}
             resumeAt={pb.resumeAt}
+            saved={pb.saved}
             completed={card.isCompleted}
             onPick={pb.play}
           />

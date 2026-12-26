@@ -139,10 +139,10 @@ export function PlayHead({ src, detail, pb, toggles }: HeadProps) {
       <img {...imageAttrs(detail.stills?.[0] ?? card.coverUrl, SIZES.thumb)} alt="" aria-hidden className={s.amb} />
       <div className={cn(s.stage, !side && s.solo)}>
         <div className={s.player}>
-          {current && <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onEnded={next ? () => pb.play(next.num) : undefined} />}
+          {current && <VideoPlayer key={current.url} src={current.url} target={pb.target} startAt={pb.startAt} onSaved={pb.onSaved} onEnded={next ? () => pb.play(next.num) : undefined} />}
         </div>
         {side === "vols" && <VolumeList volumes={volumes} current={card.mediaId} shape={src.card} />}
-        {side === "eps" && <EpisodePanel episodes={detail.episodes} current={current?.num} resumeEp={pb.resumeEp} resumeAt={pb.resumeAt} completed={card.isCompleted} onPick={pb.play} />}
+        {side === "eps" && <EpisodePanel episodes={detail.episodes} current={current?.num} resumeEp={pb.resumeEp} resumeAt={pb.resumeAt} saved={pb.saved} completed={card.isCompleted} onPick={pb.play} />}
       </div>
       {myState?.progressUnavailable && <p className={s.note}>{t("progressUnavailable")}</p>}
       <div className={s.bar}>
