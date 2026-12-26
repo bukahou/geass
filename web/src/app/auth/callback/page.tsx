@@ -57,9 +57,6 @@ export default function OIDCCallbackPage() {
       setError(t("errors.unknown"));
       return;
     }
-    // ⚠️ 【故意不读 expires_in】: 那是 access token 的有效期 (1 小时), 而 store 的 login()
-    // 第 4 参表示【会话何时终结】。曾经传进去, 结果 OIDC 用户 1 小时后刷新页面就被登出,
-    // 而 refresh token 还有 30 天有效。access 过期由 request.ts 的 401 刷新透明续上。
     const next = safeNext(frag.get("next"));
     // replaceState 不新增历史条目 —— pushState 会让"后退"回到带 token 的 URL
     window.history.replaceState(null, "", window.location.pathname);
