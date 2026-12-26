@@ -16,11 +16,8 @@ import { useAuthHydrated } from "@/store/useAuthHydrated";
 
 const MIN_INTERVAL_MS = 5 * 60 * 1000;
 
-/** 把新取到的资料合并进当前登录用户 (换了人就丢弃)。「我的」页取到资料时也走这里。 */
-export function applyProfile(profile: AuthUser) {
-  const { user, updateUser } = useAuthStore.getState();
-  if (user && user.id === profile.id) updateUser(profile);
-}
+/** 把新取到的资料合并进当前登录用户 (换了人就丢弃, 见 updateUser)。「我的」页取到资料时也走这里。 */
+export const applyProfile = (profile: AuthUser) => useAuthStore.getState().updateUser(profile);
 
 export function useProfileSync() {
   const hydrated = useAuthHydrated();
