@@ -365,3 +365,39 @@ func Test续期_预查与轮换对不上不交出凭证(t *testing.T) {
 		}
 	})
 }
+
+// 重用宽限接到续期上: 回答丢了、拿刚换下的那一把再来, 预查与轮换都要认它 —— 只有一边认的话, 会落到
+// 「预查与轮换对不上」而回 500, 并把刚轮换出的会话吊销掉。
+func Test续期_回答丢了拿旧令牌再来(t *testing.T) {
+	env := newRefreshEnv(t, func(t *testing.T, uid binuuid.ID) localauth.SessionStore {
+		db := testdb.Open(t)
+		t.Cleanup(func() { db.Exec("DELETE FROM user_sessions WHERE user_id = ?", uid) })
+		return repository.NewSessionStore(db, repository.WithReuseGrace(time.Minute))
+	}, &flakyAuth{})
+	ctx := context.Background()
+	phone, other := env.issue(t), env.issue(t)
+
+	if _, err := env.svc.Refresh(ctx, phone, ""); err != nil { // 这个回答客户端没收到
+		t.Fatal(err)
+	}
+	got, err := env.svc.Refresh(ctx, phone, "")
+	if err != nil {
+		t.Fatalf("⛔ 宽限内再来应能续上, 实际 %v", err)
+	}
+	if got.AccessToken == "" || got.RefreshToken == "" || got.RefreshToken == phone {
+		t.Fatalf("应发新的一对令牌: %+v", got)
+	}
+	if n := env.live(t); n != 2 {
+		t.Fatalf("⛔ 两条会话都应还在, 实际 %d", n)
+	}
+	for _, tok := range []string{got.RefreshToken, other} {
+		if _, err := env.svc.Refresh(ctx, tok, ""); err != nil {
+			t.Fatalf("之后应照常能续: %v", err)
+		}
+	}
+	for _, e := range env.events {
+		if e == localauth.EventSessionReplayDetected {
+			t.Fatal("⛔ 被判成了重放")
+		}
+	}
+}

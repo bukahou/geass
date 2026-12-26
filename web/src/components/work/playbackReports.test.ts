@@ -17,6 +17,7 @@ function setup(...fail: unknown[]) {
       sent.push(`${p.mediaId}-${p.episode} 到 ${p.watchedSeconds}${leaving ? " 离开" : ""}`);
       const error = fail.shift();
       if (error) throw error;
+      return { progressPercent: 0, isCompleted: false, resumeSeconds: p.watchedSeconds };
     },
     account: () => account,
     now: Date.now,
@@ -112,5 +113,39 @@ describe("isTransient", () => {
     expect(isTransient(new CanceledError())).toBe(false);
     expect(isTransient(new AxiosError("timeout", "ECONNABORTED"))).toBe(true);
     expect(isTransient(new ApiError({ code: "internal", message: "x" }))).toBe(false);
+  });
+});
+
+describe("报上去之后后端答的位置", () => {
+  it("写成了就告诉调用方; 没写成不说, 补发成了再说", async () => {
+    const heard: number[] = [];
+    const { reports } = setup(undefined, OFFLINE);
+    const answer = (r: { resumeSeconds?: number }) => heard.push(r.resumeSeconds ?? -1);
+    reports.progress(ep(1, 100), false, answer);
+    await pass(0);
+    expect(heard).toEqual([100]);
+    reports.progress(ep(1, 110), true, answer);
+    await pass(0);
+    expect(heard).toEqual([100]);
+    await pass();
+    expect(heard).toEqual([100, 110]);
+  });
+
+  it("先报的后回来: 不拿旧的盖新的; 别的集各说各的", async () => {
+    const waiting: (() => void)[] = [];
+    const heard: string[] = [];
+    const reports = createPlaybackReports({
+      started: async () => {},
+      progress: (p) => new Promise((resolve) => waiting.push(() => resolve({ progressPercent: 0, isCompleted: false, resumeSeconds: p.watchedSeconds }))),
+      account: () => "a",
+      now: Date.now,
+    });
+    const report = (episode: number, seconds: number) => reports.progress(ep(episode, seconds), false, (r) => heard.push(`${episode}:${r.resumeSeconds}`));
+    report(1, 100);
+    report(1, 110);
+    report(2, 5);
+    waiting.reverse().forEach((go) => go());
+    await pass(0);
+    expect(heard.sort()).toEqual(["1:110", "2:5"]);
   });
 });

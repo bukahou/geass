@@ -1617,8 +1617,10 @@ type UpdateProgressResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ProgressPercent float64                `protobuf:"fixed64,1,opt,name=progress_percent,json=progressPercent,proto3" json:"progress_percent,omitempty"`
 	IsCompleted     bool                   `protobuf:"varint,2,opt,name=is_completed,json=isCompleted,proto3" json:"is_completed,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 再放这一集时从第几秒开始 (与 EpisodeProgress.resume_seconds 同一条规则); 不设 = 对方是没有这个字段的旧版本。
+	ResumeSeconds *int32 `protobuf:"varint,3,opt,name=resume_seconds,json=resumeSeconds,proto3,oneof" json:"resume_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProgressResponse) Reset() {
@@ -1663,6 +1665,13 @@ func (x *UpdateProgressResponse) GetIsCompleted() bool {
 		return x.IsCompleted
 	}
 	return false
+}
+
+func (x *UpdateProgressResponse) GetResumeSeconds() int32 {
+	if x != nil && x.ResumeSeconds != nil {
+		return *x.ResumeSeconds
+	}
+	return 0
 }
 
 // DiaryEntry 某一天里的一部作品。
@@ -2303,10 +2312,12 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\x12\x18\n" +
 	"\aepisode\x18\x03 \x01(\x05R\aepisode\x12%\n" +
 	"\x0ewatch_duration\x18\x04 \x01(\x05R\rwatchDuration\x12%\n" +
-	"\x0etotal_duration\x18\x05 \x01(\x05R\rtotalDuration\"f\n" +
+	"\x0etotal_duration\x18\x05 \x01(\x05R\rtotalDuration\"\xa5\x01\n" +
 	"\x16UpdateProgressResponse\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x01R\x0fprogressPercent\x12!\n" +
-	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xa3\x02\n" +
+	"\fis_completed\x18\x02 \x01(\bR\visCompleted\x12*\n" +
+	"\x0eresume_seconds\x18\x03 \x01(\x05H\x00R\rresumeSeconds\x88\x01\x01B\x11\n" +
+	"\x0f_resume_seconds\"\xa3\x02\n" +
 	"\n" +
 	"DiaryEntry\x12\x1d\n" +
 	"\n" +
@@ -2470,6 +2481,7 @@ func file_history_v1_history_proto_init() {
 	file_history_v1_history_proto_msgTypes[0].OneofWrappers = []any{}
 	file_history_v1_history_proto_msgTypes[1].OneofWrappers = []any{}
 	file_history_v1_history_proto_msgTypes[3].OneofWrappers = []any{}
+	file_history_v1_history_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

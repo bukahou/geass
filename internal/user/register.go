@@ -37,6 +37,9 @@ type Deps struct {
 	// RefreshTokenTTL 会话 (refresh token) 的有效期, 必须大于 0 (会话守卫构造时核对)。
 	RefreshTokenTTL time.Duration
 
+	// RefreshReuseGrace 刚被换下的 refresh 再来时不判重放的时长 (见 repository.WithReuseGrace); 0 = 不宽限。
+	RefreshReuseGrace time.Duration
+
 	// LoginsKeptFor 登录记录保留多久 (定期清理用的同一个值), 后台登录记录页据此说明能看多久以前的。
 	LoginsKeptFor time.Duration
 
@@ -96,7 +99,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	// ⚠️ AccountStatusFunc 是【必填】的: 缺它 §7.7"刷新时复查账号状态"
 	// 会静默失效, 而失效的表现是"被封禁的用户还能刷新", 没有任何症状。
 	// ⭐ 同一个存储也交给 AuthService 做续期预查 (只读), 两边看的是同一张表。
-	sessionStore := repository.NewSessionStore(d.DB)
+	sessionStore := repository.NewSessionStore(d.DB, repository.WithReuseGrace(d.RefreshReuseGrace))
 	sessionGuard, err := localauth.NewSessionGuard(
 		sessionStore,
 		service.NewAccountStatusFunc(userRepo),

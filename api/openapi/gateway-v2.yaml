@@ -4423,6 +4423,12 @@ components:
           minimum: 0
           description: '百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶'
         isCompleted:     { type: boolean }
+        resumeSeconds:
+          type: integer
+          minimum: 0
+          description: |
+            再放这一集时从第几秒开始, 与 EpisodeProgress.resumeSeconds 同名同义 (看完了 = 0)。
+            ⭐ 同一页里换到别的集又换回来时用它: 打开页面时取的那一份已经旧了。
 
     PlayState:
       type: object

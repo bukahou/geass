@@ -5072,6 +5072,10 @@ type ProgressResult struct {
 
 	// ProgressPercent 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
 	ProgressPercent float64 `json:"progressPercent"`
+
+	// ResumeSeconds 再放这一集时从第几秒开始, 与 EpisodeProgress.resumeSeconds 同名同义 (看完了 = 0)。
+	// ⭐ 同一页里换到别的集又换回来时用它: 打开页面时取的那一份已经旧了。
+	ResumeSeconds *int `json:"resumeSeconds,omitempty"`
 }
 
 // RatingInput PUT /me/ratings/{mediaType}/{id} 的请求体

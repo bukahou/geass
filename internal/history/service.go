@@ -43,6 +43,8 @@ type Page struct {
 type ProgressResult struct {
 	ProgressPercent float64
 	IsCompleted     bool
+	// ResumeSeconds 再放这一集时从第几秒开始 (规则见 History.ResumeSeconds)
+	ResumeSeconds int32
 }
 
 // ErrHistoryNotFound 没有这部作品 (或这一集) 的观看记录。
@@ -295,6 +297,7 @@ func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaTy
 	result := &ProgressResult{
 		ProgressPercent: progressPercent,
 		IsCompleted:     isCompleted,
+		ResumeSeconds:   (&History{WatchDuration: watchDuration, IsCompleted: isCompleted}).ResumeSeconds(),
 	}
 
 	episode = normalizeEpisode(episode)

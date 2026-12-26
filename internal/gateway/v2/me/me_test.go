@@ -292,6 +292,24 @@ func Test进度_百分比原样透出下游算的值(t *testing.T) {
 	}
 }
 
+// 「下次从第几秒放」也原样透出; 下游没设 (旧版本) 时省略, ⛔ 不变成 0 —— 0 会让客户端从头放。
+func Test进度_下次从第几秒放原样透出(t *testing.T) {
+	seconds := func(v int32) *int32 { return &v }
+	for name, down := range map[string]*int32{"看到一半": seconds(600), "看完了": seconds(0), "旧版下游没设": nil} {
+		h := &Handler{history: &fakeHistory{prog: &historyv1.UpdateProgressResponse{ProgressPercent: 40, ResumeSeconds: down}}}
+		out, err := h.UpdatePlaybackProgress(context.Background(), api.UpdatePlaybackProgressRequestObject{
+			Body: &api.ProgressInput{MediaType: api.MediaTypeAnime, MediaId: 1, WatchedSeconds: 600, TotalSeconds: 1440},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.(api.UpdatePlaybackProgress200JSONResponse).ResumeSeconds
+		if (got == nil) != (down == nil) || (got != nil && *got != int(*down)) {
+			t.Errorf("%s: 下游给 %v, 实际透出 %v", name, down, got)
+		}
+	}
+}
+
 func Test进度_总时长为零被挡住(t *testing.T) {
 	h := &Handler{history: &fakeHistory{}}
 	_, err := h.UpdatePlaybackProgress(context.Background(), api.UpdatePlaybackProgressRequestObject{

@@ -18,9 +18,15 @@ func EpisodeProgressOf(p *historyv1.EpisodeProgress) *api.EpisodeProgress {
 		mp.RemainingSeconds = &v
 	}
 	// ⛔ 不设时不补 0: 那是没有这个字段的旧版 history, 0 会让客户端从头放
-	if p.ResumeSeconds != nil {
-		v := int(p.GetResumeSeconds())
-		mp.ResumeSeconds = &v
-	}
+	mp.ResumeSeconds = SecondsOrNil(p.ResumeSeconds)
 	return mp
+}
+
+// SecondsOrNil 下游没设的秒数照样省略, ⛔ 不变成 0。
+func SecondsOrNil(v *int32) *int {
+	if v == nil {
+		return nil
+	}
+	n := int(*v)
+	return &n
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"gorm.io/gorm"
@@ -18,12 +19,29 @@ import (
 // ⚠️ 本文件是模块与宿主的【适配层】：模块用 string 表达 userID
 // （它不假设宿主的 id 形态），而 geass 用 UUID/BINARY(16)。
 // 转换只发生在这里，⛔ 不让 binuuid 泄进模块。
-func NewSessionStore(db *gorm.DB) localauth.SessionStore {
-	return &sessionStore{db: db}
+func NewSessionStore(db *gorm.DB, opts ...SessionStoreOption) localauth.SessionStore {
+	s := &sessionStore{db: db}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// SessionStoreOption 会话存储的可选设置。
+type SessionStoreOption func(*sessionStore)
+
+// WithReuseGrace 刚被换下的 refresh 在这段时间内再来, 重新发一把而不判重放; 0 = 不宽限 (缺省)。
+//
+// ⭐ 为什么需要: 续期的回答丢在路上 (断网、应用被杀、页面关掉) 时, 服务端已经换了, 客户端手里却只有旧的;
+// 它照约定重试就会被判成重放, 全部设备被登出。
+// ⚠️ 代价: 旧 refresh 被偷走后在这段时间内使用, 不会被发现 —— 所以窗口从换下那一刻算, ⛔ 不因再用而延长。
+func WithReuseGrace(d time.Duration) SessionStoreOption {
+	return func(s *sessionStore) { s.reuseGrace = d }
 }
 
 type sessionStore struct {
-	db *gorm.DB
+	db         *gorm.DB
+	reuseGrace time.Duration
 }
 
 // liveSession 「登录中」的条件 (一个参数: 现在)。列设备、按令牌查、数设备数都用它。
@@ -130,6 +148,13 @@ func (s *sessionStore) Rotate(
 			fmt.Errorf("读取待轮换的会话失败: %w", err)
 	}
 
+	if rec, ok, err := s.reissue(ctx, oldHash, newHash, newExpiry, now); err != nil || ok {
+		if err != nil {
+			return localauth.SessionRecord{}, localauth.RotateUnknown, err
+		}
+		return rec, localauth.RotateRotated, nil
+	}
+
 	// ⭐ 没轮换到。先查【上一个】哈希 —— 命中它说明这个 token 已经被换走过,
 	// 也就是存在第二方在用同一条链, 那才是重放。
 	//
@@ -169,13 +194,68 @@ func (s *sessionStore) Rotate(
 	return localauth.SessionRecord{}, localauth.RotateUnknown, nil
 }
 
+// justReplaced 「刚被换下的那一把、会话还有效」的条件: 上一个哈希对得上, 且换下的时刻还在宽限内。
+// 换下的时刻就是 last_active_at: 会话有效期间只有轮换 (与紧跟着的补设备名) 会写它。
+const justReplaced = "prev_refresh_hash = ? AND last_active_at >= ? AND " + liveSession
+
+// reissue 宽限内拿刚被换下的那一把来换: 把会话的当前哈希换成新的, 丢在路上的那一把随之作废。ok=false = 不在宽限内。
+//
+// ⭐ 上一个哈希与换下的时刻都不动: 这一把在宽限内还能再来 (回答可能又丢一次), 但窗口不会因此往后推。
+// ⭐ 条件里不带当前哈希: 同时来几个时各换各的, 最后一个算数, ⛔ 不会有一方落到下面被判成重放。
+func (s *sessionStore) reissue(ctx context.Context, oldHash, newHash []byte, newExpiry, now time.Time) (localauth.SessionRecord, bool, error) {
+	row, found, err := s.findJustReplaced(ctx, oldHash, now)
+	if err != nil || !found {
+		return localauth.SessionRecord{}, false, err
+	}
+	res := s.db.WithContext(ctx).
+		Model(&model.Session{}).
+		Where("id = ? AND "+justReplaced, row.ID, oldHash, now.Add(-s.reuseGrace), now).
+		Updates(map[string]any{
+			"refresh_hash": newHash,
+			"expires_at":   newExpiry,
+			// ⚠️ 必须显式写回原值: 列上有 ON UPDATE CURRENT_TIMESTAMP, 不写就会被推到现在
+			"last_active_at": row.LastActiveAt,
+		})
+	if res.Error != nil {
+		return localauth.SessionRecord{}, false, fmt.Errorf("宽限内重新发放失败: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return localauth.SessionRecord{}, false, nil // 读到之后退出了, 或刚好过了宽限
+	}
+	slog.InfoContext(ctx, "刚换下的 refresh token 又来续期, 在宽限内重新发放", "session_id", row.ID, "replaced_ago", now.Sub(row.LastActiveAt).String())
+	row.RefreshHash = newHash
+	row.ExpiresAt = newExpiry
+	return toSessionRecord(row), true, nil
+}
+
+func (s *sessionStore) findJustReplaced(ctx context.Context, hash []byte, now time.Time) (model.Session, bool, error) {
+	var row model.Session
+	if s.reuseGrace <= 0 {
+		return row, false, nil
+	}
+	err := s.db.WithContext(ctx).Where(justReplaced, hash, now.Add(-s.reuseGrace), now).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return row, false, nil
+	}
+	if err != nil {
+		return row, false, fmt.Errorf("查询刚换下的会话失败: %w", err)
+	}
+	return row, true, nil
+}
+
+// FindByHash 这一把能不能续期、是哪条会话: 当前的那一把, 或宽限内刚被换下的那一把 (与 Rotate 认的一样)。
 func (s *sessionStore) FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error) {
 	var row model.Session
+	now := time.Now()
 	err := s.db.WithContext(ctx).
-		Where("refresh_hash = ? AND "+liveSession, hash, time.Now()).
+		Where("refresh_hash = ? AND "+liveSession, hash, now).
 		Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return localauth.SessionRecord{}, false, nil
+		replaced, found, err := s.findJustReplaced(ctx, hash, now)
+		if err != nil || !found {
+			return localauth.SessionRecord{}, false, err
+		}
+		return toSessionRecord(replaced), true, nil
 	}
 	if err != nil {
 		return localauth.SessionRecord{}, false, fmt.Errorf("查询会话失败: %w", err)
