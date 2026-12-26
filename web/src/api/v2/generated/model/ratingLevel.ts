@@ -14,6 +14,14 @@ import type { RatingStars } from './ratingStars';
  */
 export interface RatingLevel {
   stars: RatingStars;
-  /** 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。 */
+  /**
+     * 打了这一星的作品以后不再推荐 (规则见 ratingLevels)。每一项都给; 旧版服务端不给。
+     * ⭐ 界面有多种语言的客户端看它、说明用自己的文案; 不给时退回 note。
+     */
+  notRecommended?: boolean;
+  /**
+     * 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。
+     * 只有中文; notRecommended 为 true 的那几项才有。
+     */
   note?: string;
 }

@@ -3,15 +3,14 @@
 # web (前端 SSR) —— 多架构镜像, 构建阶段只在原生架构跑一次 (方案 A)
 # ============================================================
 # next build 的产物 (.next/standalone + .next/static) 是纯 JS, 与 CPU 架构无关。
-# 此前 buildx 对 linux/amd64,linux/arm64 各跑一遍完整构建阶段, arm64 那份在
-# QEMU 里模拟执行 —— arm64 的模拟构建曾在 npm install 阶段挂了 53 分钟, 正常时也要 ~10 分钟。
+# 各架构都跑一遍完整构建的话, arm64 那份要在 QEMU 里模拟执行, 慢且会挂死。
 #
 # `--platform=$BUILDPLATFORM` 把构建阶段钉在 runner 的原生架构 (CI 上是 amd64),
 # 只有运行阶段按 TARGETPLATFORM 各出一份镜像 (仅 COPY 产物 + apk 装一个包)。
 #
-# 原生二进制排查 (2026-09-06): standalone 里唯一的 .node 是 sharp (x64 版), 但
+# 原生二进制: standalone 里唯一的 .node 是 sharp (x64 版), 但
 # next.config 是 images.unoptimized: true, 图片优化器不会加载它 —— arm64 镜像里
-# 它是死重量而非错误。arm64 真跑 (树莓派节点 / → 200) 已实测验证, 见 PR 记录。
+# 它是死重量而非错误 (arm64 节点上实际跑过)。
 # ⚠️ 若将来把 unoptimized 关掉, 这个前提就破了, 需要为 TARGETPLATFORM 单独装 sharp。
 
 # ---------- 构建阶段 (原生架构, 只跑一次) ----------
@@ -35,7 +34,7 @@ ARG NEXT_PUBLIC_API_URL
 # 给哪个环境构建的 (prod / dev), 同样没有默认值、没传就构建失败
 ARG NEXT_PUBLIC_DEPLOY_ENV
 # 构建的源码 commit（短 sha），CI 传入；layout.tsx 渲染成 <meta name="build">，线上「跑的是哪个 commit」看页面源码即可核对
-# （2026-10-25 为验证 VM 的 CD 链而加；本地 build 不传时为 "dev"）
+# （本地 build 不传时为 "dev"）
 ARG NEXT_PUBLIC_BUILD_SHA=dev
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_DEPLOY_ENV=${NEXT_PUBLIC_DEPLOY_ENV}

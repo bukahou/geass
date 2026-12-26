@@ -11,8 +11,9 @@
 ##   - 前端: 类型检查、lint、单元测试、文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
-## ⚠️ 本仓是 GitHub Free 私有仓, 没有服务端的 required check: 合并前由操作者确认这里是绿的;
-##    发布侧由 release.yml 的 needs 强制。
+## 合进 main 要三个 job (build & vet / codegen & proto lint / frontend checks) 都绿, 由分支保护强制;
+##   ⚠️ 分支保护按 job 的 name 认, 改名要两边一起改。合进 dev 没有服务端强制, 由操作者确认。
+##   发布侧由 release.yml 的 needs 强制。
 ## ============================================================
 
 name: test
@@ -29,9 +30,9 @@ on:
     branches: [dev, main]
   workflow_call:
 
-# feature 分支与 PR: 同 ref 重复 push 时取消旧的 (节省 GHA quota)。
-# ⛔ dev / main (release.yml 调用) 每次运行各自一组、不互相取消: 被取消的那次发布会跳过构建,
-#    而下一次发布的路径过滤只看它自己的提交 —— 被取消那次改到的服务就漏建了。
+# feature 分支与 PR: 同 ref 重复 push 时取消旧的 (结果已经没人看, 不占着 runner)。
+# ⛔ dev / main (release.yml 调用) 每次运行各自一组、不互相取消: 测试被取消, 那次发布就跳过构建,
+#    要等下一次推送才由构建计划补上 (见 plan_release.py), 这之间线上停在旧版本。
 concurrency:
   group: test-${{ github.ref }}-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.run_id || 'latest' }}
   cancel-in-progress: true

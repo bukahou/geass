@@ -142,8 +142,8 @@ func (s *watchLogStore) EntriesInRange(ctx context.Context, userID binuuid.ID, f
 		Where("user_id = ?", userID).
 		Where(dayExpr+" BETWEEN ? AND ?", tz, from, to).
 		Group("d, media_type, media_id").
-		// ⭐ 契约承诺的顺序: 当天最近看的在前。⛔ 客户端不必自己排。
-		Order("d DESC, started DESC").Scan(&out).Error
+		// ⭐ 契约承诺的顺序: 当天最近看的在前 (同一秒开始的几部再按类型、作品 id, 先后才固定)。⛔ 客户端不必自己排。
+		Order("d DESC, started DESC, media_type, media_id").Scan(&out).Error
 	return out, err
 }
 

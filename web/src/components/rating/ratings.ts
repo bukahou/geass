@@ -9,7 +9,7 @@
 import { create } from "zustand";
 import { latestWrite, type LatestWrite } from "@/api/core/latestWrite";
 import { clearRating, setRating } from "@/api/v2/generated/me/me";
-import type { MediaType, MyMediaState, RatingLevel } from "@/api/v2/generated/model";
+import type { MediaType, MyMediaState, RatingLevel, VoiceType } from "@/api/v2/generated/model";
 import { useAuthStore } from "@/store/authStore";
 
 export interface WorkRating {
@@ -17,6 +17,8 @@ export interface WorkRating {
   levels: RatingLevel[];
   /** 打了几星; 0 = 没打 */
   stars: number;
+  /** 音声的哪个库 (说明里的量词跟着它) */
+  voiceType?: VoiceType;
 }
 
 export interface RatingRequests {
@@ -75,7 +77,7 @@ export function createRatings(requests: RatingRequests) {
     readStart: () => clock,
 
     /** 收下详情里的评分。读的期间这里改过的, 以这里的为准 */
-    accept(mediaType: MediaType, id: number, myState: MyMediaState | undefined, readAt: number) {
+    accept(mediaType: MediaType, id: number, myState: MyMediaState | undefined, readAt: number, voiceType?: VoiceType) {
       const key = keyOf(mediaType, id);
       // 不能打分、这次没取到、没给档位 (几颗星由档位定, 没有就画不出来): 手里有的不动, 没有的不显示
       if (!myState?.canRate || !myState.ratingLevels?.length) return;
@@ -83,7 +85,7 @@ export function createRatings(requests: RatingRequests) {
       const newer = p.write.busy() || p.changedAt > readAt;
       const stars = newer ? (shown(key)?.stars ?? 0) : (myState.myRating ?? 0);
       if (!newer) p.write.sync(stars);
-      show(key, { levels: myState.ratingLevels, stars });
+      show(key, { levels: myState.ratingLevels, stars, voiceType });
     },
 
     /** 打分 / 改分; 0 = 清掉。done 只在全部写完或没写成时调一次 */

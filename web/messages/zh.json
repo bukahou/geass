@@ -872,6 +872,7 @@
     "mine": "我的评分",
     "stars": "{n} 星",
     "none": "还没打分",
+    "notRecommended": "{kind, select, hanmai {以后不再推荐这一首} other {以后不再推荐这一集}}",
     "clear": "清除",
     "saved": "打了 {n} 星",
     "cleared": "评分已清除",

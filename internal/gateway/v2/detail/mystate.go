@@ -234,15 +234,16 @@ func ratingNotRecommendedNote(measureWord string) string {
 
 var errNoRatingLevels = errors.New("favorite 说能打分却没给评分档位")
 
-// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上叫法, 量词 measureWord); 没给档位时 nil。
+// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上中文叫法, 量词 measureWord); 没给档位时 nil。
 func ratingLevelsOf(levels []*favoritev1.RatingLevel, measureWord string) *[]api.RatingLevel {
 	if len(levels) == 0 {
 		return nil
 	}
 	out := make([]api.RatingLevel, 0, len(levels))
 	for _, l := range levels {
-		lv := api.RatingLevel{Stars: int(l.GetStars())}
-		if l.GetNotRecommended() {
+		notRecommended := l.GetNotRecommended()
+		lv := api.RatingLevel{Stars: int(l.GetStars()), NotRecommended: &notRecommended}
+		if notRecommended {
 			note := ratingNotRecommendedNote(measureWord)
 			lv.Note = &note
 		}

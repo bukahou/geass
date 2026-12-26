@@ -20,6 +20,7 @@ import { cn } from "@/components/desk/cn";
 import { CardShapesProvider } from "@/components/browse/ShapedCard";
 import { PlayerBar } from "@/components/music/PlayerBar";
 import { privateCardShapes } from "@/components/private/cards/shapes";
+import { installAddressCover, leaveForLogin } from "@/components/private/coveredAddress";
 import { PrivateFooter } from "@/components/private/shell/PrivateFooter";
 import { PrivateSideNav } from "@/components/private/shell/PrivateSideNav";
 import { MediaMutex } from "./MediaMutex";
@@ -64,6 +65,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const noPage = useSelectedLayoutSegment() === NOT_FOUND_SEGMENT;
   const ownChrome = adminRoom || (adminPath && !hydrated && !noPage);
 
+  // 从公开的页面进私密区的那一跳也要管到, 所以装在外壳上
+  useEffect(installAddressCover, []);
+
   // 首帧标记只管到这里, 之后各处都看 authStore
   useEffect(() => {
     if (hydrated) clearBootMarks();
@@ -93,8 +97,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated || !needsLogin || isAuthenticated) return;
-    // ⭐ 带上原路径与查询参数, 登录后回到这里而不是首页 (收藏的后台地址里带着筛选条件)
-    router.replace(loginHref(pathname + window.location.search));
+    // ⭐ 带上原路径与查询参数, 登录后回到这里而不是首页 (收藏的后台地址里带着筛选条件)。私密区的词不写进登录页的网址
+    router.replace(loginHref(leaveForLogin()));
   }, [hydrated, needsLogin, isAuthenticated, pathname, router]);
 
   if (bare) return <>{children}</>;
