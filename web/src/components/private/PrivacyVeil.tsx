@@ -17,13 +17,15 @@
  * # 遮哪些
  * 整页连头部一起模糊, 遮罩卡片固定在主区正中; 左边栏与顶栏不遮, 遮着也能换分区。
  * 遮罩外面的东西各自看 useVeiled (veil.ts): 顶栏只写到分区名, 播放条与全屏播放只写「音声」, 搜索面板不出私密的结果, 大图收起。
+ * 浏览器的地址栏也在外面: 遮着时网址里不带搜的词与名字 (AddressCover)。
  * 左边栏 / 顶栏的「遮住内容」立刻遮上并回到页顶 (veil.ts)。
  */
-import { useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { Eye, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge, Button } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { AddressCover } from "./AddressCover";
 import { useVeil } from "./veil";
 import s from "./Private.module.css";
 
@@ -82,6 +84,9 @@ export function PrivacyVeil({ children }: { children: ReactNode }) {
 
   return (
     <div className={s.veil}>
+      <Suspense>
+        <AddressCover />
+      </Suspense>
       {/* 内容照常渲染 (取数照常进行), 只是视觉上模糊且不可交互 */}
       <div aria-hidden={!revealed} inert={!revealed} className={cn(!revealed && s.blurred)}>
         {children}
