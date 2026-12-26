@@ -135,6 +135,9 @@ service FavoriteService {
   // BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
   rpc BatchCheck(BatchCheckRequest) returns (BatchCheckResponse);
 
+  // ListFavoritableTypes 能收藏的类型 (与 CheckResponse.favoritable 同一份规则)。不需要调用者。
+  rpc ListFavoritableTypes(ListFavoritableTypesRequest) returns (ListFavoritableTypesResponse);
+
   // SetRating 打分 / 改分。幂等: 已是同一分数时同样成功, 由 SetRatingResponse.unchanged 说明这次没有改动。
   // 不可打分的类型 (见 CheckRatingsResponse.rateable)、stars 不在 1–5、media_id 不是正整数 ⇒ invalid_argument;
   // 缺调用者 ⇒ unauthenticated。只写调用者自己的评分 (user_id 取自 metadata)。
@@ -233,6 +236,13 @@ message BatchCheckRequest {
 message BatchCheckResponse {
   // 输入 media_ids 中已收藏的子集
   repeated int64 favorited_ids = 1;
+}
+
+message ListFavoritableTypesRequest {}
+
+message ListFavoritableTypesResponse {
+  // 下游写法 (如 ura_anime), 按名字排序。
+  repeated string media_types = 1;
 }
 
 message SetRatingRequest {

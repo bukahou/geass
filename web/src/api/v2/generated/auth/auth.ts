@@ -109,6 +109,8 @@ export const refreshToken = (
   /**
  * ⭐ 每条带 `isCurrent` 标记，由服务端用 access token 的 sid claim 判定。
  * ⛔ 不返回任何凭证（refresh 只存哈希，哈希也不返回）。
+ *
+ * ⭐ 顺序由服务端定：当前会话排第一，其余按最近活跃从近到远（没有记录的排最后）。客户端照着列，⛔ 不自己排。
  * @summary 列出我的活跃会话
  */
 export const listSessions = (

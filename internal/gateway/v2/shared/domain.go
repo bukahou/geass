@@ -57,6 +57,14 @@ func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaTyp
 	return MeTypeFilter{Set: domainTypes(private)}, nil
 }
 
+// DomainOf 这一类属于哪个领域 (判据同上, 只有 IsAdultType)。
+func DomainOf(mt api.MediaType) api.ContentDomain {
+	if IsAdultType(mt) {
+		return api.ContentDomainPrivate
+	}
+	return api.ContentDomainPublic
+}
+
 // domainTypes 一个领域 (公开 / 私密) 里的全部类型, 下游写法, 顺序固定。
 func domainTypes(private bool) []string {
 	set := make([]string, 0, len(allMediaTypes))

@@ -22,6 +22,11 @@ export interface PlayState {
   episode?: number;
   watchedSeconds?: number;
   totalSeconds?: number;
+  /**
+     * 这一集还剩几秒 (时长 − 看到的位置, 不小于 0), 与 myState.remainingSeconds 同名同义, 由 history 服务算。
+     * 时长未知时缺失。⛔ 客户端不用 totalSeconds − watchedSeconds 自己算。
+     */
+  remainingSeconds?: number;
   progressPercent: number;
   isCompleted: boolean;
   playedAt?: string;

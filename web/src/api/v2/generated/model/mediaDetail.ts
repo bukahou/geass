@@ -22,10 +22,15 @@ export interface MediaDetail {
   facets: DetailFacet[];
   /** ⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器 */
   episodes: Episode[];
+  /**
+     * 只有 album: 各首时长相加 (秒)。有一首的时长未知时缺失 (⛔ 不把不知道的按 0 加), 客户端不显示总时长。
+     * 曲目数在 card.totalEpisodes。
+     */
+  totalDurationSeconds?: number;
   /** 剧照完整 URL; 目前 av / drama / uraanime / threed 有 (无剧照时省略) */
   stills?: string[];
   /**
-     * 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
+     * 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略 (voice / clip 恒省略, 同 card.releaseDate)。
      *
      * ⚠️⚠️ 【album 例外, 长度可变】: 音乐的发行日只知到年 / 月的, 分别给
      * 'YYYY' 与 'YYYY-MM' (2026-09-16 用户裁定)。

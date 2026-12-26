@@ -141,8 +141,8 @@ func Test我的卡片_副标题字段的值(t *testing.T) {
 		byName[c.name] = card
 	}
 	type want struct {
-		year, total, duration int // 0 = 应省略
-		date                  string
+		year, total, duration int     // 0 = 应省略
+		date                  string  // 空 = 应省略
 		rating                float64 // 0 = 应省略
 		completed             *bool   // nil = 应省略
 	}
@@ -155,7 +155,7 @@ func Test我的卡片_副标题字段的值(t *testing.T) {
 		"av":        {year: 2019, date: "2019-12-17", duration: 120 * 60},
 		"ura_anime": {year: 2019, date: "2019-12-17", duration: 25 * 60},
 		"threed":    {year: 2019, date: "2019-12-17", total: 4},
-		"clip":      {year: 2019, date: "2019-12-17", total: 12},
+		"clip":      {total: 12}, // 发布日不可靠, 不给年份与日期
 	}
 	for name, w := range cases {
 		got, ok := byName[name]
@@ -165,8 +165,8 @@ func Test我的卡片_副标题字段的值(t *testing.T) {
 		if !sameInt(got.Year, w.year) || !sameInt(got.TotalEpisodes, w.total) || !sameInt(got.DurationSeconds, w.duration) {
 			t.Errorf("%s: year/totalEpisodes/durationSeconds 不对: %s", name, cardString(got))
 		}
-		if got.ReleaseDate == nil || *got.ReleaseDate != w.date {
-			t.Errorf("%s: releaseDate 应为 %s: %s", name, w.date, cardString(got))
+		if (w.date == "") != (got.ReleaseDate == nil) || (got.ReleaseDate != nil && *got.ReleaseDate != w.date) {
+			t.Errorf("%s: releaseDate 应为 %q: %s", name, w.date, cardString(got))
 		}
 		if (w.rating == 0) != (got.Rating == nil) || (got.Rating != nil && *got.Rating != w.rating) {
 			t.Errorf("%s: rating 应为 %v: %s", name, w.rating, cardString(got))
@@ -200,4 +200,16 @@ func show[T any](p *T) string {
 		return "-"
 	}
 	return fmt.Sprint(*p)
+}
+
+// 「看过」一条带剩余秒数: 照 history 给的搬, 时长未知时缺失。
+func Test播放状态_剩余秒数照下游给(t *testing.T) {
+	left := int32(840)
+	s, _ := playStateOf(&historyv1.HistoryItem{MediaType: "anime", MediaId: 1, WatchDuration: 600, TotalDuration: 1500, RemainingSeconds: &left})
+	if s.RemainingSeconds == nil || *s.RemainingSeconds != 840 {
+		t.Errorf("应照下游给 840 (⛔ 网关不用时长减位置重算), 实际 %v", s.RemainingSeconds)
+	}
+	if s, _ := playStateOf(&historyv1.HistoryItem{MediaType: "anime", MediaId: 1, WatchDuration: 600}); s.RemainingSeconds != nil {
+		t.Errorf("时长未知, 不该给, 实际 %d", *s.RemainingSeconds)
+	}
 }

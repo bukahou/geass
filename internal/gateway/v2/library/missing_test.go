@@ -52,7 +52,7 @@ func Test我的片库_少了几部要说明(t *testing.T) {
 				}
 				return missingJSON(t, r)
 			}
-			if got, want := on(down), `[{"count":2,"kind":"items","mediaType":"drama"}]`; got != want {
+			if got, want := on(down), `[{"count":2,"domain":"public","kind":"items","mediaType":"drama"}]`; got != want {
 				t.Errorf("应说明缺 2 部剧集: %s, 实际 %q", want, got)
 			}
 			if got := on(nil); got != "" {
@@ -85,7 +85,7 @@ func Test更新了_整类没取到要说明(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := missingJSON(t, r), `[{"kind":"mediaType","mediaType":"drama"}]`; got != want {
+	if got, want := missingJSON(t, r), `[{"domain":"public","kind":"mediaType","mediaType":"drama"}]`; got != want {
 		t.Errorf("应为 %s, 实际 %q", want, got)
 	}
 }

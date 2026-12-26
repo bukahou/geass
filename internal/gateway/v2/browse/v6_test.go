@@ -292,9 +292,11 @@ type artistFakeMusic struct {
 	musicv1connect.MusicServiceClient
 	byArtist, all int
 	gotArtist     string
+	gotName       string // 目录只要哪一位
 }
 
-func (f *artistFakeMusic) ListArtists(context.Context, *connect.Request[musicv1.ListArtistsRequest]) (*connect.Response[musicv1.ListArtistsResponse], error) {
+func (f *artistFakeMusic) ListArtists(_ context.Context, r *connect.Request[musicv1.ListArtistsRequest]) (*connect.Response[musicv1.ListArtistsResponse], error) {
+	f.gotName = r.Msg.GetName()
 	return connect.NewResponse(&musicv1.ListArtistsResponse{Items: []*musicv1.ArtistSummary{
 		{Name: "许嵩", AlbumCount: 23, CoverUrl: "c", SongCount: 180, FirstYear: 2006, LastYear: 2024, Country: "CN"},
 		{Name: "黄龄", AlbumCount: 2},
@@ -310,6 +312,19 @@ func (f *artistFakeMusic) ListSongsByArtist(_ context.Context, r *connect.Reques
 func (f *artistFakeMusic) ListSongs(context.Context, *connect.Request[musicv1.ListSongsRequest]) (*connect.Response[musicv1.ListSongsResponse], error) {
 	f.all++
 	return connect.NewResponse(&musicv1.ListSongsResponse{Page: &musicv1.SongPage{}}), nil
+}
+
+// 只要一位: 名字原样交给下游。
+func Test歌手目录_只要一位(t *testing.T) {
+	music := &artistFakeMusic{}
+	name := "许嵩"
+	if _, err := (&Handler{media: &client.MediaClients{Music: music}}).ListAlbumArtists(context.Background(),
+		api.ListAlbumArtistsRequestObject{Params: api.ListAlbumArtistsParams{Name: &name}}); err != nil {
+		t.Fatal(err)
+	}
+	if music.gotName != name {
+		t.Errorf("下游应收到 %q, 实际 %q", name, music.gotName)
+	}
 }
 
 func Test歌手目录_新字段与省略(t *testing.T) {

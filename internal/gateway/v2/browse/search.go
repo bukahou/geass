@@ -72,7 +72,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 		return nil, err
 	}
 	if q == "" {
-		return api.SearchAll200JSONResponse{Groups: []api.SearchGroup{}}, nil
+		return api.SearchAll200JSONResponse{Groups: []api.SearchGroup{}, Total: new(int64)}, nil
 	}
 	limit := shared.ClampLimit(req.Params.Limit, searchDefaultLimit, searchMaxLimit)
 
@@ -168,6 +168,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	wg.Wait()
 
 	groups := make([]api.SearchGroup, 0, len(types))
+	var total int64
 	for i, mt := range types {
 		hit := results[i]
 		if len(hit.cards) == 0 {
@@ -179,11 +180,16 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 			g.NextCursor = &c
 		}
 		groups = append(groups, g)
+		total += hit.total
 	}
 	if err := fails.ErrIfEmpty(len(groups) + len(actresses)); err != nil {
 		return nil, err
 	}
 	out := api.SearchResult{Groups: groups, Missing: fails.Missing()}
+	// ⛔ 有没搜成的类时不给合计: 那是一个偏小的数
+	if out.Missing == nil {
+		out.Total = &total
+	}
 	if len(actresses) > 0 {
 		out.Actresses = &actresses
 	}

@@ -87,6 +87,11 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 	return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: items, Total: list.Total, Last: followPositionToProto(list.Last)}), nil
 }
 
+// ListFollowableTypes 能追的类型 (followableTypes)。与人无关, 不需要调用者。
+func (a *API) ListFollowableTypes(context.Context, *connect.Request[libraryv1.ListFollowableTypesRequest]) (*connect.Response[libraryv1.ListFollowableTypesResponse], error) {
+	return connect.NewResponse(&libraryv1.ListFollowableTypesResponse{MediaTypes: followableOf(nil)}), nil
+}
+
 func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
 	// 访客, 或不可追的类型 (含本服务白名单外的单曲): 只回答「这个类型能不能追、能不能进片单」, ⛔ 不报错、不查库 ——
 	// 不可追的类型不可能有追番记录 (Follow 挡在写入前)。与 favorite.Check 的 favoritable 同一个模式。

@@ -28,12 +28,12 @@ import (
 // ⚠️ 详情本身【不等】这两个调用的成功与否: 看不到自己看到第几分钟,
 // 不该让作品打不开。
 //
-// 第二个返回值是各集的进度 (按集号), 由 attachEpisodeProgress 挂到 episodes[] 上;
+// 第二个返回值要等选集取回来才能挂到响应上 (见 watchProgress);
 // 与作品级进度出自同一次 history 调用 (include_episodes), 不另打一次。
-func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api.MyMediaState, map[int32]*historyv1.EpisodeProgress) {
+func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api.MyMediaState, watchProgress) {
 	down := shared.DownstreamMediaType(mt)
 	if down == "" {
-		return nil, nil
+		return nil, watchProgress{}
 	}
 	visitor := client.ForwardedUserID(ctx) == ""
 
@@ -41,6 +41,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		wg       sync.WaitGroup
 		item     *historyv1.HistoryItem
 		episodes []*historyv1.EpisodeProgress
+		resume   *historyv1.ResumePoint
 		// progressDown: 进度调用【真的失败】才置真。
 		// 「没看过」(item 缺失) 与「此类型没有进度」(trackable=false) 是 history 的成功结果, 不算;
 		// NotFound 也不算 —— 那是旧版 history 表达「没看过」的方式 (滚动发布期间仍可能遇到)。
@@ -69,6 +70,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		}
 		item = r.Msg.GetItem()
 		episodes = r.Msg.GetEpisodes()
+		resume = r.Msg.GetResume()
 	}()
 	// ⭐ 收藏态 + 能不能收藏 —— 与下面的追番同一个模式: 「哪些类型可收藏」只问 favorite,
 	//   ⛔ 网关不另抄类型清单。(以前没有这个字段, 音声页显示了一个点了必报 400 的「收藏」)
@@ -152,17 +154,17 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	}()
 	wg.Wait()
 
-	var byEpisode map[int32]*historyv1.EpisodeProgress
+	watched := watchProgress{resume: resume}
 	if len(episodes) > 0 {
-		byEpisode = make(map[int32]*historyv1.EpisodeProgress, len(episodes))
+		watched.byEpisode = make(map[int32]*historyv1.EpisodeProgress, len(episodes))
 		for _, e := range episodes {
-			byEpisode[e.GetEpisode()] = e
+			watched.byEpisode[e.GetEpisode()] = e
 		}
 	}
 
-	if item == nil && canFav == nil && canFol == nil && canRate == nil && !progressDown {
+	if item == nil && resume == nil && canFav == nil && canFol == nil && canRate == nil && !progressDown {
 		// 各块都没拿到、也没有要告诉客户端的故障 → 整个省略。
-		return nil, byEpisode
+		return nil, watched
 	}
 	s := &api.MyMediaState{}
 	// ⭐ 进度取不到要明说: 客户端据此暂停上报, ⛔ 否则从头播放的位置会覆盖库里的真实进度
@@ -213,7 +215,15 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 			s.RemainingSeconds = &v
 		}
 	}
-	return s, byEpisode
+	return s, watched
+}
+
+// watchProgress 要对着选集才能挂上响应的那部分进度。
+type watchProgress struct {
+	// byEpisode 有记录的各集 (按集号), 由 attachEpisodeProgress 挂到 episodes[] 上
+	byEpisode map[int32]*historyv1.EpisodeProgress
+	// resume 点「播放」时从哪开始 (history 判的), 由 setResume 对到选集上; 不知道时为 nil
+	resume *historyv1.ResumePoint
 }
 
 // ratingNotRecommendedNote 打了「不再推荐」那几档时的说明, 量词随作品 (音声「这一集」、喊麦「这一首」)。

@@ -41,6 +41,7 @@ func Test详情接线_专辑走新表(t *testing.T) {
 				Albums: []*musicv1.AlbumRef{{AlbumId: 12, Position: 3}}},
 			{Id: 2, Title: "没有播放地址的", Duration: 100},
 		},
+		TotalDuration: i32(340),
 	}}}}
 
 	c, err := h.fetchCore(context.Background(), api.MediaTypeAlbum, 12)
@@ -49,6 +50,9 @@ func Test详情接线_专辑走新表(t *testing.T) {
 	}
 	if c.releaseDate == nil || *c.releaseDate != "2008-05" {
 		t.Errorf("只知到月时应给 2008-05, 实际 %v —— 给 2008-05-01 就是说了一件假的事", c.releaseDate)
+	}
+	if c.totalDuration == nil || *c.totalDuration != 340 {
+		t.Errorf("总时长照 music 服务给的 (340), 实际 %v", c.totalDuration)
 	}
 	if len(c.episodes) != 1 {
 		t.Fatalf("没有播放地址的曲目应跳过, 实际 %d 条", len(c.episodes))

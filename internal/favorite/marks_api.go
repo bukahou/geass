@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -15,6 +17,11 @@ const maxMarksOfType = 5000
 
 // ErrTooManyMarks 某类型的收藏或评分超过 maxMarksOfType 条。
 var ErrTooManyMarks = fmt.Errorf("这一类的收藏或评分超过 %d 条, 不能一次全部给出", maxMarksOfType)
+
+// ListFavoritableTypes 能收藏的类型 (validMediaTypes)。与人无关, 不需要调用者。
+func (a *API) ListFavoritableTypes(context.Context, *connect.Request[favoritev1.ListFavoritableTypesRequest]) (*connect.Response[favoritev1.ListFavoritableTypesResponse], error) {
+	return connect.NewResponse(&favoritev1.ListFavoritableTypesResponse{MediaTypes: slices.Sorted(maps.Keys(validMediaTypes))}), nil
+}
 
 // ListMarks 调用者在一个类型里的全部收藏与评分 (library 的组合筛选用)。
 //   - 缺调用者 → unauthenticated; 类型不在白名单 → invalid_argument

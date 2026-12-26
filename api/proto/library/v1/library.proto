@@ -33,6 +33,8 @@ service LibraryService {
   // CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
   // 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
   rpc CheckFollows(CheckFollowsRequest) returns (CheckFollowsResponse);
+  // ListFollowableTypes 能追的类型 (与 CheckFollowsResponse.followable 同一份规则)。不需要调用者。
+  rpc ListFollowableTypes(ListFollowableTypesRequest) returns (ListFollowableTypesResponse);
   // ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
   rpc ListFollowUpdates(ListFollowUpdatesRequest) returns (ListFollowUpdatesResponse);
 
@@ -121,6 +123,12 @@ message ListFollowsResponse {
   int64 total = 2;
   // 这一页最后一部的位置, 取下一页时放进 after。空页没有。
   FollowPosition last = 3;
+}
+
+message ListFollowableTypesRequest {}
+message ListFollowableTypesResponse {
+  // 下游写法 (如 ura_anime), 按名字排序。
+  repeated string media_types = 1;
 }
 
 message CheckFollowsRequest {

@@ -62,6 +62,9 @@ func episodeProgressOf(h *History) *historyv1.EpisodeProgress {
 	if r, ok := h.RemainingSeconds(); ok {
 		ep.RemainingSeconds = &r
 	}
+	// ⚠️ 0 也设: 不设的意思是「对方是没有这个字段的旧版本」
+	resume := h.ResumeSeconds()
+	ep.ResumeSeconds = &resume
 	return ep
 }
 
