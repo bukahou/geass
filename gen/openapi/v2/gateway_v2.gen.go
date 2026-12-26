@@ -4835,9 +4835,9 @@ type MyMediaState struct {
 	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
 
 	// RatingLevels 评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
-	// ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+	// ⭐ 选到几星就按那一项显示说明 (notRecommended 为 true, 或直接用 note; 都没有的不显示); 星数范围与哪几档带说明都由服务端定,
 	// ⛔ 客户端不写死门槛、不为显示说明再发请求。
-	// 规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+	// 规则只在 favorite 服务一处: notRecommended 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
 	// 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
 	// 取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
 	RatingLevels *[]RatingLevel `json:"ratingLevels,omitempty"`
@@ -5087,7 +5087,12 @@ type RatingInput struct {
 
 // RatingLevel 评分控件的一星 (myState.ratingLevels 的一项)。
 type RatingLevel struct {
+	// NotRecommended 打了这一星的作品以后不再推荐 (规则见 ratingLevels)。每一项都给; 旧版服务端不给。
+	// ⭐ 界面有多种语言的客户端看它、说明用自己的文案; 不给时退回 note。
+	NotRecommended *bool `json:"notRecommended,omitempty"`
+
 	// Note 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。
+	// 只有中文; notRecommended 为 true 的那几项才有。
 	Note *string `json:"note,omitempty"`
 
 	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
