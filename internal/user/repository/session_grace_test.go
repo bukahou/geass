@@ -169,3 +169,27 @@ func TestSessionStore_宽限内同时来几个都不算重放(t *testing.T) {
 		t.Fatalf("最后只应有一把能用, 实际 %d", live)
 	}
 }
+
+// 续期的回答丢了就去点「退出」: 手里只有刚被换下的那一把, 也要真的退出 —— 认得它续期, 就得认得它退出。
+func TestSessionStore_拿刚换下的那一把退出(t *testing.T) {
+	db, store, rec := graceStore(t)
+	if err := store.RevokeByHash(context.Background(), hashOf("t1")); err != nil {
+		t.Fatal(err)
+	}
+	if usable(t, store, "t1") || usable(t, store, "t2") {
+		t.Fatal("⛔ 点了退出, 会话还在")
+	}
+	mustRotate(t, store, "t1", "t3", localauth.RotateReplayed)
+
+	// 过了宽限的旧令牌不认: 它可能不在本人手里
+	if err := db.Exec("UPDATE user_sessions SET is_valid = 1 WHERE id = ?", rec.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	rotatedAgo(t, db, rec.ID, testGrace+5*time.Second)
+	if err := store.RevokeByHash(context.Background(), hashOf("t1")); err != nil {
+		t.Fatal(err)
+	}
+	if !usable(t, store, "t2") {
+		t.Fatal("过了宽限的旧令牌把会话退掉了")
+	}
+}

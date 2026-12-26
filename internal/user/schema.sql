@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   UNIQUE KEY `uk_email` (`email`) COMMENT '⚠️ NULL 豁免唯一约束 —— 所以多个纯 OIDC 账号(email 为 NULL)不会互撞; 而两个密码账号不得共用邮箱, 否则按邮箱找回密码会有歧义'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户主体; ⛔ 无 role 列, 权限在 user_permissions';
 
+-- prev_refresh_hash 另有一个用处: 重用宽限内认出刚被换下的那一把 (见 repository/session_store.go)。
 CREATE TABLE IF NOT EXISTS `user_sessions` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `user_id` binary(16) NOT NULL,

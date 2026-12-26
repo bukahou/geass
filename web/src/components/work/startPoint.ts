@@ -24,6 +24,11 @@ export const knowsStart = (myState?: MyMediaState): boolean => myState?.resumeSe
 /** 这次打开页面之后报过进度的各集 (按集号): 后端每次上报都回答, 比打开时取的那一份新 */
 export type SavedEpisodes = ReadonlyMap<number, ProgressResult>;
 
+/** 记下一次回答。⚠️ 没说下次从第几秒放的 (对方是旧版本) 不记: 记了会盖住手里有的位置, 变成从头放再把它报上去 */
+export function rememberSaved(old: SavedEpisodes, episode: number | undefined, result: ProgressResult): SavedEpisodes {
+  return result.resumeSeconds === undefined ? old : new Map(old).set(episode ?? 1, result);
+}
+
 /** 这一集我看到哪了: 有没有看完、再放从第几秒开始 */
 export function myEpisode(ep: Episode, saved?: SavedEpisodes): { isCompleted?: boolean; resumeSeconds?: number } {
   const mine = saved?.get(ep.num) ?? ep.myProgress;

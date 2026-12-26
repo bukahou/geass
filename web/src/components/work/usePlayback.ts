@@ -9,7 +9,7 @@
 import { useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Episode, MediaDetail, ProgressResult } from "@/api/v2/generated/model";
-import { knowsStart, startPointOf, type SavedEpisodes, type StartPoint } from "./startPoint";
+import { knowsStart, rememberSaved, startPointOf, type SavedEpisodes, type StartPoint } from "./startPoint";
 import type { PlaybackTarget } from "./usePlaybackReporter";
 
 export interface Playback extends StartPoint {
@@ -34,7 +34,7 @@ export function usePlayback(detail: MediaDetail): Playback {
   const multi = episodes.length > 1;
   const playing = params.get("play") === "1" && episodes.length > 0;
   const [saved, setSaved] = useState<SavedEpisodes>(() => new Map());
-  const onSaved = useCallback((episode: number | undefined, result: ProgressResult) => setSaved((old) => new Map(old).set(episode ?? 1, result)), []);
+  const onSaved = useCallback((episode: number | undefined, result: ProgressResult) => setSaved((old) => rememberSaved(old, episode, result)), []);
   const start = startPointOf(detail, Number(params.get("ep")), saved);
   const { current } = start;
   const next = current ? episodes.find((e) => e.num > current.num) : undefined;
