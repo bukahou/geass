@@ -41,9 +41,3 @@ export function clockLabel(seconds: number): string {
   const ss = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
-
-/** 还剩多久: 两个字段都有、且还没放完时才有; 否则 null (不显示, ⛔ 不编) */
-export function remainingSeconds(watched?: number, total?: number): number | null {
-  if (watched === undefined || !total || total <= watched) return null;
-  return total - watched;
-}

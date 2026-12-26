@@ -18,7 +18,6 @@ import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
 import { SITE_TIME_ZONE } from "@/i18n/siteTimeZone";
 import { CardListPage } from "./CardListPage";
-import { FOLLOW_TYPES } from "./meTypes";
 import s from "./Me.module.css";
 
 const UPDATES_MAX = 50;
@@ -39,7 +38,7 @@ export function FollowsPage() {
   const hasRow = updates.state.status !== "loaded" || list.length > 0;
   return (
     <CardListPage
-      types={FOLLOW_TYPES}
+      rule="canFollow"
       emptyText={t("followsEmpty")}
       gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}

@@ -18,7 +18,6 @@ export type ListAlbumArtistsParams = {
   /**
    * 只要这一位 (主歌手本名精确匹配, 与 by-facet 的 field=artist 同一口径) —— 歌手页、专辑页的歌手头像用, ⛔ 不必取整份目录再找。
    * 目录里没有这位 ⇒ 200 + 空 items (不是错误); 取失败 ⇒ 错误响应, 两种分得开。缺省或空串 = 整份目录。
-   * @maxLength 200
    */
   name?: string;
 };

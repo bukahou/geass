@@ -33,7 +33,7 @@ import { SongRows } from "@/components/music/SongRows";
 import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
 import { SearchTooFast } from "./SearchTooFast";
-import { foundOf, mergeFound, typesToRetry, type Found } from "./foundGroups";
+import { foundOf, mergeFound, type Found } from "./foundGroups";
 import { KEYWORD_MAX, keywordOf } from "./keyword";
 import s from "./Search.module.css";
 
@@ -154,8 +154,7 @@ function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
     }
   });
   const found = state.status === "loaded" && state.data !== "tooFast" ? state.data : null;
-  // 有没搜成的类时不报总数 (说不准)
-  const total = found && !found.missing?.length ? found.groups.reduce((n, g) => n + g.total, 0) : null;
+  const total = found?.total ?? null;
   useEffect(() => onTotal(total), [total, onTotal]);
   useEffect(() => {
     if (found) onFound(found.groups.length > 0 || found.actresses?.length ? found : null);
@@ -175,9 +174,9 @@ function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
       </>
     );
   if (found.groups.length === 0 && !found.actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
-  // 只重搜没搜成的那几类, 已经列出来的不动
+  // 再搜一遍, 补上没搜成的; 已经列出来的不动
   const retryMissing = async () => {
-    const next = await refill(async () => mergeFound(found, foundOf(q, await searchAll({ q, domain, types: typesToRetry(found.missing ?? []), limit: PER_GROUP }))));
+    const next = await refill(async () => mergeFound(found, foundOf(q, await searchAll({ q, domain, limit: PER_GROUP }))));
     return next === "tooFast" ? null : next;
   };
   return (

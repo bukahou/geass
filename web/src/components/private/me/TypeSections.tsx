@@ -11,7 +11,7 @@
  */
 import Link from "next/link";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { useSearchParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
 import { SectionFailure, ShelfRow, useMediaTypeLabel, useSection } from "@/components/desk";
@@ -19,8 +19,9 @@ import { ShapedCard } from "@/components/browse/ShapedCard";
 import { InfiniteRows, RowList } from "@/components/browse/VoiceRows";
 import { sourceOf } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
-import { MeTypeChips, useMeTypes } from "@/components/me/MeTypeChips";
-import type { MeTypeSet } from "@/components/me/meTypes";
+import { MeTypeChips } from "@/components/me/MeTypeChips";
+import { useTypeFilter } from "@/components/me/useTypeFilter";
+import type { TypeRule } from "@/components/shell/typeRules";
 import { useMeHero, type MeHeroInfo } from "@/components/me/meHero";
 import { useCardMarks } from "@/components/me/useCardMarks";
 import { workHref } from "@/components/shell/routes";
@@ -33,7 +34,8 @@ type Load = (p: { domain: "private"; mediaType?: MediaType; limit: number; curso
 const SECTION = 24;
 
 interface TypeSectionsProps {
-  types: MeTypeSet;
+  /** 按哪一条规则给类型筛选与分段 */
+  rule: TypeRule;
   load: Load;
   emptyText: string;
   /** 墙上方另放的东西 (在追: 「更新了」) */
@@ -49,32 +51,32 @@ export function TypeSections(props: TypeSectionsProps) {
   );
 }
 
-function Content({ types, load, emptyText, top, hero }: TypeSectionsProps) {
+function Content({ rule, load, emptyText, top, hero }: TypeSectionsProps) {
   const t = useTranslations("me");
-  const allowed = useMeTypes(types, "private");
-  const raw = useSearchParams().get("type");
-  const type = allowed.find((mt) => mt === raw) ?? null;
+  const { types, type } = useTypeFilter(rule, "private");
+  // 没取到能筛哪几类: 照私密区的全部类型分段 (没有内容的那一段本来就不画)
+  const sections = types === null ? privateDomain.types.map((x) => x.mediaType) : (types ?? []);
   const [done, setDone] = useState<Record<string, number>>({});
   const [lead, setLead] = useState<MediaCard | null>(null);
   // 头部的数: 整个领域的总数 (后端数的), 只为它取一张
   const all = useSection(() => load({ domain: "private", limit: 1 }));
   const total = all.state.status === "loaded" ? all.state.data?.total : undefined;
-  const firstType = allowed.find((mt) => (done[mt] ?? 0) > 0);
+  const firstType = sections.find((mt) => (done[mt] ?? 0) > 0);
   useMeHero({ count: type === null && total !== undefined ? t("nTitles", { n: total }) : undefined, sub: hero?.sub, feature: hero?.feature ?? lead });
   return (
     <>
       {top}
       <div style={{ marginTop: top ? 48 : 30 }}>
-        <MeTypeChips types={allowed} current={type} />
+        <MeTypeChips types={types} current={type} />
       </div>
-      {type !== null ? (
+      {type === undefined ? null : type !== null ? (
         sourceOf(privateDomain, type)?.homeAs === "rows" ? (
           <InfiniteRows key={type} two loadPage={(cursor) => load({ domain: "private", mediaType: type, limit: 40, cursor })} />
         ) : (
           <PosterGrid key={type} skeletonType={type} shape={sourceOf(privateDomain, type)?.card} emptyText={emptyText} loadPage={(cursor) => load({ domain: "private", mediaType: type, limit: 40, cursor })} />
         )
       ) : (
-        allowed.map((mt) => <Section
+        sections.map((mt) => <Section
             key={mt}
             mediaType={mt}
             load={load}

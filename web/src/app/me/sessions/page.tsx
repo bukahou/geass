@@ -11,7 +11,7 @@
  *   └───────────────────────────────────────────────┘
  *   [退出其它设备]  IP 只显示前两段; 超过 8 台时折叠
  *
- * ⭐ 当前设备由服务端判定 (isCurrent), ⛔ 前端不猜; 排第一, 没有退出按钮 (退出登录在头像菜单 / 个人信息)。
+ * ⭐ 哪台是当前设备 (isCurrent) 与先后都由服务端定 (这台第一, 其余按最近活跃), ⛔ 前端不猜不排; 这台没有退出按钮 (退出登录在头像菜单 / 个人信息)。
  * ⭐ 「退出其它设备」二次确认: 第一次点变成「确认退出其它 N 台？」, 再点才执行。
  * ⭐ 设备名是后端从 User-Agent 解析的可读名称 (B0); 解析不出 / 旧会话为空时显示「未知设备」。
  * ⚠️ IP 只显示前两段: 这一页常被投屏 / 截图, 完整 IP 没有给用户带来额外信息。
@@ -48,9 +48,7 @@ export default function SessionsPage() {
   const { state, reload } = useSection(async () => (await listSessions()).items, round);
   useMeHero({ count: state.status === "loaded" ? t("countShort", { n: state.data.filter((x) => !gone.has(x.id)).length }) : undefined });
 
-  const list = (state.status === "loaded" ? state.data : [])
-    .filter((x) => !gone.has(x.id))
-    .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || Date.parse(b.lastActiveAt ?? "") - Date.parse(a.lastActiveAt ?? ""));
+  const list = (state.status === "loaded" ? state.data : []).filter((x) => !gone.has(x.id));
   const others = list.filter((x) => !x.isCurrent).length;
   const shown = expanded ? list : list.slice(0, FOLD);
 

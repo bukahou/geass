@@ -31,7 +31,7 @@ import { isTooManyRequests } from "@/api/core/error";
 import { ActressHits } from "@/components/search/ActressHits";
 import { PER_ROW, ResultCards, perRowOf } from "@/components/search/ResultCards";
 import { SearchTooFast } from "@/components/search/SearchTooFast";
-import { foundOf, mergeFound, typesToRetry, type Found } from "@/components/search/foundGroups";
+import { foundOf, mergeFound, type Found } from "@/components/search/foundGroups";
 import { useAuthStore } from "@/store/authStore";
 import { KEYWORD_MAX, keywordOf } from "@/components/search/keyword";
 import { CONTENT_NAV } from "./nav";
@@ -126,10 +126,10 @@ function Panel() {
     };
   }, [q, domain, held, askKey]);
 
-  // 只重搜没搜成的那几类, 已经列出来的不动
+  // 再搜一遍, 补上没搜成的; 已经列出来的不动
   const retryMissing = async (now: Loaded) => {
     try {
-      const r = await searchAll({ q: now.q, domain: now.domain, types: typesToRetry(now.missing ?? []), limit: PER_ROW.poster });
+      const r = await searchAll({ q: now.q, domain: now.domain, limit: PER_ROW.poster });
       const next: Loaded = { ...now, ...mergeFound(now, foundOf(now.q, r)) };
       setLatest(next);
       setAnswer((cur) => (cur?.result === now ? { ...cur, result: next } : cur));

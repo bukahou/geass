@@ -1,7 +1,7 @@
 /**
  * 音乐各页的取数 —— 页面只从这里取, 端点与参数集中在一处 (以后改到服务端取也只动这里)。
  *
- * ⭐ 歌手目录与页头底图按会话缓存在模块里: 三个页签、首页拼块、专辑页的署名头像都用同一份, 切页不重取。
+ * ⭐ 歌手目录、单个歌手与页头底图按会话缓存在模块里: 三个页签、首页拼块用同一份目录, 歌手页与专辑页的署名头像用同一位, 切页不重取。
  *   失败不缓存 (下次用到再试)。音乐库是静态的, 一次会话里不会变。
  */
 import { browseByFacet, listAlbumArtists, listRecentByType, listSongs } from "@/api/v2/generated/browse/browse";
@@ -34,13 +34,22 @@ export function loadArtists(): Promise<ArtistDirectory> {
   return artists;
 }
 
-/**
- * 目录里的这位歌手 (按主歌手本名精确匹配, 与 by-facet 同一口径); 不在目录里为 undefined。
- * complete = 目录是全的 (没被上限截断): 只有这时「不在目录里」才能说明没有这位歌手。
- */
-export async function findArtist(name: string): Promise<{ artist?: ArtistSummary; complete: boolean }> {
-  const dir = await loadArtists();
-  return { artist: dir.items.find((a) => a.name === name), complete: dir.total !== undefined };
+const artistByName = new Map<string, Promise<ArtistSummary | null>>();
+
+/** 这一位歌手; 目录里没有为 null。取失败照抛 —— 「没有这位」与「没取到」是两件事 */
+export function loadArtist(name: string): Promise<ArtistSummary | null> {
+  const known = artistByName.get(name);
+  if (known) return known;
+  const asked = listAlbumArtists({ name }).then(
+    // 按名字对一遍: 旧版后端不认识 name, 给的是整份目录
+    (r) => r?.items.find((a) => a.name === name) ?? null,
+    (e) => {
+      artistByName.delete(name);
+      throw e;
+    },
+  );
+  artistByName.set(name, asked);
+  return asked;
 }
 
 let feature: Promise<MediaCard | null> | null = null;

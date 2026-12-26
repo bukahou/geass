@@ -105,7 +105,7 @@ export const privateDomain: Domain = {
     { ...standard("av", getAvRelated, { card: "jacket" }), facet: facetFilter("av", "actress"), castHeadline: true },
     { ...standard("uraanime", getUraanimeRelated, { card: "jacket" }), facet: facetFilter("uraanime", "maker") },
     { ...standard("threed", getThreedRelated, { card: "wide" }), facet: facetFilter("threed", "studio") },
-    // ⚠️ 短剧不给「最新发布」: 大部分没有真实发布日 —— 卡片上也因此不写年份 (见 private/cards/cardText.ts)
+    // ⚠️ 短剧不给「最新发布」: 大部分没有真实发布日 (卡片上的年份后端也不给)
     { ...standard("clip", getClipRelated, { withReleased: false, card: "wide" }), facet: facetFilter("clip", "actor") },
     voice,
   ],
