@@ -4,14 +4,10 @@
  * ⚠️ 全部钉在 JST —— 全站时间语义都是东京时间 (后端日记按 JST 切日)。
  *   用浏览器本地时区的话, 人在国外时"晚上好"和日记的日期会对不上。
  */
-const TZ = "Asia/Tokyo";
+import { jstDay } from "@/components/me/format";
+import { SITE_TIME_ZONE as TZ } from "@/i18n/siteTimeZone";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
-
-/** JST 下的年月日, 用来比较"是不是同一天" */
-function jstDay(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-}
 
 /**
  * 「今天 / 昨天 / 3 天前 / 9月12日」—— 正在看那一行的第二段。

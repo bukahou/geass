@@ -16,7 +16,8 @@ import { ASPECT, MissingNote, SectionEmpty, SectionFailure, coverAspect, imageAt
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { VoiceArt } from "@/components/voice/VoiceArt";
-import { TZ, clockLabel, jstDay, jstTime } from "./format";
+import { SITE_TIME_ZONE } from "@/i18n/siteTimeZone";
+import { clockLabel, jstDay, jstTime } from "./format";
 import s from "./History.module.css";
 
 /** titleOf: 行的大字换一种写法 (私密: AV 写主演名); 缺省是片名 */
@@ -86,7 +87,7 @@ function RowsSkeleton() {
 function useDayGroups() {
   const locale = useLocale();
   const t = useTranslations("me");
-  const fmt = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "long", day: "numeric", weekday: "short" });
+  const fmt = new Intl.DateTimeFormat(locale, { timeZone: SITE_TIME_ZONE, month: "long", day: "numeric", weekday: "short" });
   return (items: PlayState[]) => {
     const out: { day: string; label: string; items: PlayState[] }[] = [];
     for (const x of items) {

@@ -24,17 +24,15 @@ import { ASPECT, BlockSkeleton, DeskCover, MissingNote, SectionEmpty, SectionFai
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { formatDuration } from "@/components/work/format";
+import { jstDay, jstTime } from "./format";
 import { useMeHero } from "./meHero";
 import s from "./Diary.module.css";
 import page from "./Me.module.css";
 
-const TZ = "Asia/Tokyo";
 const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 /** JST 下的今天 "YYYY-MM-DD" */
-function today(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
+const today = () => jstDay(new Date());
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);
@@ -207,7 +205,6 @@ function DayBlock({ day }: { day: DiaryDay }) {
   const locale = useLocale();
   const [y, m, d] = day.date.split("-").map(Number);
   const weekday = new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "zh-CN", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-  const clock = (iso?: string) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "");
   return (
     <div>
       <h3 className={s.dayH}>
@@ -220,7 +217,7 @@ function DayBlock({ day }: { day: DiaryDay }) {
           return (
             <li key={`${e.mediaType}-${e.mediaId}-${i}`}>
               <Link href={workHref(e.mediaType, e.mediaId)}>
-                <span className={s.at}>{clock(e.startedAt)}</span>
+                <span className={s.at}>{e.startedAt ? jstTime(e.startedAt, locale) : ""}</span>
                 <span className={cn(s.thumb, coverAspect(e.mediaType) > ASPECT.square && s.w)}>
                   <DeskCover url={e.card?.coverUrl ?? ""} aspect={coverAspect(e.mediaType)} alt="" />
                 </span>

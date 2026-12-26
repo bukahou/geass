@@ -2,7 +2,7 @@
 
 /**
  * 播放器右边的选集 (只在播放时出现) —— 有分集标题就列表 (01 标题), 没有就 5 列数字格。
- * ⭐ 正在放的那一集高亮; 看过的变淡并标「看过」; 上次看到的那一集右边写到几分几秒。打开 / 换集时滚到当前集。
+ * ⭐ 正在放的那一集高亮; 看过的 (每一集自己的记录 myProgress) 变淡并标「看过」; 上次看到的那一集右边写到几分几秒。打开 / 换集时滚到当前集。
  * ⭐ 固定高度 (与播放器等高), 超出自己滚。
  */
 import { useEffect, useRef } from "react";
@@ -15,8 +15,6 @@ import s from "./PlayStage.module.css";
 interface EpisodePanelProps {
   episodes: Episode[];
   current?: number;
-  /** 这一集算不算看过 */
-  seen: (num: number) => boolean;
   /** 上次看到、还没看完的那一集与位置 */
   resumeEp?: number;
   resumeAt?: number;
@@ -25,7 +23,7 @@ interface EpisodePanelProps {
   onPick: (num: number) => void;
 }
 
-export function EpisodePanel({ episodes, current, seen, resumeEp, resumeAt, completed, onPick }: EpisodePanelProps) {
+export function EpisodePanel({ episodes, current, resumeEp, resumeAt, completed, onPick }: EpisodePanelProps) {
   const t = useTranslations("work");
   const list = useRef<HTMLDivElement>(null);
   const titled = episodes.some((e) => e.title);
@@ -45,13 +43,13 @@ export function EpisodePanel({ episodes, current, seen, resumeEp, resumeAt, comp
             key={e.num}
             type="button"
             aria-current={e.num === current ? "true" : undefined}
-            className={cn(seen(e.num) && s.seen)}
+            className={cn(e.myProgress?.isCompleted && s.seen)}
             onClick={() => onPick(e.num)}
             title={e.title ?? t("epN", { ep: e.num })}
           >
             <span className={s.n}>{titled ? episodeLabel(e.num) : e.num}</span>
             {titled && <span className={s.t}>{e.title ?? t("epN", { ep: e.num })}</span>}
-            {titled && <span className={s.st}>{e.num === resumeEp && resumeAt ? clockText(resumeAt) : seen(e.num) ? t("seen") : ""}</span>}
+            {titled && <span className={s.st}>{e.num === resumeEp && resumeAt ? clockText(resumeAt) : e.myProgress?.isCompleted ? t("seen") : ""}</span>}
           </button>
         ))}
       </div>

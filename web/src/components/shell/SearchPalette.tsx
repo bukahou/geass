@@ -33,14 +33,13 @@ import { PER_ROW, ResultCards, perRowOf } from "@/components/search/ResultCards"
 import { SearchTooFast } from "@/components/search/SearchTooFast";
 import { foundOf, mergeFound, typesToRetry, type Found } from "@/components/search/foundGroups";
 import { useAuthStore } from "@/store/authStore";
+import { KEYWORD_MAX, keywordOf } from "@/components/search/keyword";
 import { CONTENT_NAV } from "./nav";
 import { PERM_ADULT, searchPageHref } from "./routes";
 import { useLibraryCounts } from "./useLibraryCounts";
 import { useSearchUi } from "./searchUi";
 import { usePermissions } from "./usePermissions";
 import s from "./SearchPalette.module.css";
-
-const MAX_Q = 100;
 
 type Loaded = Found & { status: "loaded"; domain: ContentDomain };
 type Result = { status: "idle" } | { status: "veiled" } | { status: "loading" } | Loaded | { status: "failed" } | { status: "tooFast" };
@@ -105,7 +104,7 @@ function Panel() {
 
   // 防抖
   useEffect(() => {
-    const next = draft.trim().slice(0, MAX_Q);
+    const next = keywordOf(draft);
     const timer = setTimeout(() => setQ(next), 300);
     return () => clearTimeout(timer);
   }, [draft]);
@@ -141,7 +140,7 @@ function Panel() {
   };
 
   const submit = () => {
-    const v = draft.trim().slice(0, MAX_Q);
+    const v = keywordOf(draft);
     if (!v) return;
     setOpen(false);
     router.push(searchPageHref(domain, v));
@@ -164,7 +163,7 @@ function Panel() {
             onChange={(e) => setDraft(e.target.value)}
             placeholder={domain === "private" ? t("placeholderPrivate") : t("placeholder")}
             aria-label={t("title")}
-            maxLength={MAX_Q}
+            maxLength={KEYWORD_MAX}
             autoComplete="off"
             enterKeyHint="search"
           />
