@@ -25,4 +25,11 @@ export interface EpisodeProgress {
   progressPercent: number;
   /** 这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失 */
   remainingSeconds?: number;
+  /**
+     * 再放这一集时从第几秒开始 (history 服务算): 没看完 = 看到的位置, 看完了 = 0 (从头)。
+     * ⭐ 直接 seek 到这里, ⛔ 不按 isCompleted / watchedSeconds 自己再判一遍。与 myState.resumeSeconds 同名同义。
+     * ⚠️ 缺失 = 这次取不到 (⛔ 不是 0), 与「从头」是两件事。
+     * @minimum 0
+     */
+  resumeSeconds?: number;
 }

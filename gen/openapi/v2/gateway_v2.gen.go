@@ -3960,6 +3960,11 @@ type EpisodeProgress struct {
 	// RemainingSeconds 这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失
 	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
 
+	// ResumeSeconds 再放这一集时从第几秒开始 (history 服务算): 没看完 = 看到的位置, 看完了 = 0 (从头)。
+	// ⭐ 直接 seek 到这里, ⛔ 不按 isCompleted / watchedSeconds 自己再判一遍。与 myState.resumeSeconds 同名同义。
+	// ⚠️ 缺失 = 这次取不到 (⛔ 不是 0), 与「从头」是两件事。
+	ResumeSeconds *int `json:"resumeSeconds,omitempty"`
+
 	// WatchedSeconds 这一集看到第几秒 (续播位置)
 	WatchedSeconds int `json:"watchedSeconds"`
 }
@@ -4219,10 +4224,17 @@ type LibraryOverview struct {
 	// Missing 没取到的段 (不是「这一类没有作品」); 都取到时省略
 	Missing *[]MissingPart `json:"missing,omitempty"`
 
+	// PrivateUpdates 同上, 私密作品; 无 content:adult 时省略。
+	PrivateUpdates *int `json:"privateUpdates,omitempty"`
+
 	// PrivateYears 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av → uraanime → threed) 各年份的作品数, 没有 since (从最早有作品的年份逐年画)。
 	// clip 发布日不可靠、voice 没有发布日, 不进来。
 	// 无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
 	PrivateYears *YearChart `json:"privateYears,omitempty"`
+
+	// PublicUpdates 我在追的公开作品里有新集的部数 = 公开各类 updates 之和 (「在追」旁的记号)。
+	// 未登录、或有一类没取到时省略 (⛔ 不给一个偏小的数)。
+	PublicUpdates *int `json:"publicUpdates,omitempty"`
 
 	// PublicYears 公开首页「片库一条」的柱图: 动画与电影 (anime → movie) 各年份的作品数, 带 since (更早的并成第一柱; 从哪一年起由服务端定)。
 	// 对谁都给 (访客也有)。某一类取不到时整张省略 (⛔ 不把取不到的那类画成 0)。
@@ -4232,8 +4244,18 @@ type LibraryOverview struct {
 
 // LibrarySection defines model for LibrarySection.
 type LibrarySection struct {
+	// CanFavorite 这一类能不能「收藏」(规则在 favorite 服务, 与作品页 myState.canFavorite 同一份)。与人无关, 访客也带。
+	// ⭐ 收藏页的类型筛选、要不要查这一类的收藏状态都看它, ⛔ 不自己维护类型清单。取不到时缺失 —— 按「不知道」处理, 不显示那排筛选。
+	CanFavorite *bool `json:"canFavorite,omitempty"`
+
+	// CanFollow 这一类能不能「追」(规则在 library 服务, 与 myState.canFollow 同一份)。其余同 canFavorite。
+	CanFollow *bool `json:"canFollow,omitempty"`
+
 	// Count 该类型的作品总数
 	Count int `json:"count"`
+
+	// Domain public = 视频与音乐; private = 成人类型
+	Domain *ContentDomain `json:"domain,omitempty"`
 
 	// FacetTotals 仅私密类型: 分类页头部那一句的数 (av: 主演 / 厂牌; uraanime: 系列 / 制作; threed: 工作室 / 系列; clip: 出演),
 	// 顺序即显示顺序。计数口径与 /browse/{type}/top-facets 相同 (合演拆开, 每人一位)。取不到时省略。
@@ -4307,6 +4329,9 @@ type LibrarySection struct {
 	// ⚠️ 但要如实理解它: 一次批量导入内部的先后是导入脚本的迭代顺序 ——
 	// ⭐ 确定, ⛔ 但不代表用户心里的"先后"。稳定 ≠ 有意义。
 	RecentCards *[]MediaCard `json:"recentCards,omitempty"`
+
+	// RecordsHistory 这一类记不记观看历史 (规则在 history 服务; 历史页的类型筛选看它)。其余同 canFavorite。
+	RecordsHistory *bool `json:"recordsHistory,omitempty"`
 
 	// Updates 有新集的数量 (未登录时省略)
 	Updates *int `json:"updates,omitempty"`
@@ -4449,7 +4474,7 @@ type MediaCard struct {
 	Rating *float64 `json:"rating,omitempty"`
 
 	// ReleaseDate 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
-	// 未知时省略 (voice 恒省略: 没有这个数据)。
+	// 未知时省略 (voice 恒省略: 没有这个数据; clip 恒省略: 库里的发行日不可靠, 多数记成同一天)。
 	// ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
 	// 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
 	// ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
@@ -4469,7 +4494,7 @@ type MediaCard struct {
 	StreamUrl *string `json:"streamUrl,omitempty"`
 	Title     string  `json:"title"`
 
-	// TotalEpisodes anime / drama / threed / clip。
+	// TotalEpisodes anime / drama / threed / clip 是集数, album 是曲目数。
 	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
 	// (重建前 186 行全是 1, 是个恒定值)。
 	// ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:
@@ -4487,7 +4512,9 @@ type MediaCard struct {
 
 	// WorkTitle av 不带番号的片名。
 	WorkTitle *string `json:"workTitle,omitempty"`
-	Year      *int    `json:"year,omitempty"`
+
+	// Year 发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate)
+	Year *int `json:"year,omitempty"`
 }
 
 // MediaCardPage defines model for MediaCardPage.
@@ -4541,7 +4568,7 @@ type MediaDetail struct {
 	// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
-	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
+	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略 (voice / clip 恒省略, 同 card.releaseDate)。
 	//
 	// ⚠️⚠️ 【album 例外, 长度可变】: 音乐的发行日只知到年 / 月的, 分别给
 	// 'YYYY' 与 'YYYY-MM' (2026-09-16 用户裁定)。
@@ -4564,6 +4591,10 @@ type MediaDetail struct {
 	// Tagline 宣传语 (目前只有 movie 有, 且不是每部都有)。没有就省略。
 	Tagline *string  `json:"tagline,omitempty"`
 	Tags    []TagRef `json:"tags"`
+
+	// TotalDurationSeconds 只有 album: 各首时长相加 (秒)。有一首的时长未知时缺失 (⛔ 不把不知道的按 0 加), 客户端不显示总时长。
+	// 曲目数在 card.totalEpisodes。
+	TotalDurationSeconds *int `json:"totalDurationSeconds,omitempty"`
 
 	// Volumes 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
 	// ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
@@ -4690,10 +4721,13 @@ type MissingKind string
 // ⭐ 没取到 ≠ 没有: 作品已从片库删掉、这一类本来就没有内容, 都不在这里。
 // ⭐ 都取到时 missing 整个字段省略; 一块内容都没取到时回错误, 不回空列表。
 // 客户端: 照常显示取到的内容, 在这一块里提示一句并给重试 (同一个请求再发一次);
-// 不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数。
+// 不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数 (搜索的 total 例外, 见 SearchResult)。
 type MissingPart struct {
 	// Count kind = items: 几部; kind = collections: 几个
 	Count *int `json:"count,omitempty"`
+
+	// Domain public = 视频与音乐; private = 成人类型
+	Domain *ContentDomain `json:"domain,omitempty"`
 
 	// Kind 没取到的是哪一种块:
 	//   - mediaType: 一整类没取到 (带 mediaType)
@@ -4812,6 +4846,17 @@ type MyMediaState struct {
 	// 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
 	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
 
+	// ResumeEpisode 点「播放」时从哪一集开始, 与 resumeSeconds 同时出现、同时缺失 (规则在 history 服务):
+	//   · 最近看的那一集没看完 → 那一集、看到的位置 (刚换到这一集还没有位置时是 0 秒)
+	//   · 最近看的那一集看完了、或没看过 → 从头 = episodes 的第一集、0 秒
+	// 值是 episodes[].num 里的一个。⭐ 客户端照着放, ⛔ 不按 episode / isCompleted / watchedSeconds 自己判断能不能续。
+	// 登录且取到了进度就【一定给】(没看过也给)。⚠️ 缺失 = 访客、这一类不记进度、没有可播放的集, 或进度没取到:
+	// 此时从头放, 且【不要上报进度】—— ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。
+	ResumeEpisode *int `json:"resumeEpisode,omitempty"`
+
+	// ResumeSeconds 点「播放」时从第几秒开始 (0 = 从这一集的开头), 见 resumeEpisode。
+	ResumeSeconds *int `json:"resumeSeconds,omitempty"`
+
 	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
 }
@@ -4890,8 +4935,12 @@ type PlayState struct {
 	MediaType       MediaType  `json:"mediaType"`
 	PlayedAt        *time.Time `json:"playedAt,omitempty"`
 	ProgressPercent float64    `json:"progressPercent"`
-	TotalSeconds    *int       `json:"totalSeconds,omitempty"`
-	WatchedSeconds  *int       `json:"watchedSeconds,omitempty"`
+
+	// RemainingSeconds 这一集还剩几秒 (时长 − 看到的位置, 不小于 0), 与 myState.remainingSeconds 同名同义, 由 history 服务算。
+	// 时长未知时缺失。⛔ 客户端不用 totalSeconds − watchedSeconds 自己算。
+	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
+	TotalSeconds     *int `json:"totalSeconds,omitempty"`
+	WatchedSeconds   *int `json:"watchedSeconds,omitempty"`
 }
 
 // PlayStatePage defines model for PlayStatePage.
@@ -5146,6 +5195,10 @@ type SearchResult struct {
 
 	// Missing 没搜成的组 (不是「没有结果」); 都搜成时省略
 	Missing *[]MissingPart `json:"missing,omitempty"`
+
+	// Total 这次搜的各类命中总数之和 = groups 各组 total 相加 (没有命中的类是 0; 主演不算)。
+	// ⚠️ 有没搜成的类 (missing) 时省略: 那时的和偏小, 不是总数。
+	Total *int64 `json:"total,omitempty"`
 }
 
 // Season defines model for Season.
@@ -5301,7 +5354,7 @@ type SpotlightCard struct {
 	Rating *float64 `json:"rating,omitempty"`
 
 	// ReleaseDate 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
-	// 未知时省略 (voice 恒省略: 没有这个数据)。
+	// 未知时省略 (voice 恒省略: 没有这个数据; clip 恒省略: 库里的发行日不可靠, 多数记成同一天)。
 	// ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
 	// 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
 	// ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
@@ -5324,7 +5377,7 @@ type SpotlightCard struct {
 	StreamUrl *string `json:"streamUrl,omitempty"`
 	Title     string  `json:"title"`
 
-	// TotalEpisodes anime / drama / threed / clip。
+	// TotalEpisodes anime / drama / threed / clip 是集数, album 是曲目数。
 	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
 	// (重建前 186 行全是 1, 是个恒定值)。
 	// ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:
@@ -5342,7 +5395,9 @@ type SpotlightCard struct {
 
 	// WorkTitle av 不带番号的片名。
 	WorkTitle *string `json:"workTitle,omitempty"`
-	Year      *int    `json:"year,omitempty"`
+
+	// Year 发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate)
+	Year *int `json:"year,omitempty"`
 }
 
 // TagCount 一个标签及其在该类型下的作品数。
@@ -6344,6 +6399,10 @@ type ListAdminWorkSelectionParams struct {
 type ListAlbumArtistsParams struct {
 	// Limit 缺省 50, 最大 200
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Name 只要这一位 (主歌手本名精确匹配, 与 by-facet 的 field=artist 同一口径) —— 歌手页、专辑页的歌手头像用, ⛔ 不必取整份目录再找。
+	// 目录里没有这位 ⇒ 200 + 空 items (不是错误); 取失败 ⇒ 错误响应, 两种分得开。缺省或空串 = 整份目录。
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
 }
 
 // RandomAlbumsParams defines parameters for RandomAlbums.
@@ -8611,6 +8670,19 @@ func (siw *ServerInterfaceWrapper) ListAlbumArtists(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
 		}
 		return
 	}

@@ -16,7 +16,6 @@ import { useTranslations } from "next-intl";
 import { buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useAuthStore } from "@/store/authStore";
-import { videoDomain } from "@/components/browse/domains";
 import { Avatar } from "./AccountMenu";
 import { CONTENT_NAV, useCurrentNav } from "./nav";
 import { ME_LINKS, PERM_ADULT, loginHref } from "./routes";
@@ -28,8 +27,6 @@ import s from "./SideBar.module.css";
 /** 「我的」那组的图标; 有哪些入口取自 ME_LINKS (路由清单只此一份) */
 const MINE_ICON: Record<string, typeof Clock> = { history: Clock, follows: Bookmark, favorites: Heart, collections: List, diary: CalendarDays };
 const MINE = ME_LINKS.filter((it) => it.group === "works");
-/** 公开的「在追」只数公开类型的新集 (私密的在私密空间里数) */
-const PUBLIC_TYPES = videoDomain.types.map((x) => x.mediaType);
 
 const THEME_ICON: Record<ThemeChoice, typeof Sun> = { auto: Contrast, light: Sun, dark: Moon };
 
@@ -40,7 +37,7 @@ export function SideBar() {
   const pathname = usePathname();
   const current = useCurrentNav();
   const counts = useLibraryCounts();
-  const updates = useUpdatesCount(PUBLIC_TYPES);
+  const updates = useUpdatesCount("public");
   const can = usePermissions();
   const authed = useAuthStore((st) => st.isAuthenticated);
 

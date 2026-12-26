@@ -20,7 +20,7 @@ import s from "./AlbumTracks.module.css";
 /** 歌词放到曲目下面的门槛 (曲目太少时右边一栏会比曲目高出一大截) */
 const FEW = 3;
 
-export function AlbumTracks({ episodes, tracks, fallbackTitle }: { episodes: Episode[]; tracks: Track[]; fallbackTitle: string }) {
+export function AlbumTracks({ episodes, tracks, totalSeconds, fallbackTitle }: { episodes: Episode[]; tracks: Track[]; totalSeconds?: number; fallbackTitle: string }) {
   const t = useTranslations("music.album");
   const tw = useTranslations("work");
   const playQueue = usePlayerStore((st) => st.playQueue);
@@ -31,7 +31,6 @@ export function AlbumTracks({ episodes, tracks, fallbackTitle }: { episodes: Epi
   const playingIdx = tracks.findIndex((tr) => tr.key === nowKey);
   const sel = playingIdx >= 0 ? playingIdx : picked;
 
-  const total = episodes.reduce((sum, ep) => sum + (ep.durationSeconds ?? 0), 0);
   const few = episodes.length <= FEW;
   const cur = episodes[sel];
   const lines = lyrics[sel] ?? [];
@@ -58,7 +57,7 @@ export function AlbumTracks({ episodes, tracks, fallbackTitle }: { episodes: Epi
             </button>
           </li>
         ))}
-        <li className={s.sum}>{[t("trackCount", { n: episodes.length }), formatDuration(total, tw)].filter(Boolean).join(" · ")}</li>
+        <li className={s.sum}>{[t("trackCount", { n: episodes.length }), formatDuration(totalSeconds, tw)].filter(Boolean).join(" · ")}</li>
       </ol>
       <aside className={s.ly} aria-label={t("lyrics")}>
         <div className={s.lyH}>

@@ -71,6 +71,20 @@ export interface MyMediaState {
      */
   remainingSeconds?: number;
   /**
+     * 点「播放」时从哪一集开始, 与 resumeSeconds 同时出现、同时缺失 (规则在 history 服务):
+     *   · 最近看的那一集没看完 → 那一集、看到的位置 (刚换到这一集还没有位置时是 0 秒)
+     *   · 最近看的那一集看完了、或没看过 → 从头 = episodes 的第一集、0 秒
+     * 值是 episodes[].num 里的一个。⭐ 客户端照着放, ⛔ 不按 episode / isCompleted / watchedSeconds 自己判断能不能续。
+     * 登录且取到了进度就【一定给】(没看过也给)。⚠️ 缺失 = 访客、这一类不记进度、没有可播放的集, 或进度没取到:
+     * 此时从头放, 且【不要上报进度】—— ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。
+     */
+  resumeEpisode?: number;
+  /**
+     * 点「播放」时从第几秒开始 (0 = 从这一集的开头), 见 resumeEpisode。
+     * @minimum 0
+     */
+  resumeSeconds?: number;
+  /**
      * 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
      * ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
      * ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。

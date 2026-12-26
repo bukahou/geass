@@ -6,7 +6,7 @@
  *
  * ⭐ 口径一律是【主歌手】, 与歌手目录同一口径: 目录里写「23 张」, 这里翻完就是 23 张。
  * ⭐ 数字与年份都由后端给 (歌手目录的 albumCount / songCount / firstYear / lastYear / country), 取不到的那项不画。
- * ⭐ 目录里没有这个名字 (且目录没被上限截断) ⇒ 站内统一的「找不到」。
+ * ⭐ 目录里没有这个名字 ⇒ 站内统一的「找不到」; 取失败 ⇒ 页面照常, 只是没有头像与数字。
  * ⚠️ 名字来自网址, 是用户可控的输入 —— 只作为查询参数原样发给后端, ⛔ 不拼进任何 HTML。
  */
 import { displayName } from "@/components/desk/displayName";
@@ -25,7 +25,7 @@ import { HeadKind, MusicHead } from "./MusicHead";
 import { MusicHeadSkeleton } from "./MusicHeadSkeleton";
 import { SongRows } from "./SongRows";
 import { songsToTracks } from "./songTrack";
-import { artistAlbumsPage, findArtist, songsPage } from "./musicData";
+import { artistAlbumsPage, loadArtist, songsPage } from "./musicData";
 import h from "./MusicHead.module.css";
 import s from "./Music.module.css";
 
@@ -33,18 +33,18 @@ import s from "./Music.module.css";
 const PLAY_ALL_LIMIT = 50;
 
 export function ArtistView({ name }: { name: string }) {
-  const { state } = useSection(() => findArtist(name));
-  // 目录是全的 (没被上限截断) 而里面没有这个名字 = 没有这位歌手 (手改的网址等)
-  if (state.status === "loaded" && !state.data.artist && state.data.complete) return <NotFoundView />;
+  const { state } = useSection(() => loadArtist(name));
+  // 取到了、但没有这一位 (手改的网址等)
+  if (state.status === "loaded" && !state.data) return <NotFoundView />;
   return <ArtistPage name={name} state={state} />;
 }
 
-function ArtistPage({ name, state }: { name: string; state: SectionState<Awaited<ReturnType<typeof findArtist>>> }) {
+function ArtistPage({ name, state }: { name: string; state: SectionState<ArtistSummary | null> }) {
   const t = useTranslations("music");
   useCrumbs([{ label: t("home.title"), href: "/music" }, { label: name }]);
   if (state.status === "loading") return <MusicHeadSkeleton round />;
-  // 目录取不到: 头部只有名字, 下面照样按歌手取专辑 (不分组)
-  const artist = state.status === "loaded" ? state.data.artist : undefined;
+  // 取不到: 头部只有名字, 下面照样按歌手取专辑 (不分组)
+  const artist = state.status === "loaded" ? (state.data ?? undefined) : undefined;
   const songs = artist?.songCount ?? 0;
   return (
     <>

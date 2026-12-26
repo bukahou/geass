@@ -28,7 +28,7 @@ import { AlbumTracks } from "./AlbumTracks";
 import { AlbumRelated } from "./AlbumRelated";
 import { HeadKind, HeadMeta, MusicHead } from "./MusicHead";
 import { MusicHeadSkeleton } from "./MusicHeadSkeleton";
-import { findArtist } from "./musicData";
+import { loadArtist } from "./musicData";
 import h from "./MusicHead.module.css";
 import s from "./Music.module.css";
 
@@ -73,10 +73,9 @@ function AlbumHead({ detail }: { detail: MediaDetail }) {
   const collect = useWorkCollections(card.mediaType, card.mediaId, detail.myState?.canCollect);
   const primary = detail.facets.find((f) => f.field === "artist")?.value;
   const category = detail.facets.find((f) => f.field === "category")?.value;
-  const { state } = useSection(async () => (primary ? (await findArtist(primary)).artist : undefined));
+  const { state } = useSection(async () => (primary ? await loadArtist(primary) : null));
   const face = state.status === "loaded" ? state.data?.coverUrl : undefined;
-  const total = episodes.reduce((sum, ep) => sum + (ep.durationSeconds ?? 0), 0);
-  const meta = [formatReleaseDate(detail.releaseDate, tw), episodes.length ? t("trackCount", { n: episodes.length }) : null, formatDuration(total, tw), category].filter(
+  const meta = [formatReleaseDate(detail.releaseDate, tw), episodes.length ? t("trackCount", { n: episodes.length }) : null, formatDuration(detail.totalDurationSeconds, tw), category].filter(
     (x): x is string => !!x,
   );
   const by = (
@@ -117,5 +116,5 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
   const t = useTranslations("music.album");
   const tracks = useMemo(() => albumTracks(detail), [detail]);
   if (detail.episodes.length === 0) return <p className={s.note}>{t("notPlayable")}</p>;
-  return <AlbumTracks episodes={detail.episodes} tracks={tracks} fallbackTitle={detail.card.title} />;
+  return <AlbumTracks episodes={detail.episodes} tracks={tracks} totalSeconds={detail.totalDurationSeconds} fallbackTitle={detail.card.title} />;
 }

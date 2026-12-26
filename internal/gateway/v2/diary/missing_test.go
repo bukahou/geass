@@ -33,7 +33,7 @@ func Test日记_没取到的说缺几部(t *testing.T) {
 		entries [][]*historyv1.DiaryEntry
 		want    string
 	}{
-		{"同一部隔天再看只算一次", [][]*historyv1.DiaryEntry{{entry("anime", 1, true), entry("anime", 2, true)}, {entry("anime", 1, true)}}, `"missing":[{"count":2,"kind":"items","mediaType":"anime"}]`},
+		{"同一部隔天再看只算一次", [][]*historyv1.DiaryEntry{{entry("anime", 1, true), entry("anime", 2, true)}, {entry("anime", 1, true)}}, `"missing":[{"count":2,"domain":"public","kind":"items","mediaType":"anime"}]`},
 		{"作品已删", [][]*historyv1.DiaryEntry{{entry("anime", 1, false)}}, ""},
 	} {
 		var days []*historyv1.DiaryDay

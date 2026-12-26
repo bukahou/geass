@@ -14,7 +14,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
@@ -24,6 +26,7 @@ import (
 // 让"测试悄悄走到没预期的 RPC 上"变成一个显式失败而不是零值。
 
 type fakeHistory struct {
+	historyv1connect.HistoryServiceClient
 	items []*historyv1.HistoryItem
 	// untrackable: 模拟 history 对没有进度的类型 (音声等) 回答 trackable=false
 	untrackable bool
@@ -72,6 +75,7 @@ func (f *fakeHistory) UpdateProgress(context.Context, *connect.Request[historyv1
 }
 
 type fakeFavorite struct {
+	favoritev1connect.FavoriteServiceClient
 	items   []*favoritev1.FavoriteItem
 	last    *favoritev1.ListRequest
 	addErr  error

@@ -247,6 +247,9 @@ func (b *infoBuilder) minutes(key api.DetailInfoKey, n int32) {
 
 // date 日期行, 按 JST 取 'YYYY-MM-DD' (与卡片的 releaseDate 同一个 DateOf)。
 func (b *infoBuilder) date(key api.DetailInfoKey, ts *timestamppb.Timestamp) {
+	if !shared.ReleaseDateReliable(b.mt) {
+		return
+	}
 	if d := shared.DateOf(ts); d != nil {
 		b.add(key, api.DetailInfoKindDate, *d)
 	}

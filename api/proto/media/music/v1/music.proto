@@ -115,6 +115,8 @@ message GetAlbumResponse {
   Album album = 1;
   // 曲目, 按 music_album_song.position 升序。
   repeated Song songs = 2;
+  // 各首时长相加 (秒)。⭐ 有一首的时长未知、或一首都没有时不设 —— ⛔ 不把不知道的按 0 加。
+  optional int32 total_duration = 3;
 }
 
 // ListAlbumsByIDs: 按 id 批量取 (片单里的条目要按存下来的 id 还原成卡片)。
@@ -234,7 +236,11 @@ message ArtistSummary {
 // ListArtists: 歌手目录, 按专辑数倒序 (同数按 id 升序, 保证是全序)。
 // ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
 //   在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在这里。
-message ListArtistsRequest { int32 limit = 1; }
+message ListArtistsRequest {
+  int32 limit = 1;
+  // 给了就只要这一位 (主歌手本名精确匹配, 与 ListAlbumsByArtist 同一口径); 目录里没有这位 ⇒ 空列表, ⛔ 不报错。
+  string name = 2;
+}
 message ListArtistsResponse { repeated ArtistSummary items = 1; }
 
 // ============ Service ============

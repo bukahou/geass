@@ -4,6 +4,7 @@ package account
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -120,7 +121,29 @@ func (h *Handler) ListSessions(ctx context.Context, _ api.ListSessionsRequestObj
 	for _, s := range resp.GetItems() {
 		items = append(items, toSessionItemDTO(s))
 	}
+	sortSessions(items)
 	return api.ListSessions200JSONResponse{Items: items}, nil
+}
+
+// sortSessions 登录设备的顺序: 当前会话第一, 其余按最近活跃从近到远, 没有记录的排最后; 同样的保持下游给的先后。
+func sortSessions(items []api.SessionItem) {
+	slices.SortStableFunc(items, func(a, b api.SessionItem) int {
+		if a.IsCurrent != b.IsCurrent {
+			if a.IsCurrent {
+				return -1
+			}
+			return 1
+		}
+		switch {
+		case a.LastActiveAt == nil && b.LastActiveAt == nil:
+			return 0
+		case a.LastActiveAt == nil:
+			return 1
+		case b.LastActiveAt == nil:
+			return -1
+		}
+		return b.LastActiveAt.Compare(*a.LastActiveAt)
+	})
 }
 
 // RevokeSession 登出指定设备。

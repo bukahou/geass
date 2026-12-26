@@ -7,6 +7,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
 import type { MediaType } from './mediaType';
 import type { MissingKind } from './missingKind';
 
@@ -15,11 +16,12 @@ import type { MissingKind } from './missingKind';
  * ⭐ 没取到 ≠ 没有: 作品已从片库删掉、这一类本来就没有内容, 都不在这里。
  * ⭐ 都取到时 missing 整个字段省略; 一块内容都没取到时回错误, 不回空列表。
  * 客户端: 照常显示取到的内容, 在这一块里提示一句并给重试 (同一个请求再发一次);
- * 不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数。
+ * 不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数 (搜索的 total 例外, 见 SearchResult)。
  */
 export interface MissingPart {
   kind: MissingKind;
   mediaType?: MediaType;
+  domain?: ContentDomain;
   /**
      * kind = items: 几部; kind = collections: 几个
      * @minimum 1

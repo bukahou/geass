@@ -24,7 +24,7 @@ type fakeArtistRepo struct {
 	gotSongIDs []int64
 }
 
-func (f *fakeArtistRepo) ListArtists(_ context.Context, limit int) ([]ArtistRow, error) {
+func (f *fakeArtistRepo) ListArtists(_ context.Context, _ string, limit int) ([]ArtistRow, error) {
 	f.gotLimit = limit
 	return f.rows, nil
 }
@@ -47,7 +47,7 @@ func Test歌手目录_封面拼URL且无封面为空串(t *testing.T) {
 		covers: map[int64]string{1: "music/xs/cover.jpg"}, // 黄龄没有封面
 	}
 	svc := NewService(repo, shared.NewURLBuilder("https://cdn.example.com"))
-	got, err := svc.ListArtists(context.Background(), 0)
+	got, err := svc.ListArtists(context.Background(), "", 0)
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}
@@ -69,7 +69,7 @@ func Test歌手目录_封面拼URL且无封面为空串(t *testing.T) {
 func Test歌手目录_limit归一化(t *testing.T) {
 	for in, want := range map[int]int{0: 50, -3: 50, 7: 7, 200: 200, 9999: 200} {
 		repo := &fakeArtistRepo{}
-		_, _ = NewService(repo, shared.NewURLBuilder("https://cdn")).ListArtists(context.Background(), in)
+		_, _ = NewService(repo, shared.NewURLBuilder("https://cdn")).ListArtists(context.Background(), "", in)
 		if repo.gotLimit != want {
 			t.Errorf("limit=%d 应归一成 %d, 实际 %d", in, want, repo.gotLimit)
 		}
@@ -109,7 +109,7 @@ func Test歌手目录_SQL口径(t *testing.T) {
 	db := dryRunMusicDB(t)
 	_ = db.Callback().Query().After("gorm:query").Register("capture", func(tx *gorm.DB) { sql = tx.Statement.SQL.String() })
 	repo := &repository{db: db}
-	if _, err := repo.ListArtists(context.Background(), 50); err != nil {
+	if _, err := repo.ListArtists(context.Background(), "", 50); err != nil {
 		t.Fatalf("DryRun 不该出错: %v", err)
 	}
 	if sql == "" {
@@ -124,6 +124,45 @@ func Test歌手目录_SQL口径(t *testing.T) {
 	}
 }
 
+// 只要一位: 按本名精确匹配 (与 ListAlbumsByArtist 同一列), 不给名字时不加条件。
+func Test歌手目录_只要一位(t *testing.T) {
+	var sql string
+	db := dryRunMusicDB(t)
+	_ = db.Callback().Query().After("gorm:query").Register("capture", func(tx *gorm.DB) { sql = tx.Statement.SQL.String() })
+	repo := &repository{db: db}
+	for name, want := range map[string]bool{"许嵩": true, "": false} {
+		if _, err := repo.ListArtists(context.Background(), name, 50); err != nil {
+			t.Fatalf("DryRun 不该出错: %v", err)
+		}
+		if !strings.Contains(sql, "music_album.primary_artist_id") {
+			t.Fatalf("没有抓到目录的 SQL: %s", sql)
+		}
+		if got := strings.Contains(sql, "WHERE music_artist.name = "); got != want {
+			t.Errorf("名字 %q: 有没有按名字筛应为 %v, 实际 SQL: %s", name, want, sql)
+		}
+	}
+}
+
+// 专辑总时长: 有一首不知道就不给 (⛔ 不按 0 加)。
+func Test专辑总时长(t *testing.T) {
+	songs := func(seconds ...int32) []*SongView {
+		out := make([]*SongView, 0, len(seconds))
+		for _, d := range seconds {
+			out = append(out, &SongView{MusicSong: &MusicSong{Duration: d}})
+		}
+		return out
+	}
+	if v := totalDurationOf(songs(240, 200)); v == nil || *v != 440 {
+		t.Errorf("应为 440, 实际 %v", v)
+	}
+	if v := totalDurationOf(songs(240, 0)); v != nil {
+		t.Errorf("有一首的时长未知, 不该给, 实际 %d", *v)
+	}
+	if v := totalDurationOf(nil); v != nil {
+		t.Errorf("没有曲目, 不该给, 实际 %d", *v)
+	}
+}
+
 // ⭐ 歌曲数、年份、地区原样带出; 歌曲数也是【按这批歌手的 id】一次取的。
 // 没有歌曲的歌手 (map 里没有他) 是 0, 由网关省略 —— ⛔ 不能因为查不到就丢掉这位歌手。
 func Test歌手目录_歌曲数年份地区(t *testing.T) {
@@ -134,7 +173,7 @@ func Test歌手目录_歌曲数年份地区(t *testing.T) {
 		},
 		songs: map[int64]int{1: 180},
 	}
-	got, err := NewService(repo, shared.NewURLBuilder("https://cdn")).ListArtists(context.Background(), 0)
+	got, err := NewService(repo, shared.NewURLBuilder("https://cdn")).ListArtists(context.Background(), "", 0)
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}
@@ -169,7 +208,7 @@ func captureSQL(t *testing.T, run func(r *repository) error) string {
 
 // ⚠️ 年份与专辑数必须是【同一组行】(他作为主歌手的专辑) 上的聚合, 且 NULL 发行日不让整行变 NULL。
 func Test歌手目录_年份与地区在同一次聚合里(t *testing.T) {
-	sql := captureSQL(t, func(r *repository) error { _, err := r.ListArtists(context.Background(), 50); return err })
+	sql := captureSQL(t, func(r *repository) error { _, err := r.ListArtists(context.Background(), "", 50); return err })
 	for _, want := range []string{
 		"COALESCE(MIN(YEAR(music_album.release_date)), 0) AS first_year",
 		"COALESCE(MAX(YEAR(music_album.release_date)), 0) AS last_year",

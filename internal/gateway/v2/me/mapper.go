@@ -75,6 +75,11 @@ func playStateOf(it *historyv1.HistoryItem) (api.PlayState, bool) {
 		v := int(d)
 		s.TotalSeconds = &v
 	}
+	// 剩余秒数由 history 算; 时长未知时下游不设, 这里照样省略
+	if it.RemainingSeconds != nil {
+		v := int(it.GetRemainingSeconds())
+		s.RemainingSeconds = &v
+	}
 	if ts := it.GetPlayedAt(); ts != nil {
 		t := ts.AsTime()
 		s.PlayedAt = &t

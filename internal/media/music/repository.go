@@ -21,7 +21,8 @@ type Repository interface {
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*MusicAlbum, error)
 
 	// ListArtists 歌手目录: 有专辑 (作为主歌手) 的歌手 + 专辑数, 按专辑数倒序。
-	ListArtists(ctx context.Context, limit int) ([]ArtistRow, error)
+	// name 非空 = 只要这一位 (本名精确匹配, 与 ListAlbumsByArtist 同一口径); 目录里没有时为空。
+	ListArtists(ctx context.Context, name string, limit int) ([]ArtistRow, error)
 	// LatestCoverPaths 每位歌手最新一张 (按发行日) 带封面的专辑的封面路径。
 	LatestCoverPaths(ctx context.Context, artistIDs []int64) (map[int64]string, error)
 	// SongCountsByArtist 每位歌手作为主歌手的歌曲数 (与 ListSongsByArtist 的总数同一口径)。
@@ -335,16 +336,19 @@ const artistOrder = "album_count DESC, music_artist.id ASC"
 //
 // ⭐ 年份与专辑数是同一组行 (他作为主歌手的专辑) 上的聚合, 口径天然一致;
 // 发行日为 NULL 的专辑不参与 MIN / MAX, 全部为 NULL 时 COALESCE 成 0 (= 不知道)。
-func (r *repository) ListArtists(ctx context.Context, limit int) ([]ArtistRow, error) {
+func (r *repository) ListArtists(ctx context.Context, name string, limit int) ([]ArtistRow, error) {
 	var rows []ArtistRow
-	err := r.db.WithContext(ctx).
+	q := r.db.WithContext(ctx).
 		Table("music_artist").
 		Select("music_artist.id AS id, music_artist.name AS name, COUNT(music_album.id) AS album_count, " +
 			"COALESCE(MIN(YEAR(music_album.release_date)), 0) AS first_year, " +
 			"COALESCE(MAX(YEAR(music_album.release_date)), 0) AS last_year, " +
 			"COALESCE(music_artist.country, '') AS country").
-		Joins("JOIN music_album ON music_album.primary_artist_id = music_artist.id").
-		Group("music_artist.id, music_artist.name, music_artist.country").
+		Joins("JOIN music_album ON music_album.primary_artist_id = music_artist.id")
+	if name != "" {
+		q = q.Where("music_artist.name = ?", name)
+	}
+	err := q.Group("music_artist.id, music_artist.name, music_artist.country").
 		Order(artistOrder).
 		Limit(limit).
 		Find(&rows).Error

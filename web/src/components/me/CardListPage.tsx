@@ -7,18 +7,19 @@
  *   底图 = 调用方指定的那部 (在追: 「更新了」的第一部), 没有就取网格的第一张。
  */
 import { Suspense, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
 import { ShelfRow } from "@/components/desk";
 import { PosterGrid } from "@/components/video/PosterGrid";
-import { MeTypeChips, useMeTypes } from "./MeTypeChips";
-import type { MeTypeSet } from "./meTypes";
+import { MeTypeChips } from "./MeTypeChips";
+import { useTypeFilter } from "./useTypeFilter";
+import type { TypeRule } from "@/components/shell/typeRules";
 import { useMeHero } from "./meHero";
 import s from "./Me.module.css";
 
 interface CardListPageProps {
-  types: MeTypeSet;
+  /** 按哪一条规则给类型筛选 */
+  rule: TypeRule;
   load: (p: { mediaType?: MediaType; limit: number; cursor?: string }) => Promise<MediaCardPage>;
   /** 空列表时说什么 */
   emptyText: string;
@@ -41,11 +42,9 @@ export function CardListPage(props: CardListPageProps) {
   );
 }
 
-function CardListContent({ types, load, emptyText, top, gridTitle, heroSub, heroFeature }: CardListPageProps) {
+function CardListContent({ rule, load, emptyText, top, gridTitle, heroSub, heroFeature }: CardListPageProps) {
   const t = useTranslations("me");
-  const allowed = useMeTypes(types);
-  const raw = useSearchParams().get("type");
-  const type = allowed.find((mt) => mt === raw) ?? null;
+  const { types, type } = useTypeFilter(rule);
   const key = type ?? "all";
   const [total, setTotal] = useState<{ key: string; n: number } | null>(null);
   const [first, setFirst] = useState<MediaCard | null>(null);
@@ -54,20 +53,22 @@ function CardListContent({ types, load, emptyText, top, gridTitle, heroSub, hero
 
   const grid = (
     <>
-      <MeTypeChips types={allowed} current={type} />
+      <MeTypeChips types={types} current={type} />
       {/* key 随筛选变: 条件一变整张网格重建, 游标一并清空 */}
-      <PosterGrid
-        key={key}
-        badgeFor={() => undefined}
-        emptyText={emptyText}
-        // ⚠️ 回调每次渲染都是新的, 网格的 effect 会反复报同一个数: 值没变就返回原对象, 不触发重渲染
-        onTotal={(n) => setTotal((cur) => (cur?.key === key && cur.n === n ? cur : { key, n }))}
-        loadPage={async (cursor) => {
-          const page = await load({ mediaType: type ?? undefined, limit: 40, cursor });
-          if (!cursor && type === null) setFirst(page?.items?.[0] ?? null);
-          return page;
-        }}
-      />
+      {type !== undefined && (
+        <PosterGrid
+          key={key}
+          badgeFor={() => undefined}
+          emptyText={emptyText}
+          // ⚠️ 回调每次渲染都是新的, 网格的 effect 会反复报同一个数: 值没变就返回原对象, 不触发重渲染
+          onTotal={(n) => setTotal((cur) => (cur?.key === key && cur.n === n ? cur : { key, n }))}
+          loadPage={async (cursor) => {
+            const page = await load({ mediaType: type ?? undefined, limit: 40, cursor });
+            if (!cursor && type === null) setFirst(page?.items?.[0] ?? null);
+            return page;
+          }}
+        />
+      )}
     </>
   );
   const shown = total?.key === key ? total.n : undefined;

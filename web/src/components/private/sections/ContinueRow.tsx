@@ -13,7 +13,7 @@ import { listContinueWatching } from "@/api/v2/generated/me/me";
 import { MissingNote, SectionFailure, Shelf, ShelfRow, useSection, type Refilled, type SectionState } from "@/components/desk";
 import { ShapedSkeleton } from "@/components/browse/ShapedCard";
 import { workHref } from "@/components/shell/routes";
-import { minutesLabel, remainingSeconds } from "@/components/me/format";
+import { minutesLabel } from "@/components/me/format";
 import { unfinishedTotal, type ContinueData, type ContinueItem } from "@/components/me/Unfinished";
 import { WideCard } from "../cards/WideCard";
 
@@ -45,8 +45,7 @@ export function ContinueShelf({ title, more, state, onRetry, onRefill, first }: 
           cols="screen"
           itemKey={(x) => `${x.mediaType}-${x.mediaId}`}
           renderItem={(x) => {
-            const left = remainingSeconds(x.watchedSeconds, x.totalSeconds);
-            const sub = [x.card.code, x.episode && x.card.totalEpisodes ? t("episode", { ep: x.episode }) : null, left !== null ? t("leftTime", { time: minutesLabel(left, t) }) : null].filter(Boolean).join(" · ");
+            const sub = [x.card.code, x.episode && x.card.totalEpisodes ? t("episode", { ep: x.episode }) : null, x.remainingSeconds ? t("leftTime", { time: minutesLabel(x.remainingSeconds, t) }) : null].filter(Boolean).join(" · ");
             return (
               <Link href={workHref(x.mediaType, x.mediaId, { play: true })}>
                 <WideCard card={x.card} still sub={sub} progress={x.progressPercent / 100} />

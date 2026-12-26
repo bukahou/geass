@@ -141,7 +141,14 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		wg          sync.WaitGroup
 		extras      privateExtras
 		publicYears map[api.MediaType][]releaseYearCount
+		rules       typeRules
 	)
+	// ⭐ 各类能不能收藏 / 追、记不记历史, 与各段并行 (见 library_rules.go)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		rules = h.fetchTypeRules(ctx)
+	}()
 	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
 	wg.Add(1)
 	go func() {
@@ -201,6 +208,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			n := updates[j.typ]
 			sec.Updates = &n
 		}
+		rules.applyTo(&sec)
 		extras.applyTo(&sec)
 		sections = append(sections, sec)
 	}
@@ -208,6 +216,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		return nil, err
 	}
 	body := api.LibraryOverview{Sections: sections, Missing: fails.Missing()}
+	body.PublicUpdates, body.PrivateUpdates = updateTotals(canAdult, updates, updatesUnknown)
 	body.PublicYears, body.PrivateYears = libraryYearCharts(canAdult, publicYears, extras.years)
 	return api.GetLibraryOverview200JSONResponse{
 		Body: body,

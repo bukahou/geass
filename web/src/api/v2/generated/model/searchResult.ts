@@ -21,4 +21,9 @@ export interface SearchResult {
   actresses?: ActressCount[];
   /** 没搜成的组 (不是「没有结果」); 都搜成时省略 */
   missing?: MissingPart[];
+  /**
+     * 这次搜的各类命中总数之和 = groups 各组 total 相加 (没有命中的类是 0; 主演不算)。
+     * ⚠️ 有没搜成的类 (missing) 时省略: 那时的和偏小, 不是总数。
+     */
+  total?: number;
 }

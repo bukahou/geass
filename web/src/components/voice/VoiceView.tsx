@@ -15,7 +15,7 @@
  *
  * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥都现成)。
  * ⭐ 记播放记录、续播 (每集一条, 与视频的单集作品同一套: 开始播放 / 进度经播放条上报; 没听完的从上次的位置接着放,
- *   按钮写「从 mm:ss 接着听」), 收藏 (按钮只看后端的 canFavorite)。进度这次取不到 (progressUnavailable) ⇒ 不续播、不上报。
+ *   按钮写「从 mm:ss 接着听」), 收藏 (按钮只看后端的 canFavorite)。后端没说从哪放 (访客 / 进度这次取不到) ⇒ 从头放、不上报 (见 work/startPoint)。
  * ⭐ 有系列就按系列顺序成队列, 从本集开始; 系列卡片不带播放地址 → 每一集轮到时才取 (Track.load, 连同那一集的续播位置),
  *   ⛔ 不为建队列把每一集的详情都拉一遍。
  * ⭐ 带 ?play=1 进来 (「接着看」/ 观看历史的行) 直接开始放, 与视频作品页相同; 放起来后把参数去掉 (刷新不会再放一遍)。
@@ -44,12 +44,18 @@ import { facetHref } from "@/components/shell/routes";
 import { WorkActions, useWorkToggles } from "@/components/work/WorkActions";
 import a from "@/components/work/WorkActions.module.css";
 import { clockText, formatDuration } from "@/components/work/format";
+import { knowsStart, startPointOf } from "@/components/work/startPoint";
 import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
 import { toast } from "@/store/toastStore";
 import { VoiceArt } from "./VoiceArt";
 import { loadVoiceDetail } from "./voiceDetail";
-import { reportOf, resumeAtOf } from "./voiceResume";
 import s from "./Voice.module.css";
+
+/** 从哪接着放、上报到哪 (单集资源不带集号, 后端记第 1 集) */
+const playFrom = (d: MediaDetail): Pick<Track, "startAt" | "report"> => ({
+  startAt: startPointOf(d).startAt,
+  report: knowsStart(d.myState) ? { mediaType: "voice", mediaId: d.card.mediaId } : undefined,
+});
 
 function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
   return {
@@ -63,13 +69,12 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
     voiceId: card.mediaId,
     series: card.series,
     description: detail?.description,
-    report: reportOf(card.mediaId, detail?.myState),
-    startAt: resumeAtOf(detail?.myState),
+    ...(detail && playFrom(detail)),
     load: detail
       ? undefined
       : async () => {
           const d = await loadVoiceDetail(card.mediaId);
-          return { src: d.episodes[0]?.url ?? "", description: d.description, report: reportOf(card.mediaId, d.myState), startAt: resumeAtOf(d.myState) };
+          return { src: d.episodes[0]?.url ?? "", description: d.description, ...playFrom(d) };
         },
   };
 }
@@ -118,7 +123,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
   const series = detail.volumes ?? [];
   const queue = (series.length ? series : [card]).map((c) => voiceTrack(c, c.mediaId === card.mediaId ? detail : undefined));
   const hereIndex = Math.max(0, queue.findIndex((tr) => tr.voiceId === card.mediaId));
-  const resumeAt = resumeAtOf(detail.myState);
+  const { resumeAt } = startPointOf(detail);
   const playLabel = !playable ? tw("unavailable") : resumeAt ? t("resumeFrom", { time: clockText(resumeAt) }) : series.length > 1 ? t("playSeries") : tw("play");
   useAutoPlay(playable, () => playQueue(queue, hereIndex), nowKey === `voice-${card.mediaId}`);
   const others = related?.groups.filter((g) => g.items.length) ?? [];

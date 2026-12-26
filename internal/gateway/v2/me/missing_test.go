@@ -12,6 +12,7 @@ import (
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 // 一条收藏 / 历史的三种样子: 取到了、作品已从片库删掉、这次没取到作品信息。
@@ -36,7 +37,8 @@ func unfetchedHist(id int64, mt string) *historyv1.HistoryItem {
 }
 
 func missingItems(mt api.MediaType, n int) api.MissingPart {
-	return api.MissingPart{Kind: api.MissingKindItems, MediaType: &mt, Count: &n}
+	domain := shared.DomainOf(mt)
+	return api.MissingPart{Kind: api.MissingKindItems, MediaType: &mt, Domain: &domain, Count: &n}
 }
 
 func bodyOf(t *testing.T, v any) string {
