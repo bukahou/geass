@@ -7,7 +7,7 @@
 #     --platform linux/amd64,linux/arm64 \
 #     --build-arg SERVICE=auth \
 #     --build-arg VERSION=v1.0.0-<sha7> \
-#     -t bukahou/geass-v3-auth:v1.0.0-<sha7> \
+#     -t ghcr.io/bukahou/geass-v3-auth:v1.0.0-<sha7> \
 #     -f deploy/docker/Dockerfile . --push
 # ============================================================
 
@@ -24,11 +24,10 @@ FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 
-# 业务参数: 服务名 —— 取值就是 cmd/ 下的目录名。
-# 2026-09-08 实有 8 个: auth / user / media / history / favorite / diary / gateway / admin
+# 业务参数: 服务名 —— 取值就是 cmd/ 下的目录名。有哪些服务见 .github/scripts/plan_release.py 的 FILTERS
 # (cmd/devstack 是本地开发用的启动器, 不出镜像)。
 #
-# ⭐ 新增服务【不需要动本文件】: 建好 cmd/<svc>/ 并在 release.yml 的 path filter
+# ⭐ 新增服务【不需要动本文件】: 建好 cmd/<svc>/ 并在 plan_release.py 的 FILTERS
 # 里加一项就行。⛔ 不要为某个服务写第二个 Dockerfile —— 那会让"构建方式"
 # 从一处变成 N 处, 而它们只会在某一次基础镜像升级时才被发现已经不一致了。
 ARG SERVICE

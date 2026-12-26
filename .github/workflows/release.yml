@@ -3,7 +3,7 @@
 ## ============================================================
 ## 分支决定环境 (同一套流程, 两个出口):
 ##   push dev  → tag `dev-<sha7>`     → 写 config 仓 apps/geass/dev/   → Argo 自动同步
-##   push main → tag `v1.0.0-<sha7>`  → 写 config 仓 apps/geass/prod/  → Argo 【手动】SYNC
+##   push main → tag `v1.0.0-<sha7>`  → 写 config 仓 apps/geass/prod/  → Argo 自动同步 (合进 main 就是上生产)
 ##
 ## ⭐ latest 只在 main 打, dev 不推。
 ##   理由不是"方便": 各 Deployment 清单里写着 image: ...:latest 作为默认值,
@@ -16,11 +16,12 @@
 ##   拆 job 的目的是逃离 QEMU (在 amd64 上模拟 arm64 跑编译, 慢 5-10 倍)。
 ##   geass-v3 用另一条路逃了同一个问题: 两个 Dockerfile 的 builder 阶段全部
 ##   FROM --platform=$BUILDPLATFORM, Go 侧 CGO_ENABLED=0 GOARCH=$TARGETARCH 交叉编译,
-##   前端侧 next build 只跑一次再复制产物 —— 【没有一行代码在 QEMU 里执行过】。
+##   前端侧 next build 只跑一次再复制产物 —— 编译都不经 QEMU。
+##   (在 arm64 下执行的只有前端运行阶段装系统包的那一条 apk 命令。)
 ##   同一个目的两条路, 不必走两遍。而拆 job 的代价是引入一整套 digest 传递机制
 ##   (push-by-digest / provenance:false / digest 写文件名传 artifact / imagetools 合 manifest),
-##   还会让 job 数翻倍 —— 本仓是私有仓, arm64 runner 按分钟计费。
-##   ⭐ 也正因为不经 QEMU, setup-qemu 那一步被删掉了 (装了从不使用, 每 job 白花 ~9.5s)。
+##   还会让 job 数翻倍。
+##   ⭐ 也因此不需要 setup-qemu 那一步。
 ##
 ## cmd/devstack 不在 matrix (本地开发用, 不建镜像)
 ##
@@ -148,7 +149,7 @@ jobs:
     needs: [plan, test]
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # 近 10 次实测 2-4 分钟; 超时多半是 QEMU 挂死, 早失败早重跑
+    timeout-minutes: 10 # 平时 2-4 分钟; 卡住时早失败早重跑
     permissions:
       contents: read
       packages: write
@@ -168,9 +169,7 @@ jobs:
           echo "sha7=${sha7}" >> "$GITHUB_OUTPUT"
           echo "tag=${{ needs.plan.outputs.tag_prefix }}-${sha7}" >> "$GITHUB_OUTPUT"
 
-      # ⛔ 刻意【没有】setup-qemu: 两个 Dockerfile 的 builder 阶段都钉了
-      #    --platform=$BUILDPLATFORM 并做交叉编译, QEMU 从不参与任何一行代码的执行。
-      #    装它每个 job 白花 ~9.5 秒 (实测 release run 34023538084)。
+      # ⛔ 刻意【没有】setup-qemu: 编译都钉在 --platform=$BUILDPLATFORM (见文件开头)。
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -215,10 +214,10 @@ jobs:
             "${{ env.REGISTRY }}/${REF}"
 
       # ============================================================
-      # GitOps: 同步 Config 仓库 (atlhyper Deployer 监听用)
+      # GitOps: 把新的 image tag 写进 Config 仓库, 部署由 Argo CD 按它同步
       # ============================================================
       # 每个 matrix service 独立改自己的 kustomization image tag + source-<svc>.json,
-      # 6 个并发 push 用 5 次 retry 避免冲突 (跟 V2 deploy.yml 同模式).
+      # 几个服务并发 push 会冲突, 由 push-config.sh 重试.
       - name: Setup kustomize CLI
         run: |
           curl -sL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz \
@@ -250,15 +249,14 @@ jobs:
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
 
-          # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)
+          # 1) 改本 service 的 image tag (matrix 并行, 各自只改自己一条)
           #    ⚠️ 只改等号右边: 左边是 kustomize 按名字精确匹配清单的键, 改了会新增一条匹配不到的条目,
           #    新版本就悄悄不上线。web 那一处同理。
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-${SVC}=${REGISTRY}/${IMAGE_NAMESPACE}/geass-v3-${SVC}:${VERSION}-${SHA7}
 
-          # 2) 写 source-<svc>.json (Deployer 用来串源码 commit/PR/作者 审计信息)
-          #    V3 monorepo: 6 个 service 的 repo+sha 字面值相同 (跟 V2 multi-repo 不同),
-          #    但仍要每服务一份独立文件 (Deployer readSourceJSON 按文件名识别)
+          # 2) 写 source-<svc>.json: 这个服务已部署的 commit。下一次发布的构建计划以它为基准
+          #    (见 plan job), 所以每个服务一份: 各服务上一次部署的 commit 可以不同
           cat > "source-${SVC}.json" <<EOF
           {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF
@@ -299,7 +297,7 @@ jobs:
     needs: [plan, test]
     if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # 实测冷构建 11 分钟 / 缓存命中 1-6 分钟; QEMU 下 arm64 曾挂 53 分钟 (2026-09-05)
+    timeout-minutes: 25 # 冷构建约 11 分钟, 缓存命中 1-6 分钟
     permissions:
       contents: read
       packages: write
@@ -311,9 +309,7 @@ jobs:
         id: sha
         run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
 
-      # ⛔ 刻意【没有】setup-qemu: 两个 Dockerfile 的 builder 阶段都钉了
-      #    --platform=$BUILDPLATFORM 并做交叉编译, QEMU 从不参与任何一行代码的执行。
-      #    装它每个 job 白花 ~9.5 秒 (实测 release run 34023538084)。
+      # ⛔ 刻意【没有】setup-qemu: 编译都钉在 --platform=$BUILDPLATFORM (见文件开头)。
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
