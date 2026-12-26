@@ -177,3 +177,27 @@ func TestTokenTTLMustBePositive(t *testing.T) {
 		}
 	}
 }
+
+// 重用宽限: 缺省 60 秒, 可以关掉; 写成负数、过长、认不出的格式时启动失败。
+func TestReuseGraceIsBounded(t *testing.T) {
+	const name = "GEASS_USER_REFRESH_REUSE_GRACE"
+	setRequiredEnv(t)
+	for value, want := range map[string]time.Duration{"": time.Minute, "0s": 0, "30s": 30 * time.Second, "2m": 2 * time.Minute} {
+		if value != "" {
+			t.Setenv(name, value)
+		}
+		cfg, err := LoadConfig()
+		if err != nil || cfg.RefreshReuseGrace != want {
+			t.Errorf("%q: 应是 %v, 实际 %v (err=%v)", value, want, cfg.RefreshReuseGrace, err)
+		}
+		if value != "" {
+			os.Unsetenv(name)
+		}
+	}
+	for _, value := range []string{"-1s", "121s", "24h", "60"} {
+		t.Setenv(name, value)
+		if _, err := LoadConfig(); err == nil {
+			t.Errorf("%q 应启动失败", value)
+		}
+	}
+}
