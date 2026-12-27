@@ -264,3 +264,18 @@ func TestSocialLogin_写错就起不来(t *testing.T) {
 		})
 	}
 }
+
+// 信头图片是收信的人从公网取的: 只收完整的 https 地址, 写错时启动就失败。
+func TestLoadConfig_信头图片(t *testing.T) {
+	for value, ok := range map[string]bool{
+		"": true, "https://img.example.test/mail/header.jpg": true,
+		"http://img.example.test/a.jpg": false, "/mail/header.jpg": false, "img.example.test/a.jpg": false, "https://": false, "javascript:alert(1)": false,
+	} {
+		setRequiredEnv(t)
+		t.Setenv("GEASS_USER_MAIL_HEADER_IMAGE", value)
+		cfg, err := LoadConfig()
+		if (err == nil) != ok || (ok && cfg.MailHeaderImage != value) {
+			t.Errorf("%q: 期望能用 = %v, 得到 %v", value, ok, err)
+		}
+	}
+}

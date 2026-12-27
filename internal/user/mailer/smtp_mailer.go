@@ -41,8 +41,9 @@ func (s *SMTPMailer) SendMessage(ctx context.Context, m messages.Message) error 
 		return fmt.Errorf("设置收件人失败: %w", err)
 	}
 	msg.Subject(m.Subject)
+	msg.SetGenHeader(mail.HeaderContentLang, m.Locale)
 	msg.SetBodyString(mail.TypeTextPlain, m.Text)
-	if m.HTML != "" { // 内核自带的模板只有纯文本
+	if m.HTML != "" { // 本站没写的种类用内核自带的文字, 只有纯文本
 		msg.AddAlternativeString(mail.TypeTextHTML, m.HTML)
 	}
 

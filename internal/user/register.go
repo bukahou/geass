@@ -15,6 +15,8 @@ import (
 	"github.com/bukahou/geass/internal/user/api"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/identitykernel"
+	"github.com/bukahou/geass/internal/user/letters"
+	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/cache"
@@ -26,9 +28,11 @@ type Deps struct {
 	DB         *gorm.DB
 	AuthClient client.AuthClient
 
-	// Messages 发信; MailContact 信里写的联系邮箱, 可空
-	Messages    localaccount.MessageSender
-	MailContact string
+	// Messages 投递信的; 文字与版式由这里套上 (见 mailer.LetterSender)
+	Messages localaccount.MessageSender
+	// MailContact 信里写的联系邮箱; MailHeaderImage 信头背景图的 https 地址。都可空
+	MailContact     string
+	MailHeaderImage string
 
 	// VerificationPepper 验证码的 HMAC 密钥, 至少 16 字节。⛔ 凭证, 不给默认值。
 	VerificationPepper []byte
@@ -55,7 +59,7 @@ type Deps struct {
 
 	// SocialLogin 经身份内核的第三方登录; nil = 没配上游, 登录入口按「暂时不可用」送回 FrontendBaseURL。
 	SocialLogin *identitykernel.SocialConfig
-	// FrontendBaseURL 网站的地址; 找回信里的链接也指向它 (空 = 信里只放验证码)
+	// FrontendBaseURL 网站的地址; 信里的按钮与找回的链接也指向它 (空 = 信里只有码与文字)
 	FrontendBaseURL string
 	// AuthRootSecret 登录相关密钥的根; 空 = 不给登录过的设备发凭据
 	AuthRootSecret string
@@ -130,7 +134,10 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 	// 本地账号的规则 (身份内核)
 	local, err := identitykernel.NewLocalAccounts(identitykernel.LocalConfig{
 		Store: repository.NewLocalAccountStore(d.DB), DB: pool, Revoker: repository.NewSessionRevoker(d.DB), Epochs: d.Epochs,
-		Messages: d.Messages, MailContact: d.MailContact, Admission: d.Admission,
+		Messages: mailer.NewLetterSender(d.Messages, letters.NewComposer(letters.Options{
+			SiteURL: d.FrontendBaseURL, Contact: d.MailContact, HeaderImage: d.MailHeaderImage,
+		})),
+		MailContact: d.MailContact, Admission: d.Admission,
 		CodeKey: d.VerificationPepper, RootSecret: d.AuthRootSecret, FrontendBaseURL: d.FrontendBaseURL,
 		Breach: d.BreachChecker, Events: identitykernel.ObserveLocalAccounts(records),
 	})
