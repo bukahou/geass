@@ -1,6 +1,9 @@
 // 全站响应头 (next.config.ts 的 headers) 的约定。真实响应里带没带上由 Next 决定, 这里只管「配置给的是什么」。
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+/** 个别页面盖掉全站那一条的 (Next 对同名的头只发靠后的那一条) */
+const STRICTER = new Map([["/recovery", "Referrer-Policy"]]);
+
 /** 按某个构建环境读一遍真正的配置, 返回「头名 → 值」 */
 async function headersOf(deployEnv: string): Promise<Map<string, string>> {
   vi.resetModules();
@@ -11,7 +14,7 @@ async function headersOf(deployEnv: string): Promise<Map<string, string>> {
   // 一条规则盖住全站: 分成几条就会有地址漏掉或同一个头发两遍
   expect(rules[0].source).toBe("/:path*");
   const siteWide = new Set(rules[0].headers.map(({ key }) => key));
-  for (const rule of rules.slice(1)) for (const { key } of rule.headers) expect(siteWide.has(key), `${rule.source} 又给了一遍 ${key}`).toBe(false);
+  for (const rule of rules.slice(1)) for (const { key } of rule.headers) expect(siteWide.has(key) && STRICTER.get(rule.source) !== key, `${rule.source} 又给了一遍 ${key}`).toBe(false);
   const pairs = rules[0].headers.map(({ key, value }) => [key, value] as const);
   expect(new Set(pairs.map(([key]) => key)).size).toBe(pairs.length);
   return new Map(pairs);
@@ -47,6 +50,16 @@ describe("全站响应头", () => {
     });
     expect(closed).toEqual(expect.arrayContaining(["camera", "microphone", "geolocation"]));
     for (const used of ["fullscreen", "picture-in-picture", "autoplay", "screen-wake-lock", "encrypted-media", "accelerometer", "gyroscope"]) expect(closed).not.toContain(used);
+  });
+
+  it("找回密码的页面发出去的请求不说自己从哪来", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.example.com");
+    vi.stubEnv("NEXT_PUBLIC_DEPLOY_ENV", "prod");
+    const { default: config } = await import("./next.config");
+    const rules = (await config.headers?.()) ?? [];
+    // 靠后的一条才算数, 所以要排在全站那一条后面
+    expect(rules.findIndex((rule) => rule.source === "/recovery")).toBeGreaterThan(0);
+    expect(rules.find((rule) => rule.source === "/recovery")?.headers).toEqual([{ key: "Referrer-Policy", value: "no-referrer" }]);
   });
 
   it("首页每次都要来问有没有新的, 浏览器不许直接拿存着的旧网页用", async () => {

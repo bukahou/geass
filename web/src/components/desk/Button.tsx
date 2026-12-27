@@ -17,7 +17,8 @@ type Variant = "pri" | "glass" | "on" | "danger";
 
 interface Common {
   variant?: Variant;
-  size?: "md" | "sm";
+  /** lg = 表单里撑满一行的提交按钮, 与输入框同高 */
+  size?: "md" | "sm" | "lg";
   /** 只有图标的圆按钮 (须给 label 作读屏名) */
   round?: boolean;
   /** 撑满一行 */
@@ -47,7 +48,7 @@ type ButtonProps = Common &
   );
 
 export function buttonClass({ variant = "glass", size = "md", round, block, className }: Common): string {
-  return cn(s.btn, s[variant], size === "sm" && s.sm, round && s.round, block && s.block, className);
+  return cn(s.btn, s[variant], size !== "md" && s[size], round && s.round, block && s.block, className);
 }
 
 export function Button(props: ButtonProps) {

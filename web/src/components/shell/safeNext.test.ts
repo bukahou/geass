@@ -27,6 +27,15 @@ describe("safeNext —— 登录后回跳只放行本站路径", () => {
     expect(safeNext("/login")).toBe("/");
     expect(safeNext("/login/forgot")).toBe("/");
     expect(safeNext("/auth/callback")).toBe("/");
+    for (const page of ["/register", "/recovery", "/setup"]) {
+      expect(safeNext(page), page).toBe("/");
+      expect(safeNext(`${page}/x`), page).toBe("/");
+      expect(safeNext(`${page}?next=%2Fvideo#token=x`), page).toBe("/");
+    }
+  });
+
+  it("按整段路径认, 只是开头相同的照样放行", () => {
+    for (const path of ["/recovery-notes", "/setups", "/registered", "/authors"]) expect(safeNext(path)).toBe(path);
   });
 
   it("空值回首页", () => {

@@ -9,7 +9,6 @@
  * ⚠️ 读了 useSearchParams (当前在哪一类), 外壳里用 <Suspense> 包着它。
  */
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Bookmark, CalendarDays, Clock, Contrast, Heart, List, Lock, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,9 +17,10 @@ import { cn } from "@/components/desk/cn";
 import { useAuthStore } from "@/store/authStore";
 import { Avatar } from "./AccountMenu";
 import { CONTENT_NAV, useCurrentNav } from "./nav";
-import { ME_LINKS, PERM_ADULT, loginHref } from "./routes";
+import { ME_LINKS, PERM_ADULT } from "./routes";
 import { THEME_CHOICES, useTheme, type ThemeChoice } from "./theme";
 import { useLibraryCounts, useUpdatesCount } from "./useLibraryCounts";
+import { useLoginHref } from "./useLoginHref";
 import { usePermissions } from "./usePermissions";
 import s from "./SideBar.module.css";
 
@@ -34,12 +34,12 @@ export function SideBar() {
   const t = useTranslations("nav");
   const me = useTranslations("me");
   const typeLabel = useMediaTypeLabel();
-  const pathname = usePathname();
   const current = useCurrentNav();
   const counts = useLibraryCounts();
   const updates = useUpdatesCount("public");
   const can = usePermissions();
   const authed = useAuthStore((st) => st.isAuthenticated);
+  const login = useLoginHref();
 
   return (
     <aside className={s.side} aria-label={t("label")}>
@@ -91,7 +91,7 @@ export function SideBar() {
           <div className={s.label}>{t("afterLogin")}</div>
           <div className={s.loginCard}>
             <p>{t("loginPerks")}</p>
-            <Link href={loginHref(pathname)} className={buttonClass({ variant: "pri", size: "sm" })}>
+            <Link href={login} className={buttonClass({ variant: "pri", size: "sm" })}>
               {t("login")}
             </Link>
           </div>

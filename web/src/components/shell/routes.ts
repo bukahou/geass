@@ -12,6 +12,7 @@
 import type { ContentDomain, MediaType } from "@/api/v2/generated/model";
 import { PermissionKey } from "@/api/v2/generated/model/permissionKey";
 import { privateDomain } from "@/components/browse/domains";
+import { signInPageHref } from "./signInPages";
 
 export const PERM_ADULT = PermissionKey.ContentAdult;
 /** 后台 (含授权与封禁) */
@@ -98,5 +99,5 @@ export function requiresLogin(pathname: string): boolean {
 
 /** 登录页地址, 带上原路径 (可以带查询参数) —— 登录完回到这里而不是首页 */
 export function loginHref(path: string): string {
-  return path && path !== "/" ? `/login?next=${encodeURIComponent(path)}` : "/login";
+  return signInPageHref("login", path);
 }
