@@ -79,6 +79,20 @@ describe("几个标签页共用一份登录态", () => {
     expect(tab.state().isAuthenticated).toBe(false);
   });
 
+  it("改好密码退出: 只有这一页记得为什么退出, 不写进存储; 别的页跟着退出, 什么都不说; 登录之后就忘掉", async () => {
+    const [tab, other] = [await openTab(), await openTab()];
+    tab.state().login(user(), "a", "r");
+    other.hear();
+    tab.state().logout({ breached: true });
+    other.hear();
+    expect(tab.state()).toMatchObject({ isAuthenticated: false, passwordChanged: { breached: true } });
+    expect(other.state()).toMatchObject({ isAuthenticated: false, refreshToken: null, passwordChanged: null });
+    expect(stored.get(AUTH_STORAGE_KEY)).not.toContain("passwordChanged");
+    tab.state().login(user(), "a2", "r2");
+    tab.state().logout();
+    expect(tab.state().passwordChanged).toBeNull();
+  });
+
   it("别的页换了账号, 这一页晚到的旧账号资料不混进新账号", async () => {
     const tab = await openTab();
     tab.state().login(user(), "a", "r");

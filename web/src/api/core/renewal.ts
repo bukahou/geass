@@ -27,6 +27,9 @@ function readStored(): { state?: StoredLogin } | null {
 export const storedToken = (): string | null => readStored()?.state?.token || null;
 const storedRefreshToken = (): string | null => readStored()?.state?.refreshToken || null;
 
+/** 这个浏览器现在有没有登录 (看存着的那一份, 不看这一页内存里的) */
+export const hasStoredLogin = (): boolean => storedRefreshToken() !== null;
+
 let onRenewed: (() => void) | null = null;
 
 /** 存储里换上新令牌之后通知 authStore。⛔ 这里不直接 import 它 —— store → api → renewal 会成环 */
@@ -60,8 +63,8 @@ const RENEWAL_TIMEOUT_MS = 30_000;
 /**
  * 整个浏览器同时只有一次续期。没有 Web Locks 的环境直接执行。
  *
- * ⭐ 改密、换邮箱也占着它 (到新的登录存好为止): 服务器一做完, 手里的旧令牌就全部作废, 别的标签页 (正在放视频的那个)
- *   这时来续期会被拒、把自己登出; 等到新的存好, 就直接用新的。占着它的那个请求自己要续期时传 holdsLock。
+ * ⭐ 换邮箱、改密也占着它 (到新的登录存好、或本机退出为止): 服务器一做完, 手里的旧令牌就全部作废, 别的标签页 (正在放视频的那个)
+ *   这时不能拿旧的去续期; 等到做完, 有新的就直接用新的, 已经退出的不再续。占着它的那个请求自己要续期时传 holdsLock。
  */
 export async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = window.navigator?.locks;

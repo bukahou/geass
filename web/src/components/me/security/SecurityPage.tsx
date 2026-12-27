@@ -18,7 +18,7 @@ import type { MySignIn } from "@/api/v2/generated/model";
 import { GoogleMark } from "@/components/auth/GoogleMark";
 import { BlockSkeleton, Button, SectionFailure, useSection } from "@/components/desk";
 import { useAuthStore } from "@/store/authStore";
-import { EmailRow } from "./EmailRow";
+import { EmailRow, type MyEmail } from "./EmailRow";
 import { PasswordRow } from "./PasswordRow";
 import { SecurityRow } from "./SecurityRow";
 import s from "./Security.module.css";
@@ -41,8 +41,8 @@ function Rows({ signIn }: { signIn: MySignIn }) {
   const username = useAuthStore((st) => st.user?.username) ?? "";
   const asked = useSearchParams().get("open");
   const [editing, setEditing] = useState<Editing>(asked === "password" && signIn.canChangePassword ? "password" : null);
-  // 换过之后就地换上, 不整页重取
-  const [email, setEmail] = useState(signIn.email);
+  // 换过之后就地换上, 不整页重取。发布时网页可能比接口先换好, 那时没有 emailVerified: 只有明说没验证的才算没验证
+  const [email, setEmail] = useState<MyEmail | null>(signIn.email ? { address: signIn.email, verified: signIn.emailVerified !== false } : null);
 
   const devices = (
     <SecurityRow
@@ -86,7 +86,7 @@ function Rows({ signIn }: { signIn: MySignIn }) {
     <ul className={s.list}>
       <PasswordRow
         username={username}
-        hasEmail={!!email}
+        signInByEmail={!!email?.verified}
         allowed={signIn.canChangePassword}
         open={editing === "password"}
         onOpen={() => setEditing("password")}
@@ -98,7 +98,7 @@ function Rows({ signIn }: { signIn: MySignIn }) {
         open={editing === "email"}
         onOpen={() => setEditing("email")}
         onClose={() => setEditing(null)}
-        onChanged={setEmail}
+        onChanged={(address) => setEmail({ address, verified: true })}
       />
       {devices}
     </ul>

@@ -16,6 +16,11 @@ import type { AuthUser } from "@/api/v2/generated/model";
 
 // ========== Types ==========
 
+export interface PasswordChanged {
+  /** 新密码在别处泄露过 */
+  breached: boolean;
+}
+
 interface AuthState {
   // 状态
   user: AuthUser | null;
@@ -23,10 +28,12 @@ interface AuthState {
   refreshToken: string | null; // 长期 token, 用于换新 accessToken
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** 刚在这一页改好密码才退出的, 登录页据此说一句; 登录之后就没了。只在这一页的内存里: 别的标签页跟着退出, 不各说一遍 */
+  passwordChanged: PasswordChanged | null;
 
   // 方法
   login: (user: AuthUser, token: string, refreshToken: string) => void;
-  logout: () => void;
+  logout: (passwordChanged?: PasswordChanged) => void;
   updateUser: (updates: Partial<AuthUser>) => void;
 }
 
@@ -44,15 +51,16 @@ export const useAuthStore = create<AuthState>()(
       // 初始状态
       ...SIGNED_OUT,
       isLoading: false,
+      passwordChanged: null,
 
       // 登录
       // ⭐ 登录多久有效只由服务器定 (每次续期顺延), ⛔ 网页不自己记期限、不自己到点登出
-      login: (user, token, refreshToken) => set({ user, token, refreshToken, isAuthenticated: true, isLoading: false }),
+      login: (user, token, refreshToken) => set({ user, token, refreshToken, isAuthenticated: true, isLoading: false, passwordChanged: null }),
 
       // 登出
-      logout: () => {
+      logout: (passwordChanged) => {
         clearAccountStorage();
-        set({ ...SIGNED_OUT, isLoading: false });
+        set({ ...SIGNED_OUT, isLoading: false, passwordChanged: passwordChanged ?? null });
       },
 
       // 更新用户信息（部分更新）

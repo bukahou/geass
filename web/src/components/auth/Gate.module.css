@@ -100,6 +100,7 @@
   --on-cta: #0a0b0e;
   --danger: #ff6b70;
   --autumn: #ffab45;
+  --ok: #3ddc8e;
   color-scheme: dark;
 
   min-width: 0;
@@ -116,6 +117,7 @@
 .panelHead p { margin: 6px 0 0; max-width: none; font-size: 14.5px; line-height: 1.7; color: var(--tx2); }
 .panelHead b { color: var(--tx); overflow-wrap: anywhere; }
 .panelFoot { display: grid; gap: 2px; margin-top: 20px; font-size: 14px; line-height: 1.7; color: var(--tx2); }
+.arrival { margin-bottom: 18px; }
 .fields { display: grid; gap: 16px; }
 .or { display: flex; align-items: center; gap: 14px; margin: 20px 0 18px; font-size: 13px; color: var(--tx3); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line2); }

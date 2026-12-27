@@ -33,6 +33,8 @@ type Deps struct {
 	// MailContact 信里写的联系邮箱; MailHeaderImage 信头背景图的 https 地址。都可空
 	MailContact     string
 	MailHeaderImage string
+	// MailHourlyLimit 每小时全站最多寄几封验证码的信, 必须大于 0
+	MailHourlyLimit int
 
 	// VerificationPepper 验证码的 HMAC 密钥, 至少 16 字节。⛔ 凭证, 不给默认值。
 	VerificationPepper []byte
@@ -137,7 +139,7 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 		Messages: mailer.NewLetterSender(d.Messages, letters.NewComposer(letters.Options{
 			SiteURL: d.FrontendBaseURL, Contact: d.MailContact, HeaderImage: d.MailHeaderImage,
 		})),
-		MailContact: d.MailContact, Admission: d.Admission,
+		MailContact: d.MailContact, MailHourlyLimit: d.MailHourlyLimit, Admission: d.Admission,
 		CodeKey: d.VerificationPepper, RootSecret: d.AuthRootSecret, FrontendBaseURL: d.FrontendBaseURL,
 		Breach: d.BreachChecker, Events: identitykernel.ObserveLocalAccounts(records),
 	})

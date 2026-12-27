@@ -10,17 +10,17 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/internal/user/model"
-	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // 改口令、找回、改邮箱、近期认证。规则 (核对口令、验证码、谁算本人、通知谁) 都在身份内核; 这里做它明说归应用的几件事:
 // 挡住第三方账号、会话、认证时刻存在哪。
 //
-// # 改完之后, 当前设备要换一条新会话, 不能留旧的
+// # 改口令: 全部设备退出, 当前这台也是, 用新口令重新登录
 //
-// 续期会拒绝「建立于改口令之前」的会话: 留着旧的, 本人下一次续期就掉线。所以让内核踢掉全部会话, 再给这台设备建一条新的。
-// 新令牌的签发时刻也不能用「现在」: 内核把吊销纪元推到了下一秒, 此刻签出的一出来就算已吊销 (见 DeviceSessions.Start 的 reissueAt)。
+// # 改邮箱: 当前设备换一条新会话, 不能留旧的
+//
+// 让内核踢掉全部会话, 再给这台设备建一条新的。新令牌的签发时刻也不能用「现在」: 内核把吊销纪元推到了下一秒, 此刻签出的一出来就算已吊销 (见 DeviceSessions.Start 的 reissueAt)。
 
 // PasswordChangeInput 改口令。用 struct 而不是一串位置参数: 旧口令与新口令写反一次也编译得过。
 type PasswordChangeInput struct {
@@ -45,39 +45,37 @@ type ReauthInput struct {
 	Device    localaccount.DeviceCredentials
 }
 
-// CredentialChange 改口令之后的结果。
-type CredentialChange struct {
+// PasswordChanged 改口令之后的结果。
+type PasswordChanged struct {
 	// Advice 新口令的泄露检查结论 (警告放行, 必须带给前端); 没查过时是 nil 或 Checked 为 false
 	Advice *localaccount.PasswordAdvice
-	// RevokedSessions 踢掉了几条会话 (含当前这条旧的)
+	// RevokedSessions 踢掉了几条会话 (含当前这条)
 	RevokedSessions int
-	// Login 给当前设备换的新会话; nil = 没换成 (该改的已经改了), 要重新登录
-	Login *LoginResult
+	// Device 这台设备该存的新的整段凭据: 旧的随旧口令作废了。空 = 没启用
+	Device localaccount.DeviceCredentials
 }
 
 // EmailChange 改邮箱之后的结果。
 type EmailChange struct {
-	CredentialChange
 	OldAddress, NewAddress string
+	// RevokedSessions 踢掉了几条会话 (含当前这条旧的)
+	RevokedSessions int
+	// Login 给当前设备换的新会话; nil = 没换成 (邮箱已经改了), 要重新登录
+	Login *LoginResult
 }
 
-// ChangePassword 改口令: 核对旧的 → 写新的 → 踢掉全部会话 → 给当前设备换新会话。
-func (s *userService) ChangePassword(ctx context.Context, input PasswordChangeInput) (CredentialChange, error) {
+// ChangePassword 改口令: 核对旧的 → 写新的 → 踢掉全部会话, 含当前这台的。
+func (s *userService) ChangePassword(ctx context.Context, input PasswordChangeInput) (PasswordChanged, error) {
 	if err := s.requireLocal(ctx, input.UserID); err != nil {
-		return CredentialChange{}, err
+		return PasswordChanged{}, err
 	}
 	changed, err := s.local.Password.Change(ctx, localaccount.PasswordChange{
 		UserID: account.UserID(input.UserID.String()), Current: input.Current, New: input.New, Device: input.Device,
 	})
 	if err != nil {
-		return CredentialChange{}, err
+		return PasswordChanged{}, err
 	}
-	// 刚核对过口令, 所以认证时刻是现在
-	login := s.signIns.Restart(ctx, input.UserID, repository.SessionOrigin{AuthenticatedAt: time.Now()}, changed.ReissueAt)
-	if login != nil {
-		login.Device = changed.Device
-	}
-	return CredentialChange{Advice: changed.Advice, RevokedSessions: changed.RevokedSessions, Login: login}, nil
+	return PasswordChanged{Advice: changed.Advice, RevokedSessions: changed.RevokedSessions, Device: changed.Device}, nil
 }
 
 // RequestEmailChange 改邮箱的第一步: 往新地址发验证码。要这条会话在近期认证过 (内核的窗口), 不够新的回 reauth_required。
@@ -109,10 +107,8 @@ func (s *userService) ConfirmEmailChange(ctx context.Context, userID binuuid.ID,
 		return EmailChange{}, err
 	}
 	return EmailChange{
-		CredentialChange: CredentialChange{
-			RevokedSessions: changed.RevokedSessions, Login: s.signIns.Restart(ctx, userID, origin, changed.ReissueAt),
-		},
 		OldAddress: changed.OldAddress, NewAddress: changed.NewAddress,
+		RevokedSessions: changed.RevokedSessions, Login: s.signIns.Restart(ctx, userID, origin, changed.ReissueAt),
 	}, nil
 }
 
@@ -145,7 +141,7 @@ func (s *userService) Reauthenticate(ctx context.Context, input ReauthInput) (ti
 
 // ForgotPassword 申请找回。地址有没有账号都成功, 出错的只有与账号无关的几种 (被限、发信没配)。
 func (s *userService) ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error {
-	return s.local.Recovery.Start(ctx, localaccount.RecoveryStart{Address: email, Device: device})
+	return s.local.Recovery.Start(WithRecoveryMail(ctx), localaccount.RecoveryStart{Address: email, Device: device})
 }
 
 // ResetPassword 凭验证码或链接设新口令; 之前的会话全部踢掉, 接着登录这台设备。

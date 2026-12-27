@@ -220,6 +220,7 @@ func (s *LocalAccountStore) LoadPassword(ctx context.Context, id account.UserID)
 	if !found || err != nil {
 		return localaccount.PasswordRecord{}, err
 	}
+	noteCheckedPassword(ctx, u.ID.String(), u.HashOrEmpty())
 	rec := localaccount.PasswordRecord{Hash: u.HashOrEmpty(), MustChange: u.MustChange}
 	if u.PasswordChangedAt != nil {
 		rec.ChangedAt = *u.PasswordChangedAt

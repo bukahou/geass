@@ -279,3 +279,18 @@ func TestLoadConfig_信头图片(t *testing.T) {
 		}
 	}
 }
+
+// 每小时全站最多寄几封: 不写就是 60; 0 与负数在内核里是「用缺省的 1000」与「不限」, 所以拒绝启动。
+func TestMailHourlyLimit(t *testing.T) {
+	setRequiredEnv(t)
+	if cfg, err := LoadConfig(); err != nil || cfg.MailHourlyLimit != 60 {
+		t.Fatalf("缺省应是 60, 得到 %d %v", cfg.MailHourlyLimit, err)
+	}
+	for value, want := range map[string]int{"5": 5, "": 60, "0": 0, "-1": 0, "many": 0} {
+		t.Setenv("GEASS_USER_MAIL_HOURLY_LIMIT", value)
+		cfg, err := LoadConfig()
+		if (err == nil) != (want > 0) || (err == nil && cfg.MailHourlyLimit != want) {
+			t.Errorf("%q: 得到 %d %v", value, cfg.MailHourlyLimit, err)
+		}
+	}
+}

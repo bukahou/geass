@@ -1,10 +1,8 @@
 "use client";
 
 /**
- * 改密码: 现在的密码 + 新密码。成功后其他设备都退出, 这台换上新的登录。
- * ⭐ 新密码在别处泄露过: 照样改好了, 但停下来提醒换一个。没查成时什么都不说。
+ * 改密码: 现在的密码 + 新密码。成功后全部设备都退出, 这台也是: 外壳带去登录页, 那里说一句 (见 LoginView), 用新密码登录好再回到这里。
  */
-import { useState } from "react";
 import { Key } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { changePassword } from "@/api/auth";
@@ -14,34 +12,28 @@ import { useAccountRules } from "@/components/auth/useAccountRules";
 import { Button } from "@/components/desk";
 import { Notice, PasswordField } from "@/components/desk/form";
 import type { Locale } from "@/i18n/config";
+import { useAuthStore } from "@/store/authStore";
 import { SecurityRow } from "./SecurityRow";
-import { useKeepSession } from "./useKeepSession";
 import { useReturnFocus } from "./useReturnFocus";
 import s from "./Security.module.css";
 
 interface PasswordRowProps {
   username: string;
-  hasEmail: boolean;
+  signInByEmail: boolean;
   allowed: boolean;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
 }
 
-export function PasswordRow({ username, hasEmail, allowed, open, onOpen, onClose }: PasswordRowProps) {
+export function PasswordRow({ username, signInByEmail, allowed, open, onOpen, onClose }: PasswordRowProps) {
   const t = useTranslations("me.security");
-  const auth = useTranslations("auth");
-  const [breached, setBreached] = useState(false);
   const opener = useReturnFocus(open);
-  const done = (leaked: boolean) => {
-    setBreached(leaked);
-    if (!leaked) onClose();
-  };
   return (
     <SecurityRow
       icon={<Key />}
       title={t("password.title")}
-      hint={t(hasEmail ? "password.hint" : "password.hintNoEmail", { username })}
+      hint={t(signInByEmail ? "password.hint" : "password.hintNoEmail", { username })}
       action={
         allowed && (
           <Button size="sm" elementRef={opener} onClick={onOpen}>
@@ -50,41 +42,24 @@ export function PasswordRow({ username, hasEmail, allowed, open, onOpen, onClose
         )
       }
     >
-      {open &&
-        (breached ? (
-          <>
-            <Notice tone="warn" title={auth("done.breachedTitle")}>
-              {auth("done.breachedText")}
-            </Notice>
-            <div className={s.buttons}>
-              <Button size="sm" variant="pri" onClick={() => setBreached(false)}>
-                {auth("done.change")}
-              </Button>
-              <Button size="sm" onClick={() => done(false)}>
-                {t("later")}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <PasswordForm username={username} onCancel={onClose} onDone={done} />
-        ))}
+      {open && <PasswordForm username={username} onCancel={onClose} />}
     </SecurityRow>
   );
 }
 
-function PasswordForm({ username, onCancel, onDone }: { username: string; onCancel: () => void; onDone: (breached: boolean) => void }) {
+function PasswordForm({ username, onCancel }: { username: string; onCancel: () => void }) {
   const t = useTranslations("me.security");
-  const keepSession = useKeepSession();
   const auth = useTranslations("auth");
   const locale = useLocale() as Locale;
   const rules = useAccountRules();
   const { form, submit, busy, alert, errorsOf } = useAccountForm("changePassword");
   const change = submit(["currentPassword", "password"], async ({ currentPassword, password }) => {
-    const breached = await changePassword({ currentPassword, newPassword: password }, locale, (result) => {
-      keepSession(result, t("password.changed"));
-      return result.passwordBreached;
+    await changePassword({ currentPassword, newPassword: password }, locale, (result) => {
+      // 从「现在换一个」来的地址里带着「打开就展开改密码」: 登录好回来时不要再展开
+      window.history.replaceState(null, "", window.location.pathname);
+      useAuthStore.getState().logout({ breached: result.passwordBreached });
     });
-    onDone(breached);
+    return true;
   });
   return (
     <form ref={form} className={gateStyles.fields} onSubmit={change} noValidate>

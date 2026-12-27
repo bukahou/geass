@@ -153,6 +153,7 @@ func run() int {
 		Messages:        messageSender,
 		MailContact:     cfg.MailContact,
 		MailHeaderImage: cfg.MailHeaderImage,
+		MailHourlyLimit: cfg.MailHourlyLimit,
 		// 验证码的 HMAC 密钥 (凭证)
 		VerificationPepper: []byte(cfg.VerificationPepper),
 		AccessTokenTTL:     time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,

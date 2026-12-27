@@ -240,6 +240,13 @@ func (s *smtpInbox) next() receivedMail {
 	return m
 }
 
+// count 收到、还没取走的信有几封。
+func (s *smtpInbox) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.received)
+}
+
 // empty 断言没有别的信 (先等在途的发完)。
 func (s *smtpInbox) empty(drain func()) {
 	s.t.Helper()

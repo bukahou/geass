@@ -8,11 +8,11 @@ import { apiConfig } from "./config";
 import { apiErrorOf } from "./error";
 import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
-import { renewAccessToken, storedToken } from "./renewal";
+import { hasStoredLogin, renewAccessToken, storedToken } from "./renewal";
 
 declare module "axios" {
   interface AxiosRequestConfig {
-    /** 这个请求发出时已经占着续期的锁 (withCrossTabLock), 只有换掉整套登录的那两个请求有 */
+    /** 这个请求发出时已经占着续期的锁 (withCrossTabLock), 只有让整套登录作废的那两个请求有 */
     holdsRenewalLock?: boolean;
   }
 }
@@ -85,6 +85,8 @@ axiosInstance.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return axiosInstance(originalRequest);
       }
+      // 已经退出了 (刚在这里或别的标签页点了退出、改了密码): 只有这次请求失败, 页面照没登录的样子画, ⛔ 不整页跳回首页
+      if (!hasStoredLogin()) throw apiErrorOf(error.response) ?? error;
       // 服务器说这次登录不再有效 → 清除登录状态
       handleTokenExpired("Session expired, please login again");
       throw new Error("Session expired");

@@ -466,7 +466,7 @@ export const reauthenticate = (
       options);
     }
   /**
- * ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备换一条新的 (session): 马上换掉手里旧的那一对令牌, 旧的再用就是 401。
+ * ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备也是: 回答里没有 session, signInAgain 恒为 true。丢掉手里的令牌, 去登录页用新密码登录。
  * 原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
  * @summary 改密码
  */

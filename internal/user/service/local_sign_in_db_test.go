@@ -29,7 +29,24 @@ type localFixture struct {
 	svc    UserService
 	kernel *localaccount.Accounts
 	recent *RecentAuth
+	mails  testMails
 	tag    string
+	// beforeSession 下一条会话写进库之前插进来做的事, 只做一次
+	beforeSession func()
+}
+
+// sessionsWithGap 写会话之前先做 fixture 插进来的事: 造「内核交出结果之后、会话写进去之前」这一段里发生的事。
+type sessionsWithGap struct {
+	localauth.SessionStore
+	f *localFixture
+}
+
+func (s sessionsWithGap) Create(ctx context.Context, rec localauth.SessionRecord, hash []byte) (localauth.SessionRecord, error) {
+	if meanwhile := s.f.beforeSession; meanwhile != nil {
+		s.f.beforeSession = nil
+		meanwhile()
+	}
+	return s.SessionStore.Create(ctx, rec, hash)
 }
 
 func newLocalFixture(t *testing.T) *localFixture {
@@ -39,12 +56,13 @@ func newLocalFixture(t *testing.T) *localFixture {
 func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *AccessTokens, clock ...func() time.Time) *localFixture {
 	t.Helper()
 	db := testdb.Open(t)
-	users, sessions, perms := repository.NewUserRepository(db), repository.NewSessionStore(db), repository.NewPermissionRepository(db)
+	f := &localFixture{t: t, db: db, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
+	users, sessions, perms := repository.NewUserRepository(db), sessionsWithGap{repository.NewSessionStore(db), f}, repository.NewPermissionRepository(db)
 	guard, err := localauth.NewSessionGuard(sessions, NewAccountStatusFunc(users), time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kernel, _ := testKernel(t, db, epochs, clock...)
+	kernel, _, mails := testKernel(t, db, epochs, clock...)
 	devices := testDevices(t, guard, users, tokens)
 	records := NewLoginRecorder(repository.NewLoginRepository(db), users)
 	signIns, identities := testSignIns(t, devices, users, perms, records), repository.NewIdentityRepository(db)
@@ -68,7 +86,7 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &localFixture{t: t, db: db, users: users, auth: auth, svc: svc, kernel: kernel, recent: recent, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
+	f.users, f.auth, f.svc, f.kernel, f.recent, f.mails = users, auth, svc, kernel, recent, mails
 	t.Cleanup(func() {
 		records.Wait(context.Background())
 		like := f.tag + "%"
@@ -117,14 +135,18 @@ func TestLogin_只有正常状态能登录(t *testing.T) {
 	}
 }
 
-// 改密把吊销纪元推到了下一秒。给当前设备重签时恰好读不到纪元, 也要签在它之后 (靠内核交回的重签时刻), 否则一出来就失效。
-func TestChangePassword_读不到纪元时当前设备照样能用(t *testing.T) {
+// 改邮箱把吊销纪元推到了下一秒。给当前设备重签时恰好读不到纪元, 也要签在它之后 (靠内核交回的重签时刻), 否则一出来就失效。
+func TestConfirmEmailChange_读不到纪元时当前设备照样能用(t *testing.T) {
 	epochs, signer := &memEpochs{at: map[string]time.Time{}}, &recordingSigner{}
 	f, ctx := newLocalFixtureWith(t, epochs, newTestTokens(t, signer, epochsAt{err: errStorageDown})), context.Background()
 	u := f.account("owner", nil)
-	out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: "another good password"})
+	session := f.signIn(u)
+	if err := f.svc.RequestEmailChange(ctx, u.ID, session, f.tag+"next@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := f.svc.ConfirmEmailChange(ctx, u.ID, session, f.mails.nextCode(t))
 	if err != nil || out.Login == nil {
-		t.Fatalf("改密: %+v %v", out, err)
+		t.Fatalf("改邮箱: %+v %v", out, err)
 	}
 	if at := signer.last(t).IssuedAt; len(epochs.at) == 0 || epochs.revoked(u.ID, at) {
 		t.Errorf("签发时刻 %v 早于纪元 %v", at, epochs.at)

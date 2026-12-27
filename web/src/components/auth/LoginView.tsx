@@ -5,6 +5,7 @@
  *
  * ⭐ 先说清楚为什么要登录: 公开片库不用登录就能看、能听。
  * ⭐ 两种登录各是各的账号, 不互通: 用 Google 登录的账号没有密码。
+ * ⭐ 刚改好密码退出来的, 先说一句为什么到了这里 (authStore 的 passwordChanged)。
  * ⭐ 已经登录的人不用再登录: 直接送走 (useLeaveSignedIn)。要换账号先退出。
  */
 import Link from "next/link";
@@ -18,6 +19,7 @@ import { Notice, PasswordField, TextField, TextLink } from "@/components/desk/fo
 import { safeNext } from "@/components/shell/safeNext";
 import { signInPageHref } from "@/components/shell/signInPages";
 import type { Locale } from "@/i18n/config";
+import { useAuthStore } from "@/store/authStore";
 import { GatePage } from "./GatePage";
 import { gateStyles as s } from "./GateWall";
 import { GoogleButton } from "./GoogleButton";
@@ -36,6 +38,7 @@ export function LoginView() {
   const rules = useAccountRules();
   const { form, submit, busy, failure, alert, errorsOf } = useAccountForm("signIn", { focusOn: { invalid_credentials: "password" } });
   const leaving = useLeaveSignedIn(next, busy);
+  const passwordChanged = useAuthStore((st) => st.passwordChanged);
 
   const signIn = submit(["identifier", "password"], async ({ identifier, password }) => {
     if (!startSession(await signInWithPassword({ username: identifier, password }, locale))) throw new Error("登录的回答里没有令牌");
@@ -76,6 +79,13 @@ export function LoginView() {
         </>
       }
     >
+      {passwordChanged && (
+        <div className={s.arrival}>
+          <Notice tone={passwordChanged.breached ? "warn" : "ok"} title={t("signIn.passwordChanged")}>
+            {passwordChanged.breached && t("signIn.passwordBreached")}
+          </Notice>
+        </div>
+      )}
       <GoogleButton href={googleLoginURL(next)}>{t("google")}</GoogleButton>
       <div className={s.or}>{t("orPassword")}</div>
       <form ref={form} className={s.fields} onSubmit={signIn} noValidate>

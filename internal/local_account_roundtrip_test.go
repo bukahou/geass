@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -289,32 +290,30 @@ func TestLocal_两种账号互不相通(t *testing.T) {
 	e.inbox.empty(e.drain)
 }
 
-// 改密: 当前设备换新会话, 立刻能用、立刻能续期; 另一台设备下一次请求就失效。同一秒里连着改两次也成立。
+// 改密: 全部设备都退出, 改密的这一台也是; 用新口令马上登得进, 立刻能用、立刻能续期。同一秒里连着改两次也成立。
 func TestLocal_改密之后的会话(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
 	phone, laptop := e.device(1).mustLogin(user.Username, goodPassword), e.device(2).mustLogin(user.Username, goodPassword)
-	before := phone.signedInTokens
 
 	// 输错原密码: 403 而不是 401 (401 会让客户端当成令牌失效), 也没有掉线
 	phone.changePassword("not my password", "another good password").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
 	phone.mustWork("输错原密码之后")
-	before = phone.signedInTokens
 
 	start := time.Now().Truncate(time.Second)
 	current := goodPassword
 	for i, next := range []string{"first new password", "second new password"} {
 		phone.changePassword(current, next).expect(t, "改密", http.StatusOK, "")
+		phone.mustBeOut(fmt.Sprintf("第 %d 次改完, 这一台", i+1))
+		phone.mustLogin(user.Username, next)
 		if status := phone.use(); status != http.StatusOK {
-			t.Errorf("第 %d 次改完立刻发请求得到 %d", i+1, status)
+			t.Errorf("第 %d 次改完用新口令登录, 立刻发请求得到 %d", i+1, status)
 		}
 		current = next
 	}
 	t.Logf("两次改密用了 %v", time.Since(start))
-	phone.mustWork("改密之后")
+	phone.mustWork("改密再登录之后")
 	laptop.mustBeOut("改密之后, 另一台设备")
-	stolen := &device{e: e, address: phone.address, signedInTokens: before}
-	stolen.mustBeOut("改密之前的令牌")
 	e.device(3).login(user.Username, goodPassword).expect(t, "旧口令", http.StatusUnauthorized, "invalid_credentials")
 	e.device(3).mustLogin(user.Username, current).mustWork("用新口令登录")
 	if e.inbox.next().To != *user.Email {
@@ -607,6 +606,24 @@ func TestLocal_信的语言(t *testing.T) {
 	}
 }
 
+// 找回密码的全站名额单独一份 (上限本身见 identitykernel 的 TestMailQuota): 注册计不到它头上, 它也计不到注册头上。
+func TestLocal_找回的全站名额单独算(t *testing.T) {
+	e := newLocalEnv(t, socialOptions{})
+	user, d := e.account("user"), e.device(1)
+	ownShare := func() (n int) {
+		return e.count("SELECT COALESCE(SUM(fail_count), 0) FROM idp_local_counters WHERE dimension = 'send_global' AND counter_key = 'recovery:send:global'")
+	}
+	before := ownShare()
+	d.call(http.MethodPost, "/api/auth/register/send-code", fields{"username": e.name("new"), "email": e.email("new")}).expect(t, "注册发码", http.StatusNoContent, "")
+	if got := ownShare(); got != before {
+		t.Errorf("注册计进了找回那一份: %d → %d", before, got)
+	}
+	forgot(d, *user.Email).expect(t, "申请找回", http.StatusNoContent, "")
+	if got := ownShare(); got != before+1 {
+		t.Errorf("找回应单独计一次: %d → %d", before, got)
+	}
+}
+
 // 信发不出去: 对外照样成功 (不能让人看出这个邮箱有没有账号), 日志里有一条。
 func TestLocal_信发不出去要留痕(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
@@ -641,6 +658,7 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 	d.reauth(secrets["口令"]).expect(t, "再认证", http.StatusOK, "")
 	d.changePassword(secrets["口令"], secrets["新口令"]).expect(t, "改密", http.StatusOK, "")
 	secrets["改密后的设备凭据"] = d.credentials
+	d.mustLogin(name, secrets["新口令"])
 	secrets["改密后的访问令牌"], secrets["改密后的续期令牌"] = d.access, d.signedInTokens.refresh
 	e.inbox.next() // 改密的通知
 	forgot(d, email).expect(t, "申请找回", http.StatusNoContent, "")

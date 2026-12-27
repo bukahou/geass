@@ -87,7 +87,7 @@ func (t *AccessTokens) LoadEpochs(ctx context.Context, userID binuuid.ID) Signin
 
 // Sign 给 user 的这条会话签一张访问令牌。
 //
-// epochs 是写会话之前读的 (LoadEpochs); reissueAt 是改密、改邮箱之后要求的重签时刻, 别处给零值 ——
+// epochs 是写会话之前读的 (LoadEpochs); reissueAt 是改邮箱之后要求的重签时刻, 别处给零值 ——
 // 它与纪元是同一刻, 但那一刻纪元读不到的话, 只靠「现在往前放几秒」签出来的当场失效。
 func (t *AccessTokens) Sign(ctx context.Context, user *model.User, sessionID string, epochs SigningEpochs, reissueAt time.Time) (*client.SignResult, error) {
 	issuedAt := t.now().Add(-localaccount.ClockSkewAllowance)

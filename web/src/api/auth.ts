@@ -46,14 +46,14 @@ export const reauthenticate = (input: ReauthInput, locale: Locale) => meApi.reau
 export const sendEmailChangeCode = (input: StartEmailChangeInput, locale: Locale) => meApi.startMyEmailChange(input, accountRequest(locale));
 
 /**
- * 改密、换邮箱: 做成之后这个浏览器手里的令牌全部作废, 新的在回答里。
- * keep 把新的存好; 到它做完为止, 别的标签页不续期 (见 withCrossTabLock), 之后跟着用新的。
+ * 改密、换邮箱: 做成之后这个浏览器手里的令牌全部作废。
+ * settle 把本机的登录换成新的 (换邮箱) 或退出 (改密); 到它做完为止, 别的标签页不续期 (见 withCrossTabLock), 之后跟着用新的、跟着退出。
  */
-const replacingLogin = <T, R>(send: (options: AxiosRequestConfig) => Promise<T>, locale: Locale, keep: (result: T) => R): Promise<R> =>
-  withCrossTabLock(async () => keep(await send({ ...accountRequest(locale), holdsRenewalLock: true })));
+const endingLogin = <T, R>(send: (options: AxiosRequestConfig) => Promise<T>, locale: Locale, settle: (result: T) => R): Promise<R> =>
+  withCrossTabLock(async () => settle(await send({ ...accountRequest(locale), holdsRenewalLock: true })));
 
-export const changePassword = <R>(input: ChangePasswordInput, locale: Locale, keep: (result: PasswordSetResult) => R) => replacingLogin((options) => meApi.changeMyPassword(input, options), locale, keep);
-export const confirmEmailChange = <R>(input: ConfirmEmailChangeInput, locale: Locale, keep: (result: EmailChangeResult) => R) => replacingLogin((options) => meApi.confirmMyEmailChange(input, options), locale, keep);
+export const changePassword = <R>(input: ChangePasswordInput, locale: Locale, settle: (result: PasswordSetResult) => R) => endingLogin((options) => meApi.changeMyPassword(input, options), locale, settle);
+export const confirmEmailChange = <R>(input: ConfirmEmailChangeInput, locale: Locale, settle: (result: EmailChangeResult) => R) => endingLogin((options) => meApi.confirmMyEmailChange(input, options), locale, settle);
 
 /**
  * 用【显式传入的 token】取当前用户 (GET /api/v2/me/profile)。

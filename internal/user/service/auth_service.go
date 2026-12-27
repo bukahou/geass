@@ -154,11 +154,12 @@ func NewAuthService(cfg AuthServiceConfig) (AuthService, error) {
 // Login 口令登录。谁能登、锁没锁、口令对不对都由内核裁决 (回答不泄露用户名存不存在, 耗时也一样);
 // 失败的登录记录由内核的事件写 (见 identitykernel 的事件处理)。
 func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult, error) {
-	step, err := s.local.SignIn.WithPassword(ctx, localaccount.PasswordSignIn{Identifier: input.Identifier, Password: input.Password, Device: input.Device})
+	watched, checked := repository.WatchPassword(ctx)
+	step, err := s.local.SignIn.WithPassword(watched, localaccount.PasswordSignIn{Identifier: input.Identifier, Password: input.Password, Device: input.Device})
 	if err != nil {
 		return nil, err
 	}
-	return s.signIns.Finish(ctx, step)
+	return s.signIns.Finish(ctx, step, checked)
 }
 
 // ============ 注册 ============

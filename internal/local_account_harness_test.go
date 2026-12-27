@@ -233,7 +233,7 @@ func (d *device) adopt(session *gatewayapi.AuthResult) {
 	d.signedInTokens = signedInTokens{session.AccessToken, session.RefreshToken}
 }
 
-// passwordSet 设好密码的回答 (找回、凭设定码、改密是同一个形状): 换上新登录。
+// passwordSet 设好密码的回答 (找回、凭设定码): 换上新登录。
 func (d *device) passwordSet(a answer) gatewayapi.PasswordSetResult {
 	d.e.t.Helper()
 	var out gatewayapi.PasswordSetResult
@@ -322,12 +322,16 @@ func asDevice[T any](d *device, msg *T) *connect.Request[T] {
 	return req
 }
 
-// changePassword 改密; 成功时换上新登录。
+// changePassword 改密; 成功时这台也退出: 回答里没有新的登录 (手里旧的令牌还留着, 用来验它失效了)。
 func (d *device) changePassword(current, next string) answer {
 	d.e.t.Helper()
 	a := d.call(http.MethodPost, "/api/v2/me/password", fields{"currentPassword": current, "newPassword": next})
 	if a.status == http.StatusOK {
-		d.passwordSet(a)
+		var out gatewayapi.PasswordSetResult
+		a.into(d.e.t, &out)
+		if out.Session != nil || !out.SignInAgain {
+			d.e.t.Error("改密的回答里不该有新的登录, 应请人重新登录")
+		}
 	}
 	return a
 }

@@ -4996,8 +4996,11 @@ type MySignIn struct {
 	CanChangeEmail    bool     `json:"canChangeEmail"`
 	CanChangePassword bool     `json:"canChangePassword"`
 
-	// Email 本站账号是验证过的邮箱, 第三方账号是上游给的。没有邮箱时没有这个字段
+	// Email 本站账号是自己的邮箱 (验证过没有见 emailVerified), 第三方账号是上游给的。没有邮箱时没有这个字段
 	Email *string `json:"email,omitempty"`
+
+	// EmailVerified 本站账号的邮箱验证过没有, 有 email 时才有。false = 还不能用它登录、找回密码; 把它当新邮箱走一遍换邮箱的两步就验证好了。第三方账号没有这个字段
+	EmailVerified *bool `json:"emailVerified,omitempty"`
 
 	// Provider 第三方账号经哪个上游 (google); 本站账号没有这个字段
 	Provider *string `json:"provider,omitempty"`
@@ -5036,7 +5039,7 @@ type PasswordProblem struct {
 }
 
 // PasswordSetResult 新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
-// session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+// session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。改密之后没有它: 这台也要重新登录。
 type PasswordSetResult struct {
 	// BreachChecked false = 没查成, ⛔ 不能把「没有提醒」显示成「密码安全」
 	BreachChecked bool `json:"breachChecked"`
