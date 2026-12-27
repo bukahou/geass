@@ -71,6 +71,7 @@
     "callback": {
       "working": "ログインを完了しています…",
       "backToLogin": "ログイン画面へ戻る",
+      "backToPage": "元のページへ戻る",
       "errors": {
         "cancelled": "ログインがキャンセルされました",
         "state": "このウィンドウを閉じて、もう一度ログインしてください",
@@ -185,6 +186,7 @@
     "reauth": {
       "title": "ご本人の確認",
       "confirm": "確認",
+      "google": "Google アカウントで確認",
       "cancel": "キャンセル",
       "changeEmail": "ログインから {minutes} 分以上たっています。もう一度パスワードを入力すると、続けてメールアドレスを変更できます。"
     },

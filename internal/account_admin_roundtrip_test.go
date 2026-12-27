@@ -3,6 +3,7 @@ package internal
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,23 +77,25 @@ func TestAdmin_建号到登录(t *testing.T) {
 	d.createAccount(map[string]any{"username": e.name("x"), "emailVerified": false}).expect(t, "不是管理员", http.StatusForbidden, "")
 }
 
+// ageSessions 让这次测试里登录着的都变成 11 分钟前认证的。
+func (e *localEnv) ageSessions() {
+	e.t.Helper()
+	if err := e.db.Exec("UPDATE user_sessions SET authenticated_at = NOW() - INTERVAL 11 MINUTE WHERE user_id IN (SELECT id FROM users WHERE username LIKE ?)", e.tag+"%").Error; err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 // 动手的人最近没认证过: 403, 说清该怎么再认证; 照着做完就能发。密码登录的输密码, Google 登录的再走一次 Google。
 func TestAdmin_发设定码要近期认证(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	boss, user := e.admin(), e.account("user")
-	age := func() {
-		t.Helper()
-		if err := e.db.Exec("UPDATE user_sessions SET authenticated_at = NOW() - INTERVAL 11 MINUTE WHERE user_id IN (SELECT id FROM users WHERE username LIKE ?)", e.tag+"%").Error; err != nil {
-			t.Fatal(err)
-		}
-	}
 	refused := func(a answer, method apiv2.ReauthMethod) {
 		t.Helper()
 		if out := a.expect(t, "太久没认证", http.StatusForbidden, "reauth_required"); out.ReauthMethod == nil || *out.ReauthMethod != string(method) {
 			t.Errorf("没有说清该怎么再认证: %+v", out)
 		}
 	}
-	age()
+	e.ageSessions()
 	refused(boss.issueSetupCode(user, false), apiv2.ReauthMethodPassword)
 	refused(boss.createAccount(map[string]any{"username": e.name("x"), "emailVerified": false}), apiv2.ReauthMethodPassword)
 	boss.reauth("wrong password").expect(t, "输错", http.StatusForbidden, "invalid_credentials")
@@ -114,10 +117,51 @@ func TestAdmin_发设定码要近期认证(t *testing.T) {
 		t.Fatal(err)
 	}
 	google.issueSetupCode(user, false).setupCodeOf(t)
-	age()
+	e.ageSessions()
 	refused(google.issueSetupCode(user, false), apiv2.ReauthMethodThirdParty)
 	google = signIn()
 	google.issueSetupCode(user, false).setupCodeOf(t)
+}
+
+// 给别人「管理员」(「全部权限」里也有它) 之前要近期认证; 给「私密内容」、收回权限、封禁都照旧。
+func TestAdmin_给管理员要近期认证(t *testing.T) {
+	e := newLocalEnv(t, socialOptions{})
+	boss, user := e.admin(), e.account("user")
+	permission := func(method, value string) answer {
+		return boss.call(method, "/api/v2/admin/users/"+user.ID.String()+"/permissions/"+url.PathEscape(value), nil)
+	}
+	held := func() (out []string) {
+		t.Helper()
+		if err := e.db.Raw("SELECT permission FROM user_permissions WHERE user_id = ? ORDER BY permission", user.ID).Scan(&out).Error; err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	e.ageSessions()
+	for _, value := range []string{"user:manage", "*"} {
+		out := permission(http.MethodPut, value).expect(t, "太久没认证时给 "+value, http.StatusForbidden, "reauth_required")
+		// iOS 没有再认证的小窗, 只会显示这一句
+		if out.ReauthMethod == nil || *out.ReauthMethod != string(apiv2.ReauthMethodPassword) || !strings.Contains(out.Message, "重新登录") {
+			t.Errorf("没有说清该怎么办: %+v", out)
+		}
+	}
+	permission(http.MethodPut, "content:adult").expect(t, "给私密内容", http.StatusNoContent, "")
+	if got := held(); !slices.Equal(got, []string{"content:adult"}) {
+		t.Fatalf("现在应只有私密内容, 得到 %v", got)
+	}
+	permission(http.MethodDelete, "content:adult").expect(t, "收回私密内容", http.StatusNoContent, "")
+
+	boss.reauth(goodPassword).expect(t, "再认证", http.StatusOK, "")
+	permission(http.MethodPut, "user:manage").expect(t, "认证之后给管理员", http.StatusNoContent, "")
+	if got := held(); !slices.Equal(got, []string{"user:manage"}) {
+		t.Fatalf("现在应是管理员, 得到 %v", got)
+	}
+	e.ageSessions()
+	permission(http.MethodDelete, "user:manage").expect(t, "收回管理员不用认证", http.StatusNoContent, "")
+	boss.call(http.MethodPut, "/api/v2/admin/users/"+user.ID.String()+"/status", map[string]any{"status": "banned"}).expect(t, "封禁不用认证", http.StatusNoContent, "")
+	if len(held()) != 0 {
+		t.Error("没有收回")
+	}
 }
 
 // 谁不能被重置, 对外的错误码与封禁相同; 第三方账号 403。

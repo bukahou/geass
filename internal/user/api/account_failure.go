@@ -34,7 +34,7 @@ const (
 	flowSetup                        // 没登录: 凭设定码设口令
 	flowSignedIn                     // 已登录: 改密、改邮箱
 	flowReauth                       // 已登录: 近期认证
-	flowAdmin                        // 已登录: 管理员建号、发设定码
+	flowAdmin                        // 已登录: 管理员建号、发设定码、给「管理员」
 )
 
 // allFlows 穷举, 给测试核对每一种接口用。
@@ -140,6 +140,9 @@ func messageFor(message string, kernel *localaccount.Error, flow flowKind) strin
 		return "链接已经失效, 请重新申请"
 	case kernel.Code == localaccount.CodeMethodNotAllowed && flow == flowRegistration:
 		return failureRules[localaccount.CodeAdmissionDenied].message
+	case kernel.Code == localaccount.CodeReauthRequired && flow == flowAdmin:
+		// 网页自己弹小窗; 没有小窗的客户端 (iOS) 只显示这一句, 所以说得出能怎么办
+		return "登录有一段时间了, 请退出后重新登录一次, 再来做这件事"
 	case kernel.Code == localaccount.CodeThrottled && kernel.RetryAfter > 0:
 		return fmt.Sprintf("试得太多了, 过 %d 分钟再试", int(math.Ceil(kernel.RetryAfter.Minutes())))
 	case kernel.Code == localaccount.CodePasswordRejected && len(kernel.Problems) > 0:

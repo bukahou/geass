@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 登录、注册、找回、设定密码、账号与安全的表单共用的一套: 取值 → 有没有漏填 → 提交一次 → 没成时说在哪、焦点去哪。
+ * 登录、注册、找回、设定密码、账号与安全、后台建号的表单共用的一套: 取值 → 有没有漏填 → 提交一次 → 没成时说在哪、焦点去哪。
  *
  * ⭐ 提交中再按不会发第二次 (连按、连敲回车)。
  * ⭐ 没成之后焦点到出错的那一格; 说不出是哪一格的, 由调用方指定 (focusOn), 否则留在提交按钮上。
@@ -68,6 +68,7 @@ export function useAccountForm(flow: AccountFlow, { focusOn }: AccountFormOption
       username: read("username").trim(),
       email: read("email").trim(),
       code: read("code").trim(),
+      name: read("name").trim(),
       currentPassword: read("currentPassword"), // 前后的空格也是密码的一部分
       password: read("password"),
     };

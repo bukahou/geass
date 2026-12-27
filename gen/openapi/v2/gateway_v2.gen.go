@@ -1412,6 +1412,9 @@ type AdminAccount struct {
 	// Permissions 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
 	Permissions []AdminHeldPermission `json:"permissions"`
 
+	// ProviderName 第三方账号经哪家登录, 可以直接显示; 本站账号没有这个字段
+	ProviderName *string `json:"providerName,omitempty"`
+
 	// Self 就是正在看的人自己
 	Self bool `json:"self"`
 

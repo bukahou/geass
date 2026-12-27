@@ -3263,6 +3263,8 @@ paths:
         ⇒ user.GrantPermission。⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
         ⛔ permission 必须是白名单内的精确值 (content:adult / content:manage / user:manage / *),
         不接受通配前缀; 不认识的值 400。
+        给 user:manage (与包含它的 *) 时, 动手的人要最近认证过, 否则 403 (reason = reauth_required),
+        reauthMethod 说明该怎么再认证。给别的、收回都不用。
       parameters:
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/Permission'
@@ -6400,6 +6402,7 @@ components:
         passwordSet: { type: boolean, description: '本站账号设过密码了。false = 还没设过, 要发设定码才登得进来' }
         canIssueSetupCode: { type: boolean, description: 能不能给它发设定码 (设过密码的就是重置密码) }
         setupCodeNote: { type: string, description: '不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段' }
+        providerName: { type: string, description: '第三方账号经哪家登录, 可以直接显示; 本站账号没有这个字段', example: Google }
         devices: { type: integer, format: int32, description: 登录中的设备数 }
         status: { $ref: '#/components/schemas/UserStatus' }
         lastLoginAt: { type: string, format: date-time, description: 没登录过时没有这个字段 }

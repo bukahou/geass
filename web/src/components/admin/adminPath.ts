@@ -59,6 +59,9 @@ export const worksQuery = (params: URLSearchParams): WorksQuery => queryIn(WORKS
 export const qualityHref = (query: Values<keyof QualityQuery>) => hrefWith(QUALITY_PATH, QUALITY_PARAMS, query);
 export const qualityQuery = (params: URLSearchParams): QualityQuery => queryIn(QUALITY_PARAMS, params);
 export const usersHref = (query: Values<keyof UsersQuery>) => hrefWith(USERS_PATH, USERS_PARAMS, query);
+/** 用户页, 打开就是「新建账号」的小窗 (从第三方那边认证回来时用) */
+export const NEW_ACCOUNT_PARAM = "new";
+export const newAccountHref = `${USERS_PATH}?${NEW_ACCOUNT_PARAM}=1`;
 export const usersQuery = (params: URLSearchParams): UsersQuery => queryIn(USERS_PARAMS, params);
 export const loginsHref = (query: Values<keyof LoginsQuery>) => hrefWith(LOGINS_PATH, LOGINS_PARAMS, query);
 export const loginsQuery = (params: URLSearchParams): LoginsQuery => queryIn(LOGINS_PARAMS, params);

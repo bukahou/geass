@@ -36,6 +36,8 @@ type AccountRow struct {
 	Status       model.Status
 	// Kind 用什么登录。⛔ 不看有没有口令: 管理员刚建、本人还没设口令的本地账号也没有口令
 	Kind model.AccountKind
+	// Provider 第三方账号经哪个上游, 与 FindProvider 取的是同一行; 本站账号为空
+	Provider string
 	// PasswordSet 设过口令了
 	PasswordSet bool
 	LastLoginAt *time.Time
@@ -45,7 +47,7 @@ type AccountRow struct {
 // accountBriefColumns 对应 AccountBrief (users 别名 u)。
 const accountBriefColumns = "u.id, u.username, COALESCE(NULLIF(u.display_name,''), u.username) AS name, COALESCE(u.avatar_url,'') AS avatar_url"
 
-const accountColumns = accountBriefColumns + ", u.status, u.kind, COALESCE(u.password_hash,'') <> '' AS password_set, u.last_login_at, u.created_at"
+const accountColumns = accountBriefColumns + ", u.status, u.kind, COALESCE((SELECT i.provider FROM identities i WHERE i.user_id = u.id ORDER BY i.id DESC LIMIT 1),'') AS provider, COALESCE(u.password_hash,'') <> '' AS password_set, u.last_login_at, u.created_at"
 
 // AccountFilter 列哪些账号。
 type AccountFilter int

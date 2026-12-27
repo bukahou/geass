@@ -26,7 +26,8 @@ func toAccount(a *userv1.Account, w *adminv1.AccountWatching) api.AdminAccount {
 		Self: a.GetSelf(), Permissions: make([]api.AdminHeldPermission, 0, len(a.GetPermissions())),
 		HasPassword: a.GetHasPassword(), HasThirdParty: a.GetHasThirdParty(), Devices: a.GetDevices(),
 		PasswordSet: a.GetPasswordSet(), CanIssueSetupCode: a.GetCanIssueSetupCode(), SetupCodeNote: shared.OptStr(a.GetSetupCodeNote()),
-		Status: api.UserStatus(a.GetStatus()), LastLoginAt: timePtr(a.GetLastLoginAt()),
+		ProviderName: shared.OptStr(a.GetProviderName()),
+		Status:       api.UserStatus(a.GetStatus()), LastLoginAt: timePtr(a.GetLastLoginAt()),
 		WatchedSeconds: w.GetSeconds(), LastWatchedAt: timePtr(w.GetLastWatchedAt()),
 	}
 	for _, p := range a.GetPermissions() {

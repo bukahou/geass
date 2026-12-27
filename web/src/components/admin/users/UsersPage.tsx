@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 用户 —— 有哪些账号、能看什么、登着几台设备、看过多少; 点一行打开这个人的侧板, 授权与封禁在那里。
+ * 用户 —— 有哪些账号、能看什么、登着几台设备、看过多少; 点一行打开这个人的侧板, 授权、封禁与重置密码在那里。右上角新建账号。
  * ⭐ 条件在地址里 (?filter= / ?page=), 取值原样交给后端; 数字与口径全部来自后端。
  */
 import Link from "next/link";
@@ -23,6 +23,7 @@ import tag from "../TypeTag.module.css";
 import { useReport } from "../useReport";
 import { When } from "../When";
 import { UNKNOWN_DEVICE } from "./accountText";
+import { NewAccount } from "./NewAccount";
 import { UsersTable } from "./UsersTable";
 import s from "./Users.module.css";
 
@@ -43,13 +44,16 @@ export function UsersPage() {
         title="用户"
         sub={page ? `${formatCount(page.counts.all)} 个账号，近 ${page.recentDays} 天有 ${formatCount(page.recentViewers)} 个看过东西` : undefined}
         right={
-          page && (
-            <Seg
-              label="列哪些账号"
-              value={page.filter}
-              items={FILTERS.map(({ key, label }) => ({ key, label, count: page.counts[key], href: usersHref({ filter: key === "all" ? undefined : key }) }))}
-            />
-          )
+          <div className={s.tools}>
+            {page && (
+              <Seg
+                label="列哪些账号"
+                value={page.filter}
+                items={FILTERS.map(({ key, label }) => ({ key, label, count: page.counts[key], href: usersHref({ filter: key === "all" ? undefined : key }) }))}
+              />
+            )}
+            <NewAccount />
+          </div>
         }
       />
       {failed && <SectionFailure onRetry={reload} />}

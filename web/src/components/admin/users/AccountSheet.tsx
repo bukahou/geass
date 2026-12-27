@@ -1,6 +1,6 @@
 "use client";
 
-/** 一个账号的侧板: 头部 · 四个数 · 权限 · 登录中的设备 · 最近观看 · 封禁。能不能改、为什么不能, 都是后端说的, 这里只显示。 */
+/** 一个账号的侧板: 头部 · 四个数 · 密码 · 权限 · 登录中的设备 · 最近观看 · 封禁。能不能改、为什么不能, 都是后端说的, 这里只显示。 */
 import { getAdminAccount } from "@/api/v2/generated/admin/admin";
 import type { AdminAccountDetail } from "@/api/v2/generated/model";
 import { BlockSkeleton } from "@/components/desk";
@@ -16,9 +16,10 @@ import { useReport } from "../useReport";
 import { WatchFeed } from "../WatchFeed";
 import { When } from "../When";
 import { AccountDevices } from "./AccountDevices";
+import { AccountPassword } from "./AccountPassword";
 import { AccountPermissions } from "./AccountPermissions";
 import { AccountStatus } from "./AccountStatus";
-import { loginMethodText, STATUS_NAME } from "./accountText";
+import { signInLine, STATUS_NAME } from "./accountText";
 import s from "./Users.module.css";
 
 export function LoadedAccount({ userId }: { userId: string }) {
@@ -42,7 +43,7 @@ function AccountDetails({ detail }: { detail: AdminAccountDetail }) {
             {account.self && "（你）"}
           </h2>
           <p>
-            @{account.username} · {loginMethodText(account)}登录 · {jstDay(detail.createdAt)} 注册
+            @{account.username} · {signInLine(account)} · {jstDay(detail.createdAt)} 注册
             {account.status !== "active" && <> <span className={`${tag.tag} ${tag.bad}`}>{STATUS_NAME[account.status]}</span></>}
           </p>
         </div>
@@ -65,6 +66,9 @@ function AccountDetails({ detail }: { detail: AdminAccountDetail }) {
           <dd>{account.lastLoginAt ? <When at={account.lastLoginAt} now={detail.generatedAt} /> : "—"}</dd>
         </div>
       </dl>
+
+      <h3>密码</h3>
+      <AccountPassword account={account} />
 
       <h3>权限</h3>
       <AccountPermissions detail={detail} />

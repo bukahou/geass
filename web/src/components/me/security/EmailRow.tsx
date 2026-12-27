@@ -44,12 +44,13 @@ export function EmailRow({ email, signIn, open, onOpen, onClose, onChanged }: Em
   // 打开页面时接口说的; 之后认证过一次就不再先问, 真过期了接口会说
   const [confirmed, setConfirmed] = useState(signIn.reauthValid);
   const opener = useReturnFocus(open);
-  const why = auth("reauth.changeEmail", { minutes: Math.round(signIn.reauthWindowSeconds / 60) });
+  // 能换邮箱的都有密码, 用不到第三方那一份
+  const why = { password: auth("reauth.changeEmail", { minutes: Math.round(signIn.reauthWindowSeconds / 60) }) };
 
   async function start() {
     onOpen();
     if (confirmed) return;
-    if (await reauth.ask(why)) setConfirmed(true);
+    if (await reauth.ask(why, signIn.reauthMethod)) setConfirmed(true);
     else onClose();
   }
   return (

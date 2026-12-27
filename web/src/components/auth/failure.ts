@@ -11,10 +11,10 @@ import { ApiError } from "@/api/core/error";
 import type { PasswordProblem } from "@/api/v2/generated/model";
 
 /** 表单里的一格; 值就是那一格输入框的 name */
-export type FieldName = "identifier" | "username" | "email" | "code" | "currentPassword" | "password";
+export type FieldName = "identifier" | "username" | "email" | "code" | "currentPassword" | "password" | "name";
 
 /** 出错的是哪一件事: 同一个码在不同的事上说法不同 */
-export type AccountFlow = "signIn" | "register" | "recovery" | "setup" | "changePassword" | "changeEmail" | "reauth";
+export type AccountFlow = "signIn" | "register" | "recovery" | "setup" | "changePassword" | "changeEmail" | "reauth" | "createAccount";
 
 /** 一句话: messages 里的键 (相对 auth) 与要填进去的数 */
 export interface FailureLine {

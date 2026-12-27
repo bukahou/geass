@@ -28,8 +28,16 @@ type SignInInfo struct {
 	ReauthWindow time.Duration
 }
 
-// providerNames 上游的名字, 显示用。没列的原样给。
-var providerNames = map[string]string{"google": "Google", model.ProviderAkasha: "akasha"}
+// providerNames 上游的名字, 显示用。
+var providerNames = map[string]string{"google": "Google", model.ProviderAkasha: "akasha", "": "第三方"}
+
+// providerName 没列的原样给; 空 = 说不出是哪家 (没有身份行)。
+func providerName(provider string) string {
+	if name, listed := providerNames[provider]; listed {
+		return name
+	}
+	return provider
+}
 
 func (s *userService) GetSignIn(ctx context.Context, userID binuuid.ID, sessionID string) (SignInInfo, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -46,9 +54,7 @@ func (s *userService) GetSignIn(ctx context.Context, userID binuuid.ID, sessionI
 		if out.Provider, err = s.identities.FindProvider(ctx, userID); err != nil {
 			return SignInInfo{}, err
 		}
-		if out.ProviderName = providerNames[out.Provider]; out.ProviderName == "" {
-			out.ProviderName = out.Provider
-		}
+		out.ProviderName = providerName(out.Provider)
 		return out, nil
 	}
 	methods, err := s.local.Methods.List(ctx, account.UserID(userID.String()))
