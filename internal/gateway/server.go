@@ -21,13 +21,18 @@ import (
 	"github.com/bukahou/geass/pkg/server"
 )
 
+// RouteRegistrar 自己把路由挂到 mux 上的处理器 (浏览器导航的地址, 契约生成的 handler 表达不了)。
+type RouteRegistrar interface {
+	Register(mux *http.ServeMux)
+}
+
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
-// oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
-// 与"配置错了但端点还在"相比, 这个失败更直白。
+// socialLogin 挂第三方登录的浏览器地址 (走 akasha 的 OIDCHandler, 或转发给 user 服务的 SocialLoginForwarder);
+// 可为 nil (走 akasha 却没配置时) —— 那几个地址就不注册, 前端点了会 404, 与"配置错了但端点还在"相比, 这个失败更直白。
 //
-// 返回按完整路径模板注册了全部路由 (含手挂的第三方登录两条) 的 ServeMux ——
+// 返回按完整路径模板注册了全部路由 (含手挂的第三方登录) 的 ServeMux ——
 // 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
-func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
+func NewBFFHandler(user *client.UserClients, socialLogin RouteRegistrar, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -74,13 +79,13 @@ func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *
 		},
 	)
 
-	// 第三方登录的两个端点手工挂在 BaseRouter 上, 不走 oapi-codegen ——
+	// 第三方登录的几个地址手工挂在 BaseRouter 上, 不走 oapi-codegen ——
 	// 它们是浏览器导航 (302 + Set-Cookie + 读 cookie), 而 StrictServerInterface
 	// 的签名是 (ctx, RequestObject), 拿不到 *http.Request 也就读不了 cookie。
 	// 规格里为此专门写了说明 (见 api/openapi/gateway.yaml 顶部)。
 	mux := http.NewServeMux()
-	if oidc != nil {
-		oidc.Register(mux)
+	if socialLogin != nil {
+		socialLogin.Register(mux)
 	}
 
 	gatewayapi.HandlerWithOptions(strictSI, gatewayapi.StdHTTPServerOptions{

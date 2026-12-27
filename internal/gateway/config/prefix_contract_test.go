@@ -15,7 +15,8 @@ func TestDefaultPrefixes_底下都有接口(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths := []string{"/api/auth/oidc/callback"} // 由第三方登录送浏览器回来, 契约里只在说明中写着
+	// 由第三方登录送浏览器回来 (两条各一个), 契约里只在说明中写着
+	paths := []string{"/api/auth/oidc/callback", "/api/auth/federation/google/callback"}
 	for _, contract := range []string{"gateway.yaml", "gateway-v2.yaml"} {
 		text, err := os.ReadFile("../../../api/openapi/" + contract)
 		if err != nil {
