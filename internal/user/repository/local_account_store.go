@@ -12,6 +12,7 @@ import (
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/operationlog"
 )
 
 // LocalAccountStore 是交给身份内核本地账号入口的用户表: 读用户、按标识找人、改标识、建号、口令。只看得见本地账号 (kind = 1)。
@@ -147,6 +148,14 @@ var (
 
 // ============ 建号 ============
 
+// CreatedByAdmin 管理员建号时, 随账号在同一个事务里做的事。经内核的 AppData 原样交到 CreateLocalUser。
+type CreatedByAdmin struct {
+	// Actor 动手的人, 记进操作记录
+	Actor binuuid.ID
+	// Confirm 写用户行之前在事务里再确认一次 (他此刻还是管理员); 返回错误就不建
+	Confirm func(ctx context.Context, tx *AccountTx) error
+}
+
 // CreateLocalUser 建一个本地账号。⛔ 不写任何权限; ⛔ 不写口令列 (占位值也不要): 口令由内核接着写, 它只认「此刻没有口令」。
 //
 // 撞的是哪个唯一约束靠重查, 不解析数据库的错误串: 索引名会漂移, 「这个名字有没有人用」不会。
@@ -165,7 +174,11 @@ func (s *LocalAccountStore) CreateLocalUser(ctx context.Context, in localaccount
 		// ⚠️ 必须显式设: 零值是「停用」 (刻意的), 漏设 = 新用户登不进去
 		Status: model.StatusActive,
 	}
-	err = s.db.WithContext(ctx).Create(row).Error
+	if by, ok := in.AppData.(CreatedByAdmin); ok {
+		err = s.createByAdmin(ctx, row, by)
+	} else {
+		err = s.db.WithContext(ctx).Create(row).Error
+	}
 	if err == nil {
 		return account.UserID(id.String()), nil
 	}
@@ -182,6 +195,21 @@ func (s *LocalAccountStore) CreateLocalUser(ctx context.Context, in localaccount
 		}
 	}
 	return "", fmt.Errorf("建本地账号: %w", err)
+}
+
+func (s *LocalAccountStore) createByAdmin(ctx context.Context, row *model.User, by CreatedByAdmin) error {
+	_, err := NewAccountAdminRepository(s.db).RunOperation(ctx, by.Actor, operationlog.ActionAccountCreate, func(tx *AccountTx, batch *operationlog.Batch) error {
+		if err := by.Confirm(ctx, tx); err != nil {
+			return err
+		}
+		if err := tx.Users.Insert(ctx, row); err != nil {
+			return err
+		}
+		batch.At = time.Now()
+		batch.Targets = []operationlog.Target{{Type: operationlog.TargetUser, ID: row.ID.String(), After: operationlog.AccountState{Username: row.Username}}}
+		return nil
+	})
+	return err
 }
 
 // ============ 口令 ============

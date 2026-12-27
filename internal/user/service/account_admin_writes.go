@@ -165,7 +165,7 @@ func (s *accountAdmin) RevokeDevice(ctx context.Context, caller, target binuuid.
 	}
 	id := strconv.FormatInt(sessionID, 10)
 	if target == caller && id == currentSessionID {
-		return &ProtectedError{ProtectedSelf}
+		return &ProtectedError{Reason: ProtectedSelf}
 	}
 	_, err := s.cfg.Repo.RunOperation(ctx, caller, operationlog.ActionDeviceRevoke, func(tx *repository.AccountTx, batch *operationlog.Batch) error {
 		devices, err := tx.LockDevices(ctx, target)
@@ -190,7 +190,7 @@ func (s *accountAdmin) RevokeDevices(ctx context.Context, caller, target binuuid
 		return DevicesRevoked{}, err
 	}
 	if target == caller {
-		return DevicesRevoked{}, &ProtectedError{ProtectedSelf}
+		return DevicesRevoked{}, &ProtectedError{Reason: ProtectedSelf}
 	}
 	var out DevicesRevoked
 	_, err := s.cfg.Repo.RunOperation(ctx, caller, operationlog.ActionDeviceRevokeAll, func(tx *repository.AccountTx, batch *operationlog.Batch) error {

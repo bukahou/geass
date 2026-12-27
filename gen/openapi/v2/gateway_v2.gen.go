@@ -1384,13 +1384,16 @@ type ActressCount struct {
 type AdminAccount struct {
 	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
+	// CanIssueSetupCode 能不能给它发设定码 (设过密码的就是重置密码)
+	CanIssueSetupCode bool `json:"canIssueSetupCode"`
+
 	// Devices 登录中的设备数
 	Devices int32 `json:"devices"`
 
-	// HasPassword 能用密码登录
+	// HasPassword 本站账号 (用密码登录的那一种)
 	HasPassword bool `json:"hasPassword"`
 
-	// HasThirdParty 能用第三方账号登录
+	// HasThirdParty 第三方账号
 	HasThirdParty bool               `json:"hasThirdParty"`
 	Id            openapi_types.UUID `json:"id"`
 
@@ -1403,11 +1406,17 @@ type AdminAccount struct {
 	// Name 显示名。没设过就是用户名
 	Name string `json:"name"`
 
+	// PasswordSet 本站账号设过密码了。false = 还没设过, 要发设定码才登得进来
+	PasswordSet bool `json:"passwordSet"`
+
 	// Permissions 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
 	Permissions []AdminHeldPermission `json:"permissions"`
 
 	// Self 就是正在看的人自己
 	Self bool `json:"self"`
+
+	// SetupCodeNote 不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段
+	SetupCodeNote *string `json:"setupCodeNote,omitempty"`
 
 	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 	Status   UserStatus `json:"status"`
@@ -1853,6 +1862,28 @@ type AdminCompletion struct {
 	Records int64 `json:"records"`
 }
 
+// AdminCreateAccountInput defines model for AdminCreateAccountInput.
+type AdminCreateAccountInput struct {
+	Email *string `json:"email,omitempty"`
+
+	// EmailVerified 确认这个邮箱属于本人: 之后能用它登录、找回密码、收通知。没填邮箱时给 false
+	EmailVerified bool `json:"emailVerified"`
+
+	// Name 显示名。不填就用用户名
+	Name *string `json:"name,omitempty"`
+
+	// Username 规则见 getAccountRules
+	Username string `json:"username"`
+}
+
+// AdminCreatedAccount setupCode 没有 = 账号建好了, 但设定码没发出来, 到这个账号那里再发一次
+type AdminCreatedAccount struct {
+	Account AdminAccountBrief `json:"account"`
+
+	// SetupCode 一次性的设定码, 连同登录名转交本人
+	SetupCode *AdminSetupCode `json:"setupCode,omitempty"`
+}
+
 // AdminDevice defines model for AdminDevice.
 type AdminDevice struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -1990,6 +2021,14 @@ type AdminHeldPermission struct {
 
 	// Label 叫法, 可以直接显示
 	Label string `json:"label"`
+}
+
+// AdminIssuedSetupCode revoked 只在 suspectedCompromise 时有: 退出了几台设备
+type AdminIssuedSetupCode struct {
+	Revoked *AdminDevicesRevoked `json:"revoked,omitempty"`
+
+	// SetupCode 一次性的设定码, 连同登录名转交本人
+	SetupCode AdminSetupCode `json:"setupCode"`
 }
 
 // AdminLibrarySummary defines model for AdminLibrarySummary.
@@ -2572,6 +2611,22 @@ type AdminSaveResult struct {
 
 	// Unchanged 本来就是那样的
 	Unchanged int32 `json:"unchanged"`
+}
+
+// AdminSetupCode 一次性的设定码, 连同登录名转交本人
+type AdminSetupCode struct {
+	// Code 设定码。空格、连字符、大小写都认, 显示时可以分组
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Username 本人设密码时要填的登录名
+	Username string `json:"username"`
+}
+
+// AdminSetupCodeInput defines model for AdminSetupCodeInput.
+type AdminSetupCodeInput struct {
+	// SuspectedCompromise true = 怀疑密码被盗: 旧密码立刻作废, 全部设备退出。false = 旧密码在设定码被用掉之前仍然有效
+	SuspectedCompromise bool `json:"suspectedCompromise"`
 }
 
 // AdminShell defines model for AdminShell.
@@ -7040,6 +7095,12 @@ type SearchAllParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateAdminAccountJSONRequestBody defines body for CreateAdminAccount for application/json ContentType.
+type CreateAdminAccountJSONRequestBody = AdminCreateAccountInput
+
+// IssueAdminSetupCodeJSONRequestBody defines body for IssueAdminSetupCode for application/json ContentType.
+type IssueAdminSetupCodeJSONRequestBody = AdminSetupCodeInput
+
 // SetAdminQualityMarksJSONRequestBody defines body for SetAdminQualityMarks for application/json ContentType.
 type SetAdminQualityMarksJSONRequestBody = AdminQualityMarkRequest
 
@@ -7102,6 +7163,9 @@ type ServerInterface interface {
 	// 后台用户页
 	// (GET /api/v2/admin/accounts)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
+	// 新建一个本站账号, 并拿到它的设定码
+	// (POST /api/v2/admin/accounts)
+	CreateAdminAccount(w http.ResponseWriter, r *http.Request)
 	// 按名字找一个账号
 	// (GET /api/v2/admin/accounts/lookup)
 	FindAdminAccount(w http.ResponseWriter, r *http.Request, params FindAdminAccountParams)
@@ -7114,6 +7178,9 @@ type ServerInterface interface {
 	// 让一台设备退出
 	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
 	RevokeAdminAccountSession(w http.ResponseWriter, r *http.Request, userId UserId, sessionId int64)
+	// 给一个本站账号发设定码 (设过密码的就是重置)
+	// (POST /api/v2/admin/accounts/{userId}/setup-code)
+	IssueAdminSetupCode(w http.ResponseWriter, r *http.Request, userId UserId)
 	// 清掉主站的全部缓存
 	// (DELETE /api/v2/admin/cache)
 	PurgeAdminCache(w http.ResponseWriter, r *http.Request)
@@ -7474,6 +7541,26 @@ func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// CreateAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FindAdminAccount operation middleware
 func (siw *ServerInterfaceWrapper) FindAdminAccount(w http.ResponseWriter, r *http.Request) {
 
@@ -7609,6 +7696,38 @@ func (siw *ServerInterfaceWrapper) RevokeAdminAccountSession(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAdminAccountSession(w, r, userId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueAdminSetupCode operation middleware
+func (siw *ServerInterfaceWrapper) IssueAdminSetupCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueAdminSetupCode(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12312,10 +12431,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts", wrapper.ListAdminAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/admin/accounts", wrapper.CreateAdminAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/lookup", wrapper.FindAdminAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}", wrapper.GetAdminAccount)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions", wrapper.RevokeAdminAccountSessions)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions/{sessionId}", wrapper.RevokeAdminAccountSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/setup-code", wrapper.IssueAdminSetupCode)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.PurgeAdminCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.GetAdminCache)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache/{cacheKey}", wrapper.PurgeAdminCacheGroup)
@@ -12490,6 +12611,97 @@ type ListAdminAccountsdefaultJSONResponse struct {
 }
 
 func (response ListAdminAccountsdefaultJSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccountRequestObject struct {
+	Body *CreateAdminAccountJSONRequestBody
+}
+
+type CreateAdminAccountResponseObject interface {
+	VisitCreateAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminAccount201ResponseHeaders struct {
+	CacheControl *string
+}
+
+type CreateAdminAccount201JSONResponse struct {
+	Body    AdminCreatedAccount
+	Headers CreateAdminAccount201ResponseHeaders
+}
+
+func (response CreateAdminAccount201JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount400JSONResponse struct{ ErrorJSONResponse }
+
+func (response CreateAdminAccount400JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount403JSONResponse Error
+
+func (response CreateAdminAccount403JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount409JSONResponse Error
+
+func (response CreateAdminAccount409JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccountdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateAdminAccountdefaultJSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12731,6 +12943,84 @@ type RevokeAdminAccountSessiondefaultJSONResponse struct {
 }
 
 func (response RevokeAdminAccountSessiondefaultJSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCodeRequestObject struct {
+	UserId UserId `json:"userId"`
+	Body   *IssueAdminSetupCodeJSONRequestBody
+}
+
+type IssueAdminSetupCodeResponseObject interface {
+	VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error
+}
+
+type IssueAdminSetupCode200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type IssueAdminSetupCode200JSONResponse struct {
+	Body    AdminIssuedSetupCode
+	Headers IssueAdminSetupCode200ResponseHeaders
+}
+
+func (response IssueAdminSetupCode200JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCode403JSONResponse struct{ ErrorJSONResponse }
+
+func (response IssueAdminSetupCode403JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCode404JSONResponse Error
+
+func (response IssueAdminSetupCode404JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCodedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response IssueAdminSetupCodedefaultJSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -17981,6 +18271,9 @@ type StrictServerInterface interface {
 	// 后台用户页
 	// (GET /api/v2/admin/accounts)
 	ListAdminAccounts(ctx context.Context, request ListAdminAccountsRequestObject) (ListAdminAccountsResponseObject, error)
+	// 新建一个本站账号, 并拿到它的设定码
+	// (POST /api/v2/admin/accounts)
+	CreateAdminAccount(ctx context.Context, request CreateAdminAccountRequestObject) (CreateAdminAccountResponseObject, error)
 	// 按名字找一个账号
 	// (GET /api/v2/admin/accounts/lookup)
 	FindAdminAccount(ctx context.Context, request FindAdminAccountRequestObject) (FindAdminAccountResponseObject, error)
@@ -17993,6 +18286,9 @@ type StrictServerInterface interface {
 	// 让一台设备退出
 	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
 	RevokeAdminAccountSession(ctx context.Context, request RevokeAdminAccountSessionRequestObject) (RevokeAdminAccountSessionResponseObject, error)
+	// 给一个本站账号发设定码 (设过密码的就是重置)
+	// (POST /api/v2/admin/accounts/{userId}/setup-code)
+	IssueAdminSetupCode(ctx context.Context, request IssueAdminSetupCodeRequestObject) (IssueAdminSetupCodeResponseObject, error)
 	// 清掉主站的全部缓存
 	// (DELETE /api/v2/admin/cache)
 	PurgeAdminCache(ctx context.Context, request PurgeAdminCacheRequestObject) (PurgeAdminCacheResponseObject, error)
@@ -18347,6 +18643,37 @@ func (sh *strictHandler) ListAdminAccounts(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// CreateAdminAccount operation middleware
+func (sh *strictHandler) CreateAdminAccount(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminAccountRequestObject
+
+	var body CreateAdminAccountJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAdminAccount(ctx, request.(CreateAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminAccountResponseObject); ok {
+		if err := validResponse.VisitCreateAdminAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // FindAdminAccount operation middleware
 func (sh *strictHandler) FindAdminAccount(w http.ResponseWriter, r *http.Request, params FindAdminAccountParams) {
 	var request FindAdminAccountRequestObject
@@ -18445,6 +18772,39 @@ func (sh *strictHandler) RevokeAdminAccountSession(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeAdminAccountSessionResponseObject); ok {
 		if err := validResponse.VisitRevokeAdminAccountSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueAdminSetupCode operation middleware
+func (sh *strictHandler) IssueAdminSetupCode(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request IssueAdminSetupCodeRequestObject
+
+	request.UserId = userId
+
+	var body IssueAdminSetupCodeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IssueAdminSetupCode(ctx, request.(IssueAdminSetupCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueAdminSetupCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueAdminSetupCodeResponseObject); ok {
+		if err := validResponse.VisitIssueAdminSetupCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

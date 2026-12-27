@@ -82,10 +82,14 @@ func newAccountFixture(t *testing.T, db *gorm.DB) *accountFixture {
 	}
 	f := &accountFixture{t: t, db: db, guard: guard, epoch: &memEpochs{at: map[string]time.Time{}}, cache: newMemPermCache()}
 	kernel, counters := testKernel(t, db, f.epoch)
+	recent, err := NewRecentAuth(repository.NewSessionRepository(db), kernel.Policy())
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := NewAccountAdminService(AccountAdminConfig{
 		Repo: repository.NewAccountAdminRepository(db), Users: users, Sessions: guard,
 		Permissions: repository.NewPermissionRepository(db), PermCache: f.cache,
-		Kernel: kernel.Admin, Counters: counters, LockRules: kernel.ThrottleRules(), RevokesAccess: true,
+		Kernel: kernel.Admin, Recent: recent, Counters: counters, LockRules: kernel.ThrottleRules(), RevokesAccess: true,
 		AccessTTL: 15 * time.Minute, LoginsKeptFor: 180 * 24 * time.Hour,
 	})
 	if err != nil {

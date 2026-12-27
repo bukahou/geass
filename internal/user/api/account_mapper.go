@@ -20,6 +20,7 @@ func accountToProto(a service.Account) *userv1.Account {
 		Profile: briefToProto(a.AccountBrief), Self: a.Self, Permissions: a.Permissions,
 		HasPassword: a.Kind == model.KindLocal, HasThirdParty: a.Kind == model.KindThirdParty, Devices: a.Devices, Status: a.Status.String(),
 		LastLoginAt: timestampPtrOrNil(a.LastLoginAt), CreatedAt: timestampOrNil(a.CreatedAt),
+		PasswordSet: a.PasswordSet, CanIssueSetupCode: a.SetupCodeNote == "", SetupCodeNote: a.SetupCodeNote,
 	}
 }
 
@@ -82,6 +83,13 @@ func loginAttemptPageToProto(p service.LoginAttemptPage) *userv1.ListLoginAttemp
 		out.Accounts = append(out.Accounts, briefToProto(a))
 	}
 	return out
+}
+
+func setupCodeToProto(c *service.SetupCode) *userv1.SetupCode {
+	if c == nil {
+		return nil
+	}
+	return &userv1.SetupCode{Username: c.Username, Code: c.Code, ExpiresAt: timestampOrNil(c.ExpiresAt)}
 }
 
 func lockoutsToProto(l service.Lockouts) *userv1.ListLockoutsResponse {

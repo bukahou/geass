@@ -13,6 +13,7 @@ import (
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // 管理员对账号做的事 (需 user:manage, 由 service 逐个方法确认)。
@@ -134,6 +135,55 @@ func (a *UserAPI) FindAccount(ctx context.Context, req *connect.Request[userv1.F
 	out := &userv1.FindAccountResponse{}
 	if !id.IsZero() {
 		out.UserId = id.String()
+	}
+	return connect.NewResponse(out), nil
+}
+
+// operatorOf 动手的管理员: 他自己与正在用的这条会话 (看他最近认证过没有)。
+func operatorOf(req connect.AnyRequest) (service.Operator, error) {
+	caller, err := extractUserID(req)
+	return service.Operator{ID: caller, SessionID: extractSessionID(req)}, err
+}
+
+// setupFailure 建号与发设定码没成功: 「不是管理员」「这个账号不能动」与别的后台操作同一种回答, 其余是内核裁决的, 带 AccountFailure。
+func setupFailure(ctx context.Context, err error) error {
+	rpcerror.Helper()
+	if errors.As(err, new(*service.ProtectedError)) || errors.Is(err, service.ErrNotAdmin) {
+		return accountError(ctx, err)
+	}
+	return accountFailure(ctx, err, flowAdmin)
+}
+
+func (a *UserAPI) CreateAccount(ctx context.Context, req *connect.Request[userv1.CreateAccountRequest]) (*connect.Response[userv1.CreateAccountResponse], error) {
+	operator, err := operatorOf(req)
+	if err != nil {
+		return nil, err
+	}
+	created, err := a.accounts.CreateAccount(ctx, operator, service.NewAccount{
+		Username: req.Msg.GetUsername(), Name: req.Msg.GetName(), Email: req.Msg.GetEmail(), EmailVerified: req.Msg.GetEmailVerified(),
+	})
+	if err != nil {
+		return nil, setupFailure(ctx, err)
+	}
+	return connect.NewResponse(&userv1.CreateAccountResponse{Account: briefToProto(created.Account), SetupCode: setupCodeToProto(created.SetupCode)}), nil
+}
+
+func (a *UserAPI) IssueSetupCode(ctx context.Context, req *connect.Request[userv1.IssueSetupCodeRequest]) (*connect.Response[userv1.IssueSetupCodeResponse], error) {
+	_, target, err := adminTarget(req, req.Msg.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	operator, err := operatorOf(req)
+	if err != nil {
+		return nil, err
+	}
+	issued, err := a.accounts.IssueSetupCode(ctx, operator, target, req.Msg.GetSuspectedCompromise())
+	if err != nil {
+		return nil, setupFailure(ctx, err)
+	}
+	out := &userv1.IssueSetupCodeResponse{SetupCode: setupCodeToProto(&issued.SetupCode)}
+	if r := issued.Revoked; r != nil {
+		out.Revoked = &userv1.RevokeAccountDevicesResponse{Revoked: r.Count, AtOnce: r.AtOnce, AccessMinutes: a.accounts.AccessMinutes()}
 	}
 	return connect.NewResponse(out), nil
 }

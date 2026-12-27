@@ -166,7 +166,7 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 	accountAdmin, err := service.NewAccountAdminService(service.AccountAdminConfig{
 		Repo: repository.NewAccountAdminRepository(d.DB), Users: userRepo, Sessions: sessionGuard,
 		Permissions: permRepo, PermCache: d.PermCache, AccessTTL: d.AccessTokenTTL, LoginsKeptFor: d.LoginsKeptFor,
-		Kernel: local.Admin, Counters: local.Counters, LockRules: local.ThrottleRules(), RevokesAccess: d.Epochs != nil,
+		Kernel: local.Admin, Recent: recent, Counters: local.Counters, LockRules: local.ThrottleRules(), RevokesAccess: d.Epochs != nil,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("装配账号管理失败: %w", err)
