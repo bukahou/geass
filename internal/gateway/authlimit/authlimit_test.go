@@ -54,7 +54,8 @@ func Test限流_分组计(t *testing.T) {
 	groups := [][]string{
 		{"POST /api/auth/login"},
 		{"POST /api/auth/register/send-code", "POST /api/auth/register"},
-		{"POST /api/auth/forgot-password", "POST /api/auth/reset-password"},
+		{"POST /api/auth/forgot-password", "POST /api/auth/reset-password", "POST /api/auth/setup-password"},
+		{"POST /api/v2/me/password", "POST /api/v2/me/reauth"},
 		{"GET /api/auth/oidc/start", "GET /api/auth/federation/google/start"},
 	}
 	h := newLimited(uniform(4))
@@ -83,6 +84,7 @@ func Test限流_不该限的不限(t *testing.T) {
 		{"POST", "/api/auth/refresh"}, {"POST", "/api/auth/logout"}, {"GET", "/api/auth/sessions"},
 		{"GET", "/api/auth/federation/google/callback"}, {"GET", "/api/auth/oidc/callback"},
 		{"OPTIONS", "/api/auth/login"}, {"GET", "/api/auth/login"}, {"POST", "/api/auth/login-other"},
+		{"GET", "/api/auth/options"}, {"GET", "/api/v2/me/sign-in"}, {"GET", "/api/v2/me/profile"},
 	} {
 		for range 50 {
 			if blocked(t, send(h, entry[0], entry[1], "203.0.113.7")) {

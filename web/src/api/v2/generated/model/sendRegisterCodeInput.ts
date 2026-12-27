@@ -9,7 +9,11 @@
  */
 
 export interface SendRegisterCodeInput {
-  /** 3 到 32 位, 字母、数字与 _ . -; 存成小写 */
+  /**
+     * 规则见 getAccountRules; 存成小写
+     * @maxLength 255
+     */
   username: string;
+  /** @maxLength 254 */
   email: string;
 }

@@ -16,8 +16,10 @@ export interface Error {
   message: string;
   /** 仅 5xx 带; 用户报障时给运维 */
   traceId?: string;
-  /** 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。会出现没见过的值, 按 message 显示就行 */
+  /** 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回、账号与安全这些接口有。会出现没见过的值, 按 message 显示就行 */
   reason?: string;
   /** 新密码不合要求时, 逐条说明 (reason = password_rejected) */
   problems?: PasswordProblem[];
+  /** 该怎么再认证 (reason = reauth_required), 取值同 ReauthMethod */
+  reauthMethod?: string;
 }

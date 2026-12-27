@@ -1,4 +1,5 @@
-// Package authlimit 是登录相关接口的按来源限频率: 登录、注册两步、找回两步、第三方登录的出发, 各组单独计。
+// Package authlimit 是登录相关接口的按来源限频率: 登录、注册两步、找回两步与凭设定码设密码、已登录的人再交密码、
+// 第三方登录的出发, 各组单独计。
 //
 // 为什么在网关做: 核对口令很贵 (每次占满一个核几十毫秒、近二十 MiB 内存), 同时能算的个数有限; 一个来源狂发登录,
 // 所有人的登录都要排队。下游的登录防护数的是「错了几次」, 管不到「发得多快」, 而且要先走到下游才数得着。
@@ -19,11 +20,11 @@ import (
 
 // Quotas 各组的额度, 按来源计 (IPv6 按 /64)。
 type Quotas struct {
-	// Login 口令登录
+	// Login 口令登录; 已登录的人再交密码 (改密、近期认证) 额度相同, 另计
 	Login sourcelimit.Quota
 	// Registration 注册的两步合计
 	Registration sourcelimit.Quota
-	// Recovery 找回的两步合计
+	// Recovery 找回的两步与凭设定码设密码合计
 	Recovery sourcelimit.Quota
 	// SocialStart 第三方登录的固定入口与出发合计 (点一次登录经过两个地址)
 	SocialStart sourcelimit.Quota
@@ -51,7 +52,8 @@ func Middleware(quotas Quotas, writeError func(http.ResponseWriter, *http.Reques
 	}{
 		{"login", quotas.Login, []string{"POST /api/auth/login"}},
 		{"registration", quotas.Registration, []string{"POST /api/auth/register/send-code", "POST /api/auth/register"}},
-		{"recovery", quotas.Recovery, []string{"POST /api/auth/forgot-password", "POST /api/auth/reset-password"}},
+		{"recovery", quotas.Recovery, []string{"POST /api/auth/forgot-password", "POST /api/auth/reset-password", "POST /api/auth/setup-password"}},
+		{"reverify", quotas.Login, []string{"POST /api/v2/me/password", "POST /api/v2/me/reauth"}},
 		{"social_start", quotas.SocialStart, []string{"GET /api/auth/oidc/start", "GET /api/auth/federation/{provider}/start"}},
 	} {
 		limiter := sourcelimit.NewLimiter(group.quota, sourcelimit.Notes{

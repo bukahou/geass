@@ -9,13 +9,16 @@
  */
 import type {
   AuthUser,
+  ChangePasswordInput,
   CheckFavorites200,
   CheckFavoritesParams,
   CheckFollows200,
   CheckFollowsParams,
   Collection,
   CollectionDetail,
+  ConfirmEmailChangeInput,
   CreateCollectionBody,
+  EmailChangeResult,
   GetCollectionParams,
   GetPlaybackProgressParams,
   ListCollections200,
@@ -29,12 +32,17 @@ import type {
   MediaCardPage,
   MediaRef,
   MediaType,
+  MySignIn,
+  PasswordSetResult,
   PlayState,
   PlayStatePage,
   PlaybackRef,
   ProgressInput,
   ProgressResult,
   RatingInput,
+  ReauthInput,
+  ReauthResult,
+  StartEmailChangeInput,
   UpdateCollectionBody
 } from '../model';
 
@@ -418,7 +426,7 @@ export const removeCollectionItem = (
  * 管理员授权后, 客户端重新拉一次本端点即可生效, 不必重新登录。
  * 空数组是正常状态 (新注册与 akasha 首登都是零权限), ⛔ 不要解释成"未加载"。
  *
- * ⛔ 改资料 / 改密 / 改邮箱【不在这一批】—— 等"我"那一页做到时再补, 不预先加。
+ * 改密 / 改邮箱见下面的 /me/password 与 /me/email; ⛔ 改名字、头像还没有。
  * @summary 我是谁 —— 当前登录用户的资料
  */
 export const getMyProfile = (
@@ -426,6 +434,79 @@ export const getMyProfile = (
  options?: SecondParameter<typeof orvalMutator<AuthUser>>,) => {
       return orvalMutator<AuthUser>(
       {url: `/api/v2/me/profile`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.GetSignIn。能不能改由服务端定, 页面照着显示。
+ * @summary 我用什么登录, 能改哪几项
+ */
+export const getMySignIn = (
+
+ options?: SecondParameter<typeof orvalMutator<MySignIn>>,) => {
+      return orvalMutator<MySignIn>(
+      {url: `/api/v2/me/sign-in`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.Reauthenticate。别的接口回 403 (reason = reauth_required, reauthMethod = password) 时, 让人再输一次密码, 通过之后重做那件事。
+ * 每次都真的核对。不换令牌。输错与登录输错计在一起, 太多次同样会暂时锁住 (429)。
+ * 401 只在这台设备的登录已经被退出时出现。
+ * @summary 近期认证 —— 再输一次密码
+ */
+export const reauthenticate = (
+    reauthInput: ReauthInput,
+ options?: SecondParameter<typeof orvalMutator<ReauthResult>>,) => {
+      return orvalMutator<ReauthResult>(
+      {url: `/api/v2/me/reauth`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reauthInput
+    },
+      options);
+    }
+  /**
+ * ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备换一条新的 (session): 马上换掉手里旧的那一对令牌, 旧的再用就是 401。
+ * 原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
+ * @summary 改密码
+ */
+export const changeMyPassword = (
+    changePasswordInput: ChangePasswordInput,
+ options?: SecondParameter<typeof orvalMutator<PasswordSetResult>>,) => {
+      return orvalMutator<PasswordSetResult>(
+      {url: `/api/v2/me/password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: changePasswordInput
+    },
+      options);
+    }
+  /**
+ * ⇒ user.RequestEmailChange。要这条会话最近认证过, 否则 403 (reason = reauth_required): 先 /me/reauth 再来。
+ * 新邮箱已经有别的账号时照样回 204, 到第二步才说。信的语言按 Accept-Language (中 / 日 / 英)。
+ * @summary 改邮箱的第一步 —— 往新邮箱发验证码
+ */
+export const startMyEmailChange = (
+    startEmailChangeInput: StartEmailChangeInput,
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
+      return orvalMutator<void>(
+      {url: `/api/v2/me/email/start`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: startEmailChangeInput
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ConfirmEmailChange。与改密一样, 成功之后全部登录都失效, 当前设备换一条新的 (session)。
+ * 验证码不对或过期 400 (reason = invalid_code); 新邮箱已被别的账号使用 409 (reason = email_taken)。
+ * @summary 改邮箱的第二步 —— 验码写入
+ */
+export const confirmMyEmailChange = (
+    confirmEmailChangeInput: ConfirmEmailChangeInput,
+ options?: SecondParameter<typeof orvalMutator<EmailChangeResult>>,) => {
+      return orvalMutator<EmailChangeResult>(
+      {url: `/api/v2/me/email/confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: confirmEmailChangeInput
     },
       options);
     }
@@ -453,3 +534,8 @@ export type DeleteCollectionResult = NonNullable<Awaited<ReturnType<typeof delet
 export type AddCollectionItemResult = NonNullable<Awaited<ReturnType<typeof addCollectionItem>>>
 export type RemoveCollectionItemResult = NonNullable<Awaited<ReturnType<typeof removeCollectionItem>>>
 export type GetMyProfileResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>
+export type GetMySignInResult = NonNullable<Awaited<ReturnType<typeof getMySignIn>>>
+export type ReauthenticateResult = NonNullable<Awaited<ReturnType<typeof reauthenticate>>>
+export type ChangeMyPasswordResult = NonNullable<Awaited<ReturnType<typeof changeMyPassword>>>
+export type StartMyEmailChangeResult = NonNullable<Awaited<ReturnType<typeof startMyEmailChange>>>
+export type ConfirmMyEmailChangeResult = NonNullable<Awaited<ReturnType<typeof confirmMyEmailChange>>>

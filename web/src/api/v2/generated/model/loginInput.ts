@@ -9,7 +9,11 @@
  */
 
 export interface LoginInput {
-  /** 用户名, 或验证过的邮箱 */
+  /**
+     * 用户名, 或验证过的邮箱
+     * @maxLength 255
+     */
   username: string;
+  /** @maxLength 512 */
   password: string;
 }

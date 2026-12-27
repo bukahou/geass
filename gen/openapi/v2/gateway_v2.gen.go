@@ -940,6 +940,24 @@ func (e PermissionKey) Valid() bool {
 	}
 }
 
+// Defines values for ReauthMethod.
+const (
+	ReauthMethodPassword   ReauthMethod = "password"
+	ReauthMethodThirdParty ReauthMethod = "third_party"
+)
+
+// Valid indicates whether the value is a known member of the ReauthMethod enum.
+func (e ReauthMethod) Valid() bool {
+	switch e {
+	case ReauthMethodPassword:
+		return true
+	case ReauthMethodThirdParty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Season.
 const (
 	SeasonAutumn Season = "autumn"
@@ -3337,6 +3355,17 @@ type ArtistSummary struct {
 	SongCount *int `json:"songCount,omitempty"`
 }
 
+// AuthResult 登录结果 (双 token + 用户)
+type AuthResult struct {
+	AccessExpiresAt  *time.Time `json:"accessExpiresAt,omitempty"`
+	AccessToken      string     `json:"accessToken"`
+	RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`
+	RefreshToken     string     `json:"refreshToken"`
+
+	// User 用户信息 (登录/注册返回)
+	User AuthUser `json:"user"`
+}
+
 // AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
 type AuthType string
 
@@ -3611,6 +3640,14 @@ type BrowseYearOptions struct {
 // ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
 type BrowseYearUnit string
 
+// ChangePasswordInput defines model for ChangePasswordInput.
+type ChangePasswordInput struct {
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword 规则见 getAccountRules
+	NewPassword string `json:"newPassword"`
+}
+
 // Collection defines model for Collection.
 type Collection struct {
 	// AutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
@@ -3653,6 +3690,12 @@ type CollectionDetail struct {
 
 // CollectionKind Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
 type CollectionKind string
+
+// ConfirmEmailChangeInput defines model for ConfirmEmailChangeInput.
+type ConfirmEmailChangeInput struct {
+	// Code 新邮箱收到的验证码
+	Code string `json:"code"`
+}
 
 // ContentDomain public = 视频与音乐; private = 成人类型
 type ContentDomain string
@@ -3924,6 +3967,18 @@ type DiarySummary struct {
 	Titles int `json:"titles"`
 }
 
+// EmailChangeResult session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌
+type EmailChangeResult struct {
+	// Email 现在的邮箱
+	Email string `json:"email"`
+
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
+	// SignInAgain true = 邮箱已经改好, 但这台设备没换上新的登录 (没有 session), 请重新登录
+	SignInAgain bool `json:"signInAgain"`
+}
+
 // Episode 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
 // ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
 // 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集。
@@ -3986,8 +4041,11 @@ type Error struct {
 	// Problems 新密码不合要求时, 逐条说明 (reason = password_rejected)
 	Problems *[]PasswordProblem `json:"problems,omitempty"`
 
-	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。会出现没见过的值, 按 message 显示就行
+	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回、账号与安全这些接口有。会出现没见过的值, 按 message 显示就行
 	Reason *string `json:"reason,omitempty"`
+
+	// ReauthMethod 该怎么再认证 (reason = reauth_required), 取值同 ReauthMethod
+	ReauthMethod *string `json:"reauthMethod,omitempty"`
 
 	// TraceId 仅 5xx 带; 用户报障时给运维
 	TraceId *string `json:"traceId,omitempty"`
@@ -4873,6 +4931,32 @@ type MyMediaState struct {
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
 }
 
+// MySignIn defines model for MySignIn.
+type MySignIn struct {
+	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+	AuthType          AuthType `json:"authType"`
+	CanChangeEmail    bool     `json:"canChangeEmail"`
+	CanChangePassword bool     `json:"canChangePassword"`
+
+	// Email 本站账号是验证过的邮箱, 第三方账号是上游给的。没有邮箱时没有这个字段
+	Email *string `json:"email,omitempty"`
+
+	// Provider 第三方账号经哪个上游 (google); 本站账号没有这个字段
+	Provider *string `json:"provider,omitempty"`
+
+	// ProviderName 上游的名字, 可以直接显示
+	ProviderName *string `json:"providerName,omitempty"`
+
+	// ReauthMethod 怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事
+	ReauthMethod ReauthMethod `json:"reauthMethod"`
+
+	// ReauthValid 这条会话最近认证过, 改邮箱这类事现在不用再认证
+	ReauthValid bool `json:"reauthValid"`
+
+	// ReauthValidUntil reauthValid 为 true 时, 到什么时候
+	ReauthValidUntil *time.Time `json:"reauthValidUntil,omitempty"`
+}
+
 // NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。
 type NameCount struct {
 	Count int `json:"count"`
@@ -4888,6 +4972,25 @@ type PasswordProblem struct {
 
 	// Problem too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached; 会出现没见过的值
 	Problem string `json:"problem"`
+}
+
+// PasswordSetResult 新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
+// session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+type PasswordSetResult struct {
+	// BreachChecked false = 没查成, ⛔ 不能把「没有提醒」显示成「密码安全」
+	BreachChecked bool `json:"breachChecked"`
+
+	// BreachCount 出现过几次
+	BreachCount *int64 `json:"breachCount,omitempty"`
+
+	// PasswordBreached 新密码出现在已泄露的密码里。照样设好了, 只是提醒换一个
+	PasswordBreached bool `json:"passwordBreached"`
+
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
+	// SignInAgain true = 密码已经设好, 但这台设备没登录上 (没有 session), 请用新密码重新登录
+	SignInAgain bool `json:"signInAgain"`
 }
 
 // PermissionKey 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
@@ -5124,6 +5227,20 @@ type RatingLevel struct {
 // RatingStars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
 // ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
 type RatingStars = int
+
+// ReauthInput defines model for ReauthInput.
+type ReauthInput struct {
+	Password string `json:"password"`
+}
+
+// ReauthMethod 怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事
+type ReauthMethod string
+
+// ReauthResult defines model for ReauthResult.
+type ReauthResult struct {
+	// ValidUntil 到这一刻之前不用再认证
+	ValidUntil time.Time `json:"validUntil"`
+}
 
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
@@ -5428,6 +5545,11 @@ type SpotlightCard struct {
 
 	// Year 发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate)
 	Year *int `json:"year,omitempty"`
+}
+
+// StartEmailChangeInput defines model for StartEmailChangeInput.
+type StartEmailChangeInput struct {
+	Email string `json:"email"`
 }
 
 // TagCount 一个标签及其在该类型下的作品数。
@@ -6951,8 +7073,17 @@ type CreateCollectionJSONRequestBody CreateCollectionJSONBody
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody UpdateCollectionJSONBody
 
+// ConfirmMyEmailChangeJSONRequestBody defines body for ConfirmMyEmailChange for application/json ContentType.
+type ConfirmMyEmailChangeJSONRequestBody = ConfirmEmailChangeInput
+
+// StartMyEmailChangeJSONRequestBody defines body for StartMyEmailChange for application/json ContentType.
+type StartMyEmailChangeJSONRequestBody = StartEmailChangeInput
+
 // AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
 type AddFavoriteJSONRequestBody = MediaRef
+
+// ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
+type ChangeMyPasswordJSONRequestBody = ChangePasswordInput
 
 // UpdatePlaybackProgressJSONRequestBody defines body for UpdatePlaybackProgress for application/json ContentType.
 type UpdatePlaybackProgressJSONRequestBody = ProgressInput
@@ -6962,6 +7093,9 @@ type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
 // SetRatingJSONRequestBody defines body for SetRating for application/json ContentType.
 type SetRatingJSONRequestBody = RatingInput
+
+// ReauthenticateJSONRequestBody defines body for Reauthenticate for application/json ContentType.
+type ReauthenticateJSONRequestBody = ReauthInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -7211,6 +7345,12 @@ type ServerInterface interface {
 	// 月度小结 + 热力图数据
 	// (GET /api/v2/me/diary/summary)
 	GetDiarySummary(w http.ResponseWriter, r *http.Request, params GetDiarySummaryParams)
+	// 改邮箱的第二步 —— 验码写入
+	// (POST /api/v2/me/email/confirm)
+	ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request)
+	// 改邮箱的第一步 —— 往新邮箱发验证码
+	// (POST /api/v2/me/email/start)
+	StartMyEmailChange(w http.ResponseWriter, r *http.Request)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams)
@@ -7238,6 +7378,9 @@ type ServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(w http.ResponseWriter, r *http.Request, params ListHistoryParams)
+	// 改密码
+	// (POST /api/v2/me/password)
+	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams)
@@ -7256,6 +7399,12 @@ type ServerInterface interface {
 	// 打分 / 改分
 	// (PUT /api/v2/me/ratings/{mediaType}/{id})
 	SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
+	// 近期认证 —— 再输一次密码
+	// (POST /api/v2/me/reauth)
+	Reauthenticate(w http.ResponseWriter, r *http.Request)
+	// 我用什么登录, 能改哪几项
+	// (GET /api/v2/me/sign-in)
+	GetMySignIn(w http.ResponseWriter, r *http.Request)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
@@ -11111,6 +11260,46 @@ func (siw *ServerInterfaceWrapper) GetDiarySummary(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmMyEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmMyEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMyEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) StartMyEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMyEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFavorites operation middleware
 func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
 
@@ -11592,6 +11781,26 @@ func (siw *ServerInterfaceWrapper) ListHistory(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeMyPassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeMyPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPlaybackProgress operation middleware
 func (siw *ServerInterfaceWrapper) GetPlaybackProgress(w http.ResponseWriter, r *http.Request) {
 
@@ -11790,6 +11999,46 @@ func (siw *ServerInterfaceWrapper) SetRating(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Reauthenticate operation middleware
+func (siw *ServerInterfaceWrapper) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Reauthenticate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMySignIn operation middleware
+func (siw *ServerInterfaceWrapper) GetMySignIn(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMySignIn(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12144,6 +12393,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/continue", wrapper.ListContinueWatching)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary", wrapper.GetDiary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary/summary", wrapper.GetDiarySummary)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/email/confirm", wrapper.ConfirmMyEmailChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/email/start", wrapper.StartMyEmailChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.ListFavorites)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites/status", wrapper.CheckFavorites)
@@ -12153,12 +12404,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/follows/{mediaType}/{id}", wrapper.UnfollowMedia)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/follows/{mediaType}/{id}", wrapper.FollowMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/history", wrapper.ListHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/password", wrapper.ChangeMyPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.GetPlaybackProgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.ClearRating)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.SetRating)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/reauth", wrapper.Reauthenticate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/sign-in", wrapper.GetMySignIn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
@@ -16532,6 +16786,148 @@ func (response GetDiarySummarydefaultJSONResponse) VisitGetDiarySummaryResponse(
 	return err
 }
 
+type ConfirmMyEmailChangeRequestObject struct {
+	Body *ConfirmMyEmailChangeJSONRequestBody
+}
+
+type ConfirmMyEmailChangeResponseObject interface {
+	VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type ConfirmMyEmailChange200JSONResponse EmailChangeResult
+
+func (response ConfirmMyEmailChange200JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ConfirmMyEmailChange400JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange403JSONResponse Error
+
+func (response ConfirmMyEmailChange403JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange409JSONResponse Error
+
+func (response ConfirmMyEmailChange409JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ConfirmMyEmailChangedefaultJSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChangeRequestObject struct {
+	Body *StartMyEmailChangeJSONRequestBody
+}
+
+type StartMyEmailChangeResponseObject interface {
+	VisitStartMyEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type StartMyEmailChange204Response struct {
+}
+
+func (response StartMyEmailChange204Response) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StartMyEmailChange400JSONResponse struct{ ErrorJSONResponse }
+
+func (response StartMyEmailChange400JSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChange403JSONResponse Error
+
+func (response StartMyEmailChange403JSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartMyEmailChangedefaultJSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFavoritesRequestObject struct {
 	Params ListFavoritesParams
 }
@@ -16964,6 +17360,73 @@ func (response ListHistorydefaultJSONResponse) VisitListHistoryResponse(w http.R
 	return err
 }
 
+type ChangeMyPasswordRequestObject struct {
+	Body *ChangeMyPasswordJSONRequestBody
+}
+
+type ChangeMyPasswordResponseObject interface {
+	VisitChangeMyPasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangeMyPassword200JSONResponse PasswordSetResult
+
+func (response ChangeMyPassword200JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassword400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ChangeMyPassword400JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassword403JSONResponse Error
+
+func (response ChangeMyPassword403JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassworddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeMyPassworddefaultJSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPlaybackProgressRequestObject struct {
 	Params GetPlaybackProgressParams
 }
@@ -17255,6 +17718,111 @@ type SetRatingdefaultJSONResponse struct {
 }
 
 func (response SetRatingdefaultJSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReauthenticateRequestObject struct {
+	Body *ReauthenticateJSONRequestBody
+}
+
+type ReauthenticateResponseObject interface {
+	VisitReauthenticateResponse(w http.ResponseWriter) error
+}
+
+type Reauthenticate200JSONResponse ReauthResult
+
+func (response Reauthenticate200JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate400JSONResponse struct{ ErrorJSONResponse }
+
+func (response Reauthenticate400JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate403JSONResponse Error
+
+func (response Reauthenticate403JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReauthenticatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReauthenticatedefaultJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignInRequestObject struct {
+}
+
+type GetMySignInResponseObject interface {
+	VisitGetMySignInResponse(w http.ResponseWriter) error
+}
+
+type GetMySignIn200JSONResponse MySignIn
+
+func (response GetMySignIn200JSONResponse) VisitGetMySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMySignIndefaultJSONResponse) VisitGetMySignInResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -17656,6 +18224,12 @@ type StrictServerInterface interface {
 	// 月度小结 + 热力图数据
 	// (GET /api/v2/me/diary/summary)
 	GetDiarySummary(ctx context.Context, request GetDiarySummaryRequestObject) (GetDiarySummaryResponseObject, error)
+	// 改邮箱的第二步 —— 验码写入
+	// (POST /api/v2/me/email/confirm)
+	ConfirmMyEmailChange(ctx context.Context, request ConfirmMyEmailChangeRequestObject) (ConfirmMyEmailChangeResponseObject, error)
+	// 改邮箱的第一步 —— 往新邮箱发验证码
+	// (POST /api/v2/me/email/start)
+	StartMyEmailChange(ctx context.Context, request StartMyEmailChangeRequestObject) (StartMyEmailChangeResponseObject, error)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(ctx context.Context, request ListFavoritesRequestObject) (ListFavoritesResponseObject, error)
@@ -17683,6 +18257,9 @@ type StrictServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(ctx context.Context, request ListHistoryRequestObject) (ListHistoryResponseObject, error)
+	// 改密码
+	// (POST /api/v2/me/password)
+	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(ctx context.Context, request GetPlaybackProgressRequestObject) (GetPlaybackProgressResponseObject, error)
@@ -17701,6 +18278,12 @@ type StrictServerInterface interface {
 	// 打分 / 改分
 	// (PUT /api/v2/me/ratings/{mediaType}/{id})
 	SetRating(ctx context.Context, request SetRatingRequestObject) (SetRatingResponseObject, error)
+	// 近期认证 —— 再输一次密码
+	// (POST /api/v2/me/reauth)
+	Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error)
+	// 我用什么登录, 能改哪几项
+	// (GET /api/v2/me/sign-in)
+	GetMySignIn(ctx context.Context, request GetMySignInRequestObject) (GetMySignInResponseObject, error)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
@@ -19937,6 +20520,68 @@ func (sh *strictHandler) GetDiarySummary(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ConfirmMyEmailChange operation middleware
+func (sh *strictHandler) ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmMyEmailChangeRequestObject
+
+	var body ConfirmMyEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmMyEmailChange(ctx, request.(ConfirmMyEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmMyEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmMyEmailChangeResponseObject); ok {
+		if err := validResponse.VisitConfirmMyEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartMyEmailChange operation middleware
+func (sh *strictHandler) StartMyEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request StartMyEmailChangeRequestObject
+
+	var body StartMyEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartMyEmailChange(ctx, request.(StartMyEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartMyEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartMyEmailChangeResponseObject); ok {
+		if err := validResponse.VisitStartMyEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListFavorites operation middleware
 func (sh *strictHandler) ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams) {
 	var request ListFavoritesRequestObject
@@ -20179,6 +20824,37 @@ func (sh *strictHandler) ListHistory(w http.ResponseWriter, r *http.Request, par
 	}
 }
 
+// ChangeMyPassword operation middleware
+func (sh *strictHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangeMyPasswordRequestObject
+
+	var body ChangeMyPasswordJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeMyPassword(ctx, request.(ChangeMyPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeMyPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeMyPasswordResponseObject); ok {
+		if err := validResponse.VisitChangeMyPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPlaybackProgress operation middleware
 func (sh *strictHandler) GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams) {
 	var request GetPlaybackProgressRequestObject
@@ -20345,6 +21021,61 @@ func (sh *strictHandler) SetRating(w http.ResponseWriter, r *http.Request, media
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetRatingResponseObject); ok {
 		if err := validResponse.VisitSetRatingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Reauthenticate operation middleware
+func (sh *strictHandler) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+	var request ReauthenticateRequestObject
+
+	var body ReauthenticateJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Reauthenticate(ctx, request.(ReauthenticateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Reauthenticate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReauthenticateResponseObject); ok {
+		if err := validResponse.VisitReauthenticateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMySignIn operation middleware
+func (sh *strictHandler) GetMySignIn(w http.ResponseWriter, r *http.Request) {
+	var request GetMySignInRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMySignIn(ctx, request.(GetMySignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMySignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMySignInResponseObject); ok {
+		if err := validResponse.VisitGetMySignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

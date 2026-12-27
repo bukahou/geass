@@ -22,12 +22,12 @@ type UpstreamSessionInput struct {
 	UserAgent string
 }
 
-// StartUpstreamSession 给经上游登录的账号建会话、签令牌、记登录 —— 与口令登录走同一个 issueSession。
+// StartUpstreamSession 给经上游登录的账号建会话、签令牌、记登录 —— 与口令登录走同一个出口 (SignIns.Start)。
 //
 // 身份与账号都已经由内核裁决过; 建会话时重新读一次用户, 读到不能登录的 (恰好在这之间被停用) 返回 ErrUserBanned。
 func (s *authService) StartUpstreamSession(ctx context.Context, input UpstreamSessionInput) (*LoginResult, error) {
 	ctx = WithRequestOrigin(ctx, RequestOrigin{Address: input.ClientIP, UserAgent: input.UserAgent})
-	return s.issueSession(ctx, account.UserID(input.UserID), repository.SessionOrigin{
+	return s.signIns.Start(ctx, account.UserID(input.UserID), repository.SessionOrigin{
 		AuthenticatedAt: input.AuthenticatedAt, Upstream: input.Upstream,
 	})
 }

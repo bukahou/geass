@@ -7,6 +7,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/user/service"
@@ -30,25 +32,38 @@ func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRe
 	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
 		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), DeviceInfo: req.Msg.GetDeviceInfo(),
 	})
-	result, err := a.svc.Login(ctx, service.LoginInput{Identifier: req.Msg.GetUsername(), Password: req.Msg.GetPassword()})
+	result, err := a.svc.Login(ctx, service.LoginInput{
+		Identifier: req.Msg.GetUsername(), Password: req.Msg.GetPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowSignIn)
 	}
 	return connect.NewResponse(loginToProto(result)), nil
 }
 
-// loginToProto 口令登录与第三方登录返回同一个形状 —— 出口只有一个, 上层不必分辨来路。
+// loginToProto 不管从哪条路登录进来都是同一个形状 —— 出口只有一个, 上层不必分辨来路。nil = 没登录上, 照样给 nil。
 func loginToProto(result *service.LoginResult) *userv1.LoginResponse {
+	if result == nil {
+		return nil
+	}
 	return &userv1.LoginResponse{
-		AccessToken:      result.AccessToken,
-		RefreshToken:     result.RefreshToken,
-		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
-		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
-		User:             userToProto(result.User, result.Permissions),
+		AccessToken:       result.AccessToken,
+		RefreshToken:      result.RefreshToken,
+		AccessExpiresAt:   timestamppb.New(result.AccessExpiresAt),
+		RefreshExpiresAt:  timestamppb.New(result.RefreshExpiresAt),
+		User:              userToProto(result.User, result.Permissions),
+		DeviceCredentials: string(result.Device),
 	}
 }
 
-// ============ SendRegisterCode ============
+// passwordSetToProto 泄露评估没查过时三项都是零值 (checked = false)。
+func passwordSetToProto(set service.PasswordSet) *userv1.PasswordSet {
+	out := &userv1.PasswordSet{Session: loginToProto(set.Login)}
+	if a := set.Advice; a != nil {
+		out.PasswordBreached, out.BreachCount, out.BreachChecked = a.Breached, int64(a.BreachCount), a.Checked
+	}
+	return out
+}
 
 // LoginWithIdentity 第三方身份登录。
 //
@@ -84,6 +99,8 @@ func (a *AuthAPI) LoginWithIdentity(ctx context.Context, req *connect.Request[us
 	return connect.NewResponse(loginToProto(result)), nil
 }
 
+// ============ SendRegisterCode ============
+
 func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[userv1.SendRegisterCodeRequest]) (*connect.Response[userv1.SendRegisterCodeResponse], error) {
 	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
 	if err := a.svc.SendRegisterCode(ctx, req.Msg.GetUsername(), req.Msg.GetEmail()); err != nil {
@@ -95,23 +112,52 @@ func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[use
 // ============ Register ============
 
 func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.RegisterRequest]) (*connect.Response[userv1.RegisterResponse], error) {
-	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp()})
-	user, advice, err := a.svc.Register(ctx, service.RegisterInput{
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent()})
+	registered, err := a.svc.Register(ctx, service.RegisterInput{
 		Username: req.Msg.GetUsername(),
 		Password: req.Msg.GetPassword(),
 		Nickname: req.Msg.GetNickname(),
 		Email:    req.Msg.GetEmail(),
 		Code:     req.Msg.GetCode(),
+		Device:   localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
 	})
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowRegistration)
 	}
-	out := &userv1.RegisterResponse{User: userToProto(user, nil)} // ⭐ 新注册用户权限集为空, 这是正确的
-	// ⭐ 泄露评估必须带出去 —— 警告放行的前提是前端能提示。没查过时三项都是零值 (checked = false)
-	if advice != nil {
-		out.PasswordBreached, out.BreachCount, out.BreachChecked = advice.Breached, int64(advice.BreachCount), advice.Checked
+	// ⭐ 泄露评估必须带出去 —— 警告放行的前提是前端能提示
+	set := passwordSetToProto(registered.PasswordSet)
+	return connect.NewResponse(&userv1.RegisterResponse{
+		User:    userToProto(registered.User, nil), // ⭐ 新注册用户权限集为空, 这是正确的
+		Session: set.GetSession(), PasswordBreached: set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
+	}), nil
+}
+
+// ============ 凭设定码设口令 ============
+
+func (a *AuthAPI) SetupPassword(ctx context.Context, req *connect.Request[userv1.SetupPasswordRequest]) (*connect.Response[userv1.SetupPasswordResponse], error) {
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
+		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
+	})
+	set, err := a.svc.SetupPassword(ctx, service.PasswordSetupInput{
+		Identifier: req.Msg.GetUsername(), Code: req.Msg.GetCode(), Password: req.Msg.GetNewPassword(),
+		Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
+	if err != nil {
+		return nil, accountFailure(ctx, err, flowSetup)
 	}
-	return connect.NewResponse(out), nil
+	return connect.NewResponse(&userv1.SetupPasswordResponse{Result: passwordSetToProto(set)}), nil
+}
+
+// ============ 规则 ============
+
+func (a *AuthAPI) GetAccountRules(context.Context, *connect.Request[userv1.GetAccountRulesRequest]) (*connect.Response[userv1.GetAccountRulesResponse], error) {
+	rules := a.svc.AccountRules()
+	return connect.NewResponse(&userv1.GetAccountRulesResponse{
+		RegistrationOpen:  rules.RegistrationOpen,
+		UsernameMinLength: int32(rules.UsernameMinLength), UsernameMaxLength: int32(rules.UsernameMaxLength), UsernamePattern: rules.UsernamePattern,
+		PasswordMinLength: int32(rules.PasswordMinLength), PasswordMaxLength: int32(rules.PasswordMaxLength),
+		CodeLength: int32(rules.CodeLength), CodeTtlSeconds: int32(rules.CodeTTL.Seconds()),
+	}), nil
 }
 
 // ============ Logout ============

@@ -115,7 +115,7 @@ paths:
 
         没有这个用户、密码不对、账号没有密码 (用第三方登录的) 都是同一个回答。
 
-        连着输错太多次会暂时锁住, 锁着时密码对了也登不上。
+        连着输错太多次会暂时锁住, 锁着时密码对了也登不上; 登录过的设备 (带着它的 cookie) 单独计, 不受别人影响。
 
         '
       requestBody:
@@ -228,7 +228,7 @@ paths:
       operationId: register
       tags:
       - auth
-      summary: 注册 (校验邮箱验证码)
+      summary: 注册 (校验邮箱验证码), 接着直接登录
       requestBody:
         required: true
         content:
@@ -237,7 +237,7 @@ paths:
               $ref: '#/components/schemas/RegisterInput'
       responses:
         '200':
-          description: 注册成功 (返回用户)
+          description: 注册成功。带 session 时这台设备已经登录好了
           content:
             application/json:
               schema:
@@ -323,7 +323,14 @@ paths:
       operationId: resetPassword
       tags:
       - auth
-      summary: 凭验证码重置密码 (成功后踢所有 session)
+      summary: 找回的第二步 —— 凭验证码或信里的链接设新密码, 接着直接登录
+      description: 'email + code, 或 link (信里链接的地址中 token= 后面的那一串), 正好给一种; 都给或都不给是 400 (reason = invalid_request)。
+
+        链接打开时不消耗, 提交成功才用掉。用掉一种, 另一种也作废。
+
+        成功之后原来的密码与全部登录都失效; 带 session 时这台设备已经用新密码登录好了。
+
+        '
       requestBody:
         required: true
         content:
@@ -331,11 +338,15 @@ paths:
             schema:
               $ref: '#/components/schemas/ResetPasswordInput'
       responses:
-        '204':
-          description: 已重置 (无响应体)
+        '200':
+          description: 新密码已设好
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordSetResult'
         '400':
-          description: 验证码不对或过期 (reason = invalid_code); 新密码不合要求 (reason = password_rejected, 逐条见 problems,
-            验证码还能用)
+          description: 验证码或链接不对、过期、用过了 (reason = invalid_code); 新密码不合要求 (reason = password_rejected, 逐条见
+            problems, 验证码与链接还能用)
           content:
             application/json:
               schema:
@@ -362,6 +373,85 @@ paths:
                 $ref: '#/components/schemas/Error'
         default:
           description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /api/auth/setup-password:
+    post:
+      operationId: setupPassword
+      tags:
+      - auth
+      summary: 凭管理员给的设定码设密码, 接着直接登录
+      description: '管理员新建的账号第一次设密码、管理员重置之后重设, 都走这里。登录名由管理员连同设定码一起转交。
+
+        成功之后原来的密码 (有的话) 与全部登录都失效; 带 session 时这台设备已经登录好了。
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupPasswordInput'
+      responses:
+        '200':
+          description: 密码已设好
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordSetResult'
+        '400':
+          description: 登录名或设定码不对, 或设定码过期、用过了 (reason = invalid_code); 新密码不合要求 (reason = password_rejected,
+            逐条见 problems, 设定码还能用)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 账号已停用 (reason = account_disabled)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: '试得太多, 或发得太快 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+
+            '
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /api/auth/options:
+    get:
+      operationId: getAccountRules
+      tags:
+      - auth
+      summary: 注册、设密码的页面要的规则
+      description: 不用登录。页面照着提示与预先检查, ⛔ 不在客户端另写一份; 最后以提交时服务端的回答为准。
+      responses:
+        '200':
+          description: 现在生效的规则
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRules'
+        default:
+          description: 服务端故障
           content:
             application/json:
               schema:
@@ -2454,13 +2544,123 @@ paths:
         管理员授权后, 客户端重新拉一次本端点即可生效, 不必重新登录。
         空数组是正常状态 (新注册与 akasha 首登都是零权限), ⛔ 不要解释成"未加载"。
 
-        ⛔ 改资料 / 改密 / 改邮箱【不在这一批】—— 等"我"那一页做到时再补, 不预先加。
+        改密 / 改邮箱见下面的 /me/password 与 /me/email; ⛔ 改名字、头像还没有。
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthUser' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---- 账号与安全 ----
+  #
+  # ⭐ 这一组出业务错误时一律不回 401: 客户端把 401 当成令牌失效, 会去续期甚至登出。密码不对是 403 (reason = invalid_credentials)。
+  # ⭐ 第三方账号没有本站的密码与邮箱: 改密、改邮箱、近期认证都是 403 (reason = method_not_allowed), 先看 /me/sign-in 给的能不能改。
+  # 改密与近期认证要带凭据 (fetch 的 credentials: "include"): 登录过的设备的 cookie 在里面, 理由见 /api/auth/login。
+
+  /api/v2/me/sign-in:
+    get:
+      operationId: getMySignIn
+      tags: [me]
+      summary: 我用什么登录, 能改哪几项
+      description: ⇒ user.GetSignIn。能不能改由服务端定, 页面照着显示。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySignIn' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/reauth:
+    post:
+      operationId: reauthenticate
+      tags: [me]
+      summary: 近期认证 —— 再输一次密码
+      description: |
+        ⇒ user.Reauthenticate。别的接口回 403 (reason = reauth_required, reauthMethod = password) 时, 让人再输一次密码, 通过之后重做那件事。
+        每次都真的核对。不换令牌。输错与登录输错计在一起, 太多次同样会暂时锁住 (429)。
+        401 只在这台设备的登录已经被退出时出现。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthInput' }
+      responses:
+        '200':
+          description: 通过
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReauthResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/password:
+    post:
+      operationId: changeMyPassword
+      tags: [me]
+      summary: 改密码
+      description: |
+        ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备换一条新的 (session): 马上换掉手里旧的那一对令牌, 旧的再用就是 401。
+        原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordInput' }
+      responses:
+        '200':
+          description: 已改好
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasswordSetResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/email/start:
+    post:
+      operationId: startMyEmailChange
+      tags: [me]
+      summary: 改邮箱的第一步 —— 往新邮箱发验证码
+      description: |
+        ⇒ user.RequestEmailChange。要这条会话最近认证过, 否则 403 (reason = reauth_required): 先 /me/reauth 再来。
+        新邮箱已经有别的账号时照样回 204, 到第二步才说。信的语言按 Accept-Language (中 / 日 / 英)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartEmailChangeInput' }
+      responses:
+        '204': { description: 已发送 }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/email/confirm:
+    post:
+      operationId: confirmMyEmailChange
+      tags: [me]
+      summary: 改邮箱的第二步 —— 验码写入
+      description: |
+        ⇒ user.ConfirmEmailChange。与改密一样, 成功之后全部登录都失效, 当前设备换一条新的 (session)。
+        验证码不对或过期 400 (reason = invalid_code); 新邮箱已被别的账号使用 409 (reason = email_taken)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmEmailChangeInput' }
+      responses:
+        '200':
+          description: 已改好
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailChangeResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
@@ -3523,6 +3723,24 @@ components:
 
   schemas:
     # <<< AUTH-SCHEMAS (generated) —— 同上, ⛔ 勿手改 >>>
+    AccountRules:
+      type: object
+      description: 注册、设密码要守的规则
+      required:
+      - registrationOpen
+      - username
+      - password
+      - code
+      properties:
+        registrationOpen:
+          type: boolean
+          description: 现在能不能自己注册
+        username:
+          $ref: '#/components/schemas/UsernameRules'
+        password:
+          $ref: '#/components/schemas/PasswordRules'
+        code:
+          $ref: '#/components/schemas/CodeRules'
     AuthResult:
       type: object
       description: 登录结果 (双 token + 用户)
@@ -3579,6 +3797,21 @@ components:
           type: string
           format: date-time
           nullable: true
+    CodeRules:
+      type: object
+      description: 邮箱验证码
+      required:
+      - length
+      - ttlSeconds
+      properties:
+        length:
+          type: integer
+          format: int32
+          description: 几位数字
+        ttlSeconds:
+          type: integer
+          format: int32
+          description: 发出后多少秒过期
     ForgotPasswordInput:
       type: object
       required:
@@ -3586,6 +3819,7 @@ components:
       properties:
         email:
           type: string
+          maxLength: 254
     LoginInput:
       type: object
       required:
@@ -3594,9 +3828,11 @@ components:
       properties:
         username:
           type: string
+          maxLength: 255
           description: 用户名, 或验证过的邮箱
         password:
           type: string
+          maxLength: 512
     PasswordProblem:
       type: object
       description: 新密码的一个问题
@@ -3614,6 +3850,45 @@ components:
           additionalProperties:
             type: integer
             format: int32
+    PasswordRules:
+      type: object
+      required:
+      - minLength
+      - maxLength
+      properties:
+        minLength:
+          type: integer
+          format: int32
+        maxLength:
+          type: integer
+          format: int32
+    PasswordSetResult:
+      type: object
+      description: '新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
+
+        session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+
+        '
+      required:
+      - signInAgain
+      - passwordBreached
+      - breachChecked
+      properties:
+        session:
+          $ref: '#/components/schemas/AuthResult'
+        signInAgain:
+          type: boolean
+          description: true = 密码已经设好, 但这台设备没登录上 (没有 session), 请用新密码重新登录
+        passwordBreached:
+          type: boolean
+          description: 新密码出现在已泄露的密码里。照样设好了, 只是提醒换一个
+        breachCount:
+          type: integer
+          format: int64
+          description: 出现过几次
+        breachChecked:
+          type: boolean
+          description: false = 没查成, ⛔ 不能把「没有提醒」显示成「密码安全」
     RefreshInput:
       type: object
       required:
@@ -3651,20 +3926,29 @@ components:
       properties:
         username:
           type: string
+          maxLength: 255
           description: 同 SendRegisterCodeInput
         password:
           type: string
-          description: 8 到 128 位
+          maxLength: 512
+          description: 规则见 getAccountRules
         nickname:
           type: string
+          maxLength: 128
         email:
           type: string
+          maxLength: 254
         code:
           type: string
-          description: 6 位邮箱验证码
+          maxLength: 64
+          description: 邮箱收到的验证码
     RegistrationResult:
       type: object
-      description: 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+      description: '注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+
+        session: 这台设备直接登录好了, 与登录的回答相同。没有 = 账号建好了但没登录上, 请用刚设的密码登录。
+
+        '
       required:
       - user
       - passwordBreached
@@ -3679,21 +3963,30 @@ components:
           format: int64
         breachChecked:
           type: boolean
+        session:
+          $ref: '#/components/schemas/AuthResult'
     ResetPasswordInput:
       type: object
+      description: email 与 code 一起给, 或只给 link
       required:
-      - email
-      - code
       - newPassword
       properties:
         email:
           type: string
+          maxLength: 254
+          description: 申请找回时填的邮箱
         code:
           type: string
-          description: 6 位邮箱验证码
+          maxLength: 64
+          description: 邮箱收到的验证码
+        link:
+          type: string
+          maxLength: 128
+          description: 信里链接的地址中 token= 后面的那一串
         newPassword:
           type: string
-          description: 8 到 128 位
+          maxLength: 512
+          description: 规则见 getAccountRules
     RevokeResult:
       type: object
       required:
@@ -3711,9 +4004,11 @@ components:
       properties:
         username:
           type: string
-          description: 3 到 32 位, 字母、数字与 _ . -; 存成小写
+          maxLength: 255
+          description: 规则见 getAccountRules; 存成小写
         email:
           type: string
+          maxLength: 254
     SessionItem:
       type: object
       required:
@@ -3752,6 +4047,42 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionItem'
+    SetupPasswordInput:
+      type: object
+      required:
+      - username
+      - code
+      - newPassword
+      properties:
+        username:
+          type: string
+          maxLength: 255
+          description: 管理员连同设定码一起给的登录名
+        code:
+          type: string
+          maxLength: 64
+          description: 设定码; 空格、连字符、大小写都认
+        newPassword:
+          type: string
+          maxLength: 512
+          description: 规则见 getAccountRules
+    UsernameRules:
+      type: object
+      required:
+      - minLength
+      - maxLength
+      - pattern
+      properties:
+        minLength:
+          type: integer
+          format: int32
+        maxLength:
+          type: integer
+          format: int32
+        pattern:
+          type: string
+          description: 整个用户名要匹配的正则。大写字母会存成小写
+          example: ^[A-Za-z0-9_.-]+$
     # <<< /AUTH-SCHEMAS >>>
 
     Error:
@@ -3761,11 +4092,65 @@ components:
         code:    { type: string, description: '稳定机器标识, 与 gateway.yaml 同一套' }
         message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
-        reason:  { type: string, description: '更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。会出现没见过的值, 按 message 显示就行' }
+        reason:  { type: string, description: '更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回、账号与安全这些接口有。会出现没见过的值, 按 message 显示就行' }
         problems:
           type: array
           description: 新密码不合要求时, 逐条说明 (reason = password_rejected)
           items: { $ref: '#/components/schemas/PasswordProblem' }
+        reauthMethod: { type: string, description: '该怎么再认证 (reason = reauth_required), 取值同 ReauthMethod' }
+
+    # ---- 账号与安全 ----
+    ReauthMethod:
+      type: string
+      enum: [password, third_party]
+      description: '怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事'
+    MySignIn:
+      type: object
+      required: [authType, canChangePassword, canChangeEmail, reauthMethod, reauthValid]
+      properties:
+        authType: { $ref: '#/components/schemas/AuthType' }
+        provider: { type: string, description: '第三方账号经哪个上游 (google); 本站账号没有这个字段' }
+        providerName: { type: string, description: '上游的名字, 可以直接显示', example: Google }
+        email: { type: string, description: '本站账号是验证过的邮箱, 第三方账号是上游给的。没有邮箱时没有这个字段' }
+        canChangePassword: { type: boolean }
+        canChangeEmail: { type: boolean }
+        reauthMethod: { $ref: '#/components/schemas/ReauthMethod' }
+        reauthValid: { type: boolean, description: '这条会话最近认证过, 改邮箱这类事现在不用再认证' }
+        reauthValidUntil: { type: string, format: date-time, description: 'reauthValid 为 true 时, 到什么时候' }
+    ReauthInput:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 512 }
+    ReauthResult:
+      type: object
+      required: [validUntil]
+      properties:
+        validUntil: { type: string, format: date-time, description: 到这一刻之前不用再认证 }
+    ChangePasswordInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 512 }
+        newPassword: { type: string, minLength: 1, maxLength: 512, description: 规则见 getAccountRules }
+    StartEmailChangeInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, minLength: 1, maxLength: 254 }
+    ConfirmEmailChangeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64, description: 新邮箱收到的验证码 }
+    EmailChangeResult:
+      type: object
+      description: 'session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌'
+      required: [email, signInAgain]
+      properties:
+        email: { type: string, description: 现在的邮箱 }
+        session: { $ref: '#/components/schemas/AuthResult' }
+        signInAgain: { type: boolean, description: 'true = 邮箱已经改好, 但这台设备没换上新的登录 (没有 session), 请重新登录' }
 
     # ---- 响应里用到的枚举一律单独命名 (⛔ 不内联在属性上) ----
     # 客户端 (iOS 生成器) 对命名枚举能统一加「没见过的值」兜底; 内联枚举散在各属性里, 每处都要单独处理。

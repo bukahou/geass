@@ -17,6 +17,17 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// AccountRules 注册、设密码要守的规则
+type AccountRules struct {
+	// Code 邮箱验证码
+	Code     CodeRules     `json:"code"`
+	Password PasswordRules `json:"password"`
+
+	// RegistrationOpen 现在能不能自己注册
+	RegistrationOpen bool          `json:"registrationOpen"`
+	Username         UsernameRules `json:"username"`
+}
+
 // AuthResult 登录结果 (双 token + 用户)
 type AuthResult struct {
 	AccessExpiresAt  *time.Time `json:"accessExpiresAt,omitempty"`
@@ -47,6 +58,15 @@ type AuthUser struct {
 	Username string  `json:"username"`
 }
 
+// CodeRules 邮箱验证码
+type CodeRules struct {
+	// Length 几位数字
+	Length int32 `json:"length"`
+
+	// TtlSeconds 发出后多少秒过期
+	TtlSeconds int32 `json:"ttlSeconds"`
+}
+
 // Error 统一错误响应 (非 2xx 时)
 type Error struct {
 	// Code 业务错误码 (not_found / invalid_argument / unauthenticated ...)
@@ -58,8 +78,11 @@ type Error struct {
 	// Problems 新密码不合要求时, 逐条说明 (reason = password_rejected)
 	Problems *[]PasswordProblem `json:"problems,omitempty"`
 
-	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。 会出现没见过的值, 按 message 显示就行。
+	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回、账号与安全这些接口有。 会出现没见过的值, 按 message 显示就行。
 	Reason *string `json:"reason,omitempty"`
+
+	// ReauthMethod 该怎么再认证 (reason = reauth_required): password = 再输一次密码 (POST /api/v2/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做这件事
+	ReauthMethod *string `json:"reauthMethod,omitempty"`
 
 	// TraceId 本次请求的链路追踪 ID, 仅在服务端故障 (5xx) 时返回。 用户报障时提供它即可在 APM 里直接定位到这一次调用链, 所以 message 不必、也不应该泄漏内部实现细节。
 	TraceId *string `json:"traceId,omitempty"`
@@ -87,6 +110,31 @@ type PasswordProblem struct {
 	Problem string `json:"problem"`
 }
 
+// PasswordRules defines model for PasswordRules.
+type PasswordRules struct {
+	MaxLength int32 `json:"maxLength"`
+	MinLength int32 `json:"minLength"`
+}
+
+// PasswordSetResult 新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
+// session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+type PasswordSetResult struct {
+	// BreachChecked false = 没查成, ⛔ 不能把「没有提醒」显示成「密码安全」
+	BreachChecked bool `json:"breachChecked"`
+
+	// BreachCount 出现过几次
+	BreachCount *int64 `json:"breachCount,omitempty"`
+
+	// PasswordBreached 新密码出现在已泄露的密码里。照样设好了, 只是提醒换一个
+	PasswordBreached bool `json:"passwordBreached"`
+
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
+	// SignInAgain true = 密码已经设好, 但这台设备没登录上 (没有 session), 请用新密码重新登录
+	SignInAgain bool `json:"signInAgain"`
+}
+
 // RefreshInput defines model for RefreshInput.
 type RefreshInput struct {
 	RefreshToken string `json:"refreshToken"`
@@ -104,12 +152,12 @@ type RefreshResult struct {
 
 // RegisterInput defines model for RegisterInput.
 type RegisterInput struct {
-	// Code 6 位邮箱验证码
+	// Code 邮箱收到的验证码
 	Code     string  `json:"code"`
 	Email    string  `json:"email"`
 	Nickname *string `json:"nickname,omitempty"`
 
-	// Password 8 到 128 位
+	// Password 规则见 getAccountRules
 	Password string `json:"password"`
 
 	// Username 同 SendRegisterCodeInput
@@ -117,22 +165,31 @@ type RegisterInput struct {
 }
 
 // RegistrationResult 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+// session: 这台设备直接登录好了, 与登录的回答相同。没有 = 账号建好了但没登录上, 请用刚设的密码登录。
 type RegistrationResult struct {
 	BreachChecked    bool   `json:"breachChecked"`
 	BreachCount      *int64 `json:"breachCount,omitempty"`
 	PasswordBreached bool   `json:"passwordBreached"`
 
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
 	// User 用户信息 (登录/注册返回)
 	User AuthUser `json:"user"`
 }
 
-// ResetPasswordInput defines model for ResetPasswordInput.
+// ResetPasswordInput email 与 code 一起给, 或只给 link
 type ResetPasswordInput struct {
-	// Code 6 位邮箱验证码
-	Code  string `json:"code"`
-	Email string `json:"email"`
+	// Code 邮箱收到的验证码
+	Code *string `json:"code,omitempty"`
 
-	// NewPassword 8 到 128 位
+	// Email 申请找回时填的邮箱
+	Email *string `json:"email,omitempty"`
+
+	// Link 信里链接的地址中 token= 后面的那一串
+	Link *string `json:"link,omitempty"`
+
+	// NewPassword 规则见 getAccountRules
 	NewPassword string `json:"newPassword"`
 }
 
@@ -146,7 +203,7 @@ type RevokeResult struct {
 type SendRegisterCodeInput struct {
 	Email string `json:"email"`
 
-	// Username 3 到 32 位, 字母、数字与 _ . -; 存成小写
+	// Username 规则见 getAccountRules; 存成小写
 	Username string `json:"username"`
 }
 
@@ -168,6 +225,27 @@ type SessionItem struct {
 // SessionList defines model for SessionList.
 type SessionList struct {
 	Items []SessionItem `json:"items"`
+}
+
+// SetupPasswordInput defines model for SetupPasswordInput.
+type SetupPasswordInput struct {
+	// Code 设定码; 空格、连字符、大小写都认
+	Code string `json:"code"`
+
+	// NewPassword 规则见 getAccountRules
+	NewPassword string `json:"newPassword"`
+
+	// Username 管理员连同设定码一起给的登录名
+	Username string `json:"username"`
+}
+
+// UsernameRules defines model for UsernameRules.
+type UsernameRules struct {
+	MaxLength int32 `json:"maxLength"`
+	MinLength int32 `json:"minLength"`
+
+	// Pattern 整个用户名要匹配的正则。大写字母会存成小写
+	Pattern string `json:"pattern"`
 }
 
 // PathID defines model for PathID.
@@ -194,6 +272,9 @@ type SendRegisterCodeJSONRequestBody = SendRegisterCodeInput
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = ResetPasswordInput
 
+// SetupPasswordJSONRequestBody defines body for SetupPassword for application/json ContentType.
+type SetupPasswordJSONRequestBody = SetupPasswordInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
@@ -205,16 +286,19 @@ type ServerInterface interface {
 	// 登出 (吊销 refresh token)
 	// (POST /api/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
+	// 注册、设密码的页面要的规则
+	// (GET /api/auth/options)
+	GetAccountRules(w http.ResponseWriter, r *http.Request)
 	// 刷新 access token
 	// (POST /api/auth/refresh)
 	RefreshToken(w http.ResponseWriter, r *http.Request)
-	// 注册 (校验邮箱验证码)
+	// 注册 (校验邮箱验证码), 接着直接登录
 	// (POST /api/auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
 	// 发注册验证码到邮箱
 	// (POST /api/auth/register/send-code)
 	SendRegisterCode(w http.ResponseWriter, r *http.Request)
-	// 凭验证码重置密码 (成功后踢所有 session)
+	// 找回的第二步 —— 凭验证码或信里的链接设新密码, 接着直接登录
 	// (POST /api/auth/reset-password)
 	ResetPassword(w http.ResponseWriter, r *http.Request)
 	// 登出其它设备（⭐ 保留当前会话）
@@ -226,6 +310,9 @@ type ServerInterface interface {
 	// 登出指定设备
 	// (DELETE /api/auth/sessions/{id})
 	RevokeSession(w http.ResponseWriter, r *http.Request, id PathID)
+	// 凭管理员给的设定码设密码, 接着直接登录
+	// (POST /api/auth/setup-password)
+	SetupPassword(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -270,6 +357,20 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountRules operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountRules(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -380,6 +481,20 @@ func (siw *ServerInterfaceWrapper) RevokeSession(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeSession(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetupPassword operation middleware
+func (siw *ServerInterfaceWrapper) SetupPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetupPassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -512,6 +627,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/forgot-password", wrapper.ForgotPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/logout", wrapper.Logout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/auth/options", wrapper.GetAccountRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/refresh", wrapper.RefreshToken)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register/send-code", wrapper.SendRegisterCode)
@@ -519,6 +635,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/auth/sessions", wrapper.RevokeOtherSessions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/auth/sessions", wrapper.ListSessions)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/auth/sessions/{id}", wrapper.RevokeSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/setup-password", wrapper.SetupPassword)
 
 	return m
 }
@@ -685,6 +802,44 @@ type Logout204Response struct {
 func (response Logout204Response) VisitLogoutResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type GetAccountRulesRequestObject struct {
+}
+
+type GetAccountRulesResponseObject interface {
+	VisitGetAccountRulesResponse(w http.ResponseWriter) error
+}
+
+type GetAccountRules200JSONResponse AccountRules
+
+func (response GetAccountRules200JSONResponse) VisitGetAccountRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountRulesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAccountRulesdefaultJSONResponse) VisitGetAccountRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type RefreshTokenRequestObject struct {
@@ -952,12 +1107,18 @@ type ResetPasswordResponseObject interface {
 	VisitResetPasswordResponse(w http.ResponseWriter) error
 }
 
-type ResetPassword204Response struct {
-}
+type ResetPassword200JSONResponse PasswordSetResult
 
-func (response ResetPassword204Response) VisitResetPasswordResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
+func (response ResetPassword200JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ResetPassword400JSONResponse Error
@@ -1087,6 +1248,97 @@ func (response RevokeSession204Response) VisitRevokeSessionResponse(w http.Respo
 	return nil
 }
 
+type SetupPasswordRequestObject struct {
+	Body *SetupPasswordJSONRequestBody
+}
+
+type SetupPasswordResponseObject interface {
+	VisitSetupPasswordResponse(w http.ResponseWriter) error
+}
+
+type SetupPassword200JSONResponse PasswordSetResult
+
+func (response SetupPassword200JSONResponse) VisitSetupPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupPassword400JSONResponse Error
+
+func (response SetupPassword400JSONResponse) VisitSetupPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupPassword403JSONResponse Error
+
+func (response SetupPassword403JSONResponse) VisitSetupPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupPassword429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type SetupPassword429JSONResponse struct {
+	Body    Error
+	Headers SetupPassword429ResponseHeaders
+}
+
+func (response SetupPassword429JSONResponse) VisitSetupPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetupPassworddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetupPassworddefaultJSONResponse) VisitSetupPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
@@ -1098,16 +1350,19 @@ type StrictServerInterface interface {
 	// 登出 (吊销 refresh token)
 	// (POST /api/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// 注册、设密码的页面要的规则
+	// (GET /api/auth/options)
+	GetAccountRules(ctx context.Context, request GetAccountRulesRequestObject) (GetAccountRulesResponseObject, error)
 	// 刷新 access token
 	// (POST /api/auth/refresh)
 	RefreshToken(ctx context.Context, request RefreshTokenRequestObject) (RefreshTokenResponseObject, error)
-	// 注册 (校验邮箱验证码)
+	// 注册 (校验邮箱验证码), 接着直接登录
 	// (POST /api/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
 	// 发注册验证码到邮箱
 	// (POST /api/auth/register/send-code)
 	SendRegisterCode(ctx context.Context, request SendRegisterCodeRequestObject) (SendRegisterCodeResponseObject, error)
-	// 凭验证码重置密码 (成功后踢所有 session)
+	// 找回的第二步 —— 凭验证码或信里的链接设新密码, 接着直接登录
 	// (POST /api/auth/reset-password)
 	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
 	// 登出其它设备（⭐ 保留当前会话）
@@ -1119,6 +1374,9 @@ type StrictServerInterface interface {
 	// 登出指定设备
 	// (DELETE /api/auth/sessions/{id})
 	RevokeSession(ctx context.Context, request RevokeSessionRequestObject) (RevokeSessionResponseObject, error)
+	// 凭管理员给的设定码设密码, 接着直接登录
+	// (POST /api/auth/setup-password)
+	SetupPassword(ctx context.Context, request SetupPasswordRequestObject) (SetupPasswordResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1236,6 +1494,30 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LogoutResponseObject); ok {
 		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccountRules operation middleware
+func (sh *strictHandler) GetAccountRules(w http.ResponseWriter, r *http.Request) {
+	var request GetAccountRulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAccountRules(ctx, request.(GetAccountRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccountRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccountRulesResponseObject); ok {
+		if err := validResponse.VisitGetAccountRulesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1434,6 +1716,37 @@ func (sh *strictHandler) RevokeSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeSessionResponseObject); ok {
 		if err := validResponse.VisitRevokeSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetupPassword operation middleware
+func (sh *strictHandler) SetupPassword(w http.ResponseWriter, r *http.Request) {
+	var request SetupPasswordRequestObject
+
+	var body SetupPasswordJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetupPassword(ctx, request.(SetupPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetupPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetupPasswordResponseObject); ok {
+		if err := validResponse.VisitSetupPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -63,8 +63,14 @@ func userMessage(status int, err error) string {
 	return err.Error()
 }
 
-// explainAccountFailure 登录、注册、找回、改密这些接口没成功时, 下游在错误上附了结构化说明: 写成 reason、problems 与
-// Retry-After。没有附的不动。⭐ 5xx 也照写 reason: 它是固定的几个词 (如 delivery_unavailable), 不含内部细节。
+// reauthMethods 该怎么再认证 → 对外的写法 (取值与 v2 契约的 ReauthMethod 相同)。
+var reauthMethods = map[userv1.ReauthMethod]string{
+	userv1.ReauthMethod_REAUTH_METHOD_PASSWORD:    string(apiv2.ReauthMethodPassword),
+	userv1.ReauthMethod_REAUTH_METHOD_THIRD_PARTY: string(apiv2.ReauthMethodThirdParty),
+}
+
+// explainAccountFailure 登录、注册、找回、改密这些接口没成功时, 下游在错误上附了结构化说明: 写成 reason、problems、
+// reauthMethod 与 Retry-After。没有附的不动。⭐ 5xx 也照写 reason: 它是固定的几个词 (如 delivery_unavailable), 不含内部细节。
 func explainAccountFailure(h http.Header, body *gatewayapi.Error, err error) {
 	failure := accountFailureOf(err)
 	if failure == nil {
@@ -74,6 +80,9 @@ func explainAccountFailure(h http.Header, body *gatewayapi.Error, err error) {
 	body.Reason = &reason
 	if wait := failure.GetRetryAfterSeconds(); wait > 0 && h.Get("Retry-After") == "" {
 		h.Set("Retry-After", strconv.Itoa(int(wait)))
+	}
+	if method, ok := reauthMethods[failure.GetReauthMethod()]; ok {
+		body.ReauthMethod = &method
 	}
 	if len(failure.GetProblems()) == 0 {
 		return

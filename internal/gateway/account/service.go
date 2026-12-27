@@ -3,6 +3,7 @@
 //
 // 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 pkg/clientsource 与 shared.WithClientHeaders)。
 // 来源地址另用于下游的登录防护与发信限量; user_agent 只进登录历史与登录设备展示。
+// 登录过的设备的凭据从 cookie 取、存回 cookie (见 devicecookie)。
 package account
 
 import (
@@ -12,6 +13,7 @@ import (
 
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/devicecookie"
 	"github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/pkg/clientsource"
 )
@@ -34,11 +36,13 @@ func (s *Service) Login(ctx context.Context, username, password string) (*userv1
 		ClientIp: clientsource.AddressFrom(ctx),
 		// ⭐ 2026-10-10 补上: 此前密码登录不转交 UA, 登录设备页的设备名因此全为空。
 		// 可读名称由 user 服务解析 (那是领域规则), 这里只转交原始值。
-		UserAgent: shared.UserAgentFrom(ctx),
+		UserAgent:         shared.UserAgentFrom(ctx),
+		DeviceCredentials: devicecookie.Held(ctx),
 	}))
 	if err != nil {
 		return nil, err
 	}
+	devicecookie.Store(ctx, resp.Msg.GetDeviceCredentials())
 	return resp.Msg, nil
 }
 
@@ -54,15 +58,38 @@ func (s *Service) SendRegisterCode(ctx context.Context, username, email string) 
 }
 
 // Register 返回整个响应 —— 泄露评估字段必须一路带到前端 (警告放行的前提是前端能提示)。
-func (s *Service) Register(ctx context.Context, username, password, nickname, email, code string) (*userv1.RegisterResponse, error) {
+func (s *Service) Register(ctx context.Context, in RegisterInput) (*userv1.RegisterResponse, error) {
 	resp, err := s.user.Auth.Register(ctx, connect.NewRequest(&userv1.RegisterRequest{
-		Username: username,
-		Password: password,
-		Nickname: nickname,
-		Email:    email,
-		Code:     code,
-		ClientIp: clientsource.AddressFrom(ctx),
+		Username: in.Username, Password: in.Password, Nickname: in.Nickname, Email: in.Email, Code: in.Code,
+		ClientIp: clientsource.AddressFrom(ctx), UserAgent: shared.UserAgentFrom(ctx), DeviceCredentials: devicecookie.Held(ctx),
 	}))
+	if err != nil {
+		return nil, err
+	}
+	devicecookie.Store(ctx, resp.Msg.GetSession().GetDeviceCredentials())
+	return resp.Msg, nil
+}
+
+// RegisterInput 注册的第二步。
+type RegisterInput struct{ Username, Password, Nickname, Email, Code string }
+
+// SetupPassword 凭设定码设密码。
+func (s *Service) SetupPassword(ctx context.Context, username, code, newPassword string) (*userv1.PasswordSet, error) {
+	resp, err := s.user.Auth.SetupPassword(ctx, connect.NewRequest(&userv1.SetupPasswordRequest{
+		Username: username, Code: code, NewPassword: newPassword,
+		ClientIp: clientsource.AddressFrom(ctx), UserAgent: shared.UserAgentFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx),
+		DeviceCredentials: devicecookie.Held(ctx),
+	}))
+	if err != nil {
+		return nil, err
+	}
+	devicecookie.Store(ctx, resp.Msg.GetResult().GetSession().GetDeviceCredentials())
+	return resp.Msg.GetResult(), nil
+}
+
+// AccountRules 注册、设密码的规则。
+func (s *Service) AccountRules(ctx context.Context) (*userv1.GetAccountRulesResponse, error) {
+	resp, err := s.user.Auth.GetAccountRules(ctx, connect.NewRequest(&userv1.GetAccountRulesRequest{}))
 	if err != nil {
 		return nil, err
 	}
@@ -74,20 +101,26 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 		Email:          email,
 		ClientIp:       clientsource.AddressFrom(ctx),
 		AcceptLanguage: shared.AcceptLanguageFrom(ctx),
+		// ⚠️ 两步都要带: 6 位码记在申请时的那台设备名下
+		DeviceCredentials: devicecookie.Held(ctx),
 	}))
 	return err
 }
 
-func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword string) error {
-	_, err := s.user.User.ResetPassword(ctx, connect.NewRequest(&userv1.ResetPasswordRequest{
-		Email:       email,
-		Code:        code,
-		NewPassword: newPassword,
-		ClientIp:    clientsource.AddressFrom(ctx),
+// ResetPasswordInput 找回的第二步: Email 与 Code, 或 Link (二选一由下游核对)。
+type ResetPasswordInput struct{ Email, Code, Link, NewPassword string }
 
-		AcceptLanguage: shared.AcceptLanguageFrom(ctx),
+func (s *Service) ResetPassword(ctx context.Context, in ResetPasswordInput) (*userv1.PasswordSet, error) {
+	resp, err := s.user.User.ResetPassword(ctx, connect.NewRequest(&userv1.ResetPasswordRequest{
+		Email: in.Email, Code: in.Code, LinkToken: in.Link, NewPassword: in.NewPassword,
+		ClientIp: clientsource.AddressFrom(ctx), UserAgent: shared.UserAgentFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx),
+		DeviceCredentials: devicecookie.Held(ctx),
 	}))
-	return err
+	if err != nil {
+		return nil, err
+	}
+	devicecookie.Store(ctx, resp.Msg.GetResult().GetSession().GetDeviceCredentials())
+	return resp.Msg.GetResult(), nil
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (*userv1.RefreshResponse, error) {

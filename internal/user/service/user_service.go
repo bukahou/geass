@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
@@ -76,18 +77,22 @@ type UserService interface {
 	ChangePassword(ctx context.Context, input PasswordChangeInput) (CredentialChange, error)
 	RequestEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, newEmail string) error
 	ConfirmEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, code string) (EmailChange, error)
-	ForgotPassword(ctx context.Context, email string) error
-	ResetPassword(ctx context.Context, email, code, newPassword string) error
+	ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error
+	ResetPassword(ctx context.Context, input PasswordResetInput) (PasswordSet, error)
+	Reauthenticate(ctx context.Context, input ReauthInput) (validUntil time.Time, err error)
+	// GetSignIn 我用什么登录、能改哪几项 (见 sign_in_info.go)
+	GetSignIn(ctx context.Context, userID binuuid.ID, sessionID string) (SignInInfo, error)
 
 	// 管理端的用户列表; 其余管理操作见 AccountAdminService
 	ListUsers(ctx context.Context, callerUserID binuuid.ID, page, pageSize int, statusFilter string) (*UserPage, error)
 }
 
 type userService struct {
-	sessions    *localauth.SessionGuard
-	sessionRepo repository.SessionRepository
-	devices     *DeviceSessions
-	local       *localaccount.Accounts
+	sessions   *localauth.SessionGuard
+	recent     *RecentAuth
+	signIns    *SignIns
+	local      *localaccount.Accounts
+	identities repository.IdentityRepository
 	*permissionCache
 	userRepo repository.UserRepository
 }
@@ -98,21 +103,23 @@ type UserServiceConfig struct {
 	Permissions repository.PermissionRepository
 	PermCache   cache.Cache
 	Sessions    *localauth.SessionGuard
-	SessionRepo repository.SessionRepository
-	// Devices 改口令、改邮箱之后给当前设备换新会话
-	Devices *DeviceSessions
+	Recent      *RecentAuth
+	// SignIns 找回之后登录这台设备, 改口令、改邮箱之后给当前设备换新会话
+	SignIns *SignIns
 	// Local 口令与邮箱的规则 (身份内核)
 	Local *localaccount.Accounts
+	// Identities 第三方账号经哪个上游
+	Identities repository.IdentityRepository
 }
 
 // NewUserService 工厂构造。
 func NewUserService(cfg UserServiceConfig) (UserService, error) {
-	if cfg.Users == nil || cfg.Permissions == nil || cfg.Sessions == nil || cfg.SessionRepo == nil || cfg.Devices == nil || cfg.Local == nil {
+	if cfg.Users == nil || cfg.Permissions == nil || cfg.Sessions == nil || cfg.Recent == nil || cfg.SignIns == nil || cfg.Local == nil || cfg.Identities == nil {
 		return nil, errors.New("用户服务缺少依赖")
 	}
 	return &userService{
 		permissionCache: &permissionCache{repo: cfg.Permissions, cache: cfg.PermCache},
-		userRepo:        cfg.Users, sessions: cfg.Sessions, sessionRepo: cfg.SessionRepo, devices: cfg.Devices, local: cfg.Local,
+		userRepo:        cfg.Users, sessions: cfg.Sessions, recent: cfg.Recent, signIns: cfg.SignIns, local: cfg.Local, identities: cfg.Identities,
 	}, nil
 }
 

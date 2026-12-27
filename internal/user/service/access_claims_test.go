@@ -34,11 +34,10 @@ func (loginUsers) UpdateLastLogin(context.Context, binuuid.ID) error { return ni
 func Test登录与续期签的内容相同(t *testing.T) {
 	auth := &flakyAuth{}
 	env := newRefreshEnv(t, refreshStores[0].open, auth)
-	env.svc.userRepo, env.svc.permRepo = loginUsers{env.users}, nopPermRepo{}
-	env.svc.logins = NewLoginRecorder(nopLoginRepo{}, env.users)
+	signIns := testSignIns(t, env.svc.devices, loginUsers{env.users}, nopPermRepo{}, NewLoginRecorder(nopLoginRepo{}, env.users))
 	ctx := context.Background()
 
-	res, err := env.svc.issueSession(ctx, account.UserID(env.uid), repository.SessionOrigin{})
+	res, err := signIns.Start(ctx, account.UserID(env.uid), repository.SessionOrigin{})
 	if err != nil {
 		t.Fatal(err)
 	}

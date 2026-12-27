@@ -177,15 +177,15 @@ func run() int {
 
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
-	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
-	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
-	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
-	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
-	// 登录: 先限频率再往下走 (放在 CORS 里面, 浏览器才读得到 429 与 Retry-After)
+	// 登录与已登录的人再交密码: 先限频率再往下走 (放在 CORS 里面, 浏览器才读得到 429 与 Retry-After)
 	quotas := cfg.AuthQuotas()
 	slog.Info("登录相关接口的限流已装配", "login", quotas.Login.String(), "registration", quotas.Registration.String(),
 		"recovery", quotas.Recovery.String(), "social_start", quotas.SocialStart.String())
 	authLimit := authlimit.Middleware(quotas, gateway.ErrorWriters().WriteError)
+	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
+	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
+	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
+	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(authLimit(restAuthMW.Handler(contractCheck.Handler(bffV2))))))) // v2 BFF
 	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(authLimit(restAuthMW.Handler(bff)))))
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)

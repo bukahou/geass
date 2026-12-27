@@ -50,7 +50,7 @@ func TestAccountFailure_每个码都写明(t *testing.T) {
 			t.Errorf("%s 没有写明对外是什么", code)
 			continue
 		}
-		for _, flow := range []flowKind{flowSignIn, flowRegistration, flowRecovery, flowSignedIn} {
+		for _, flow := range allFlows {
 			out, failure := explain(t, fmt.Errorf("外面又包了一层: %w", localaccount.NewError(code, "SELECT secret FROM users")), flow)
 			if failure.GetReason() != string(code) {
 				t.Errorf("%s: reason = %q", code, failure.GetReason())
@@ -58,8 +58,11 @@ func TestAccountFailure_每个码都写明(t *testing.T) {
 			if !hasChinese(out.Message()) || strings.Contains(out.Message(), "SELECT") {
 				t.Errorf("%s: 说法不对: %q", code, out.Message())
 			}
-			if flow == flowSignedIn && out.Code() == connect.CodeUnauthenticated {
+			if flow >= flowSignedIn && out.Code() == connect.CodeUnauthenticated {
 				t.Errorf("%s: 已登录的接口回了 unauthenticated", code)
+			}
+			if (code == localaccount.CodeReauthRequired) != (failure.GetReauthMethod() != userv1.ReauthMethod_REAUTH_METHOD_UNSPECIFIED) {
+				t.Errorf("%s: 再认证的方式 %v", code, failure.GetReauthMethod())
 			}
 			if (code == localaccount.CodeThrottled) != (failure.GetRetryAfterSeconds() > 0) {
 				t.Errorf("%s: 等待时间 %d 秒", code, failure.GetRetryAfterSeconds())
@@ -86,6 +89,9 @@ func TestAccountFailure_说法(t *testing.T) {
 	}{
 		"登录口令不对":     {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowSignIn, connect.CodeUnauthenticated, "用户名或密码不对"},
 		"改密时原密码不对":   {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowSignedIn, connect.CodePermissionDenied, "原密码不对"},
+		"近期认证口令不对":   {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowReauth, connect.CodePermissionDenied, "密码不对"},
+		"设定码不对":      {localaccount.NewError(localaccount.CodeInvalidCode, ""), flowSetup, connect.CodeInvalidArgument, "登录名或设定码不对, 或设定码已过期"},
+		"链接失效":       {localaccount.NewError(localaccount.CodeInvalidCode, ""), flowRecoveryLink, connect.CodeInvalidArgument, "链接已经失效, 请重新申请"},
 		"不开放注册":      {localaccount.NewError(localaccount.CodeMethodNotAllowed, ""), flowRegistration, connect.CodePermissionDenied, "现在不开放注册"},
 		"第三方账号改密":    {localaccount.NewError(localaccount.CodeMethodNotAllowed, ""), flowSignedIn, connect.CodePermissionDenied, "这个账号不能这样做"},
 		"被限, 知道等多久":  {&localaccount.Error{Code: localaccount.CodeThrottled, RetryAfter: 61 * time.Second}, flowSignIn, connect.CodeResourceExhausted, "试得太多了, 过 2 分钟再试"},
@@ -103,6 +109,15 @@ func TestAccountFailure_说法(t *testing.T) {
 	_, failure := explain(t, &localaccount.Error{Code: localaccount.CodeThrottled, RetryAfter: 1500 * time.Millisecond, Dimension: "account"}, flowSignIn)
 	if failure.GetRetryAfterSeconds() != 2 || failure.GetDimension() != "account" {
 		t.Errorf("等待要往上取整并说清是哪一维: %v", failure)
+	}
+	// 该怎么再认证: 应用自己要的按账号种类; 内核要的 (改邮箱) 只会是本站账号
+	for want, err := range map[userv1.ReauthMethod]error{
+		userv1.ReauthMethod_REAUTH_METHOD_THIRD_PARTY: &service.ReauthRequiredError{Method: service.ReauthThirdParty},
+		userv1.ReauthMethod_REAUTH_METHOD_PASSWORD:    localaccount.NewError(localaccount.CodeReauthRequired, ""),
+	} {
+		if out, failure := explain(t, err, flowSignedIn); failure.GetReauthMethod() != want || failure.GetReason() != "reauth_required" || out.Code() != connect.CodePermissionDenied {
+			t.Errorf("要再认证: 得到 %v %v", out.Code(), failure)
+		}
 	}
 	for _, name := range []string{
 		localaccount.ProblemTooShort, localaccount.ProblemTooLong, localaccount.ProblemCommon, localaccount.ProblemSameAsIdentifier,

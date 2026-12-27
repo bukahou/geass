@@ -54,8 +54,11 @@ type Deps struct {
 	Admission identitykernel.Admission
 
 	// SocialLogin 经身份内核的第三方登录; nil = 没配上游, 登录入口按「暂时不可用」送回 FrontendBaseURL。
-	SocialLogin     *identitykernel.SocialConfig
+	SocialLogin *identitykernel.SocialConfig
+	// FrontendBaseURL 网站的地址; 找回信里的链接也指向它 (空 = 信里只放验证码)
 	FrontendBaseURL string
+	// AuthRootSecret 登录相关密钥的根; 空 = 不给登录过的设备发凭据
+	AuthRootSecret string
 
 	// Epochs 吊销纪元: 改密、封禁之后, 已经签发的访问令牌立刻失效。
 	//
@@ -128,24 +131,34 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 	local, err := identitykernel.NewLocalAccounts(identitykernel.LocalConfig{
 		Store: repository.NewLocalAccountStore(d.DB), DB: pool, Revoker: repository.NewSessionRevoker(d.DB), Epochs: d.Epochs,
 		Messages: d.Messages, MailContact: d.MailContact, Admission: d.Admission,
-		CodeKey: d.VerificationPepper, Breach: d.BreachChecker, Events: identitykernel.ObserveLocalAccounts(records),
+		CodeKey: d.VerificationPepper, RootSecret: d.AuthRootSecret, FrontendBaseURL: d.FrontendBaseURL,
+		Breach: d.BreachChecker, Events: identitykernel.ObserveLocalAccounts(records),
 	})
 	if err != nil {
 		return nil, err
 	}
+	signIns, err := service.NewSignIns(devices, userRepo, permRepo, records)
+	if err != nil {
+		return nil, err
+	}
+	recent, err := service.NewRecentAuth(sessionRepo, local.Policy())
+	if err != nil {
+		return nil, err
+	}
+	identities := repository.NewIdentityRepository(d.DB)
 
 	// Service 层
 	authSvc, err := service.NewAuthService(service.AuthServiceConfig{
-		Local: local.Accounts, Users: userRepo, Devices: devices, Tokens: tokens,
-		Sessions: sessionGuard, SessionLookup: sessionStore, SessionRepo: sessionRepo, Logins: records, Permissions: permRepo,
-		Identities: repository.NewIdentityRepository(d.DB), Admission: d.Admission.Policy(),
+		Local: local.Accounts, Users: userRepo, SignIns: signIns, Devices: devices, Tokens: tokens,
+		Sessions: sessionGuard, SessionLookup: sessionStore, SessionRepo: sessionRepo,
+		Identities: identities, Admission: d.Admission.Policy(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc, err := service.NewUserService(service.UserServiceConfig{
-		Users: userRepo, Permissions: permRepo, PermCache: d.PermCache, Sessions: sessionGuard, SessionRepo: sessionRepo,
-		Devices: devices, Local: local.Accounts,
+		Users: userRepo, Permissions: permRepo, PermCache: d.PermCache, Sessions: sessionGuard, Recent: recent,
+		SignIns: signIns, Local: local.Accounts, Identities: identities,
 	})
 	if err != nil {
 		return nil, err

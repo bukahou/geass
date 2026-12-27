@@ -52,6 +52,18 @@ func (m receivedMail) code(t *testing.T) string {
 	return found[1]
 }
 
+var recoveryLinkToken = regexp.MustCompile(regexp.QuoteMeta(webOrigin) + `/recovery#token=([A-Za-z0-9_-]{32})(?:\s|$)`)
+
+// link 信里链接带的串 (网页从 # 后面读到、提交时交回来的那一段)。
+func (m receivedMail) link(t *testing.T) string {
+	t.Helper()
+	found := recoveryLinkToken.FindStringSubmatch(m.Text)
+	if found == nil {
+		t.Fatalf("信里没有链接:\n%s", m.Text)
+	}
+	return found[1]
+}
+
 func newSMTPInbox(t *testing.T) *smtpInbox {
 	t.Helper()
 	certs := httptest.NewUnstartedServer(nil) // 只借它的自签证书 (认 127.0.0.1)

@@ -25,7 +25,9 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/devicecookie"
 	"github.com/bukahou/geass/internal/gateway/keywordguard"
+	gatewayshared "github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/internal/gateway/v2/admin"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 	"github.com/bukahou/geass/internal/gateway/v2/detail"
@@ -34,6 +36,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/me"
 	"github.com/bukahou/geass/internal/gateway/v2/profile"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 )
 
 // bffServer 组合各 feature handler 成完整的 v2 StrictServerInterface。
@@ -67,7 +70,7 @@ type diaryHandler = diary.Handler
 // libraryHandler 同理 (追番与片单)。
 type libraryHandler = library.Handler
 
-// profileHandler 同理 (账号: 我是谁)。
+// profileHandler 同理 (账号: 我是谁, 账号与安全)。
 type profileHandler = profile.Handler
 
 type adminHandler = admin.Handler
@@ -136,6 +139,11 @@ func forwardMetadata(perms shared.PermissionSource) api.StrictMiddlewareFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 			ctx = client.WithForwardedMetadata(ctx, r.Header)
 			ctx = shared.WithPermissions(ctx, r.Header, perms)
+			// 来源地址、设备与语言: 改密、近期认证这几个接口要转交给下游。⛔ 认不出来源时这里不记日志 ——
+			// 每个浏览请求都经过; 用得着它的接口由限频率 (authlimit) 与下游各自留痕
+			address, _ := clientsource.Lookup(r)
+			ctx = gatewayshared.WithClientHeaders(clientsource.WithAddress(ctx, address), r)
+			ctx = devicecookie.Attach(ctx, w, r)
 			return f(ctx, w, r, request)
 		}
 	}

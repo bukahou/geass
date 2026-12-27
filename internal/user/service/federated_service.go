@@ -45,7 +45,7 @@ type FederatedLoginInput struct {
 // # 与密码登录的关系
 //
 // 它替换的只有密码登录的前三步 (查用户 / 验密码 / 查状态), 后三步
-// (签票 / 建 session / 记日志) 走同一个 issueSession —— 两条认证路径,
+// (签票 / 建 session / 记日志) 走同一个出口 (SignIns.Start) —— 两条认证路径,
 // 一个出口。akasha 在 geass 眼里等价于"另一种密码登录"。
 //
 // # 调用前提
@@ -61,7 +61,7 @@ type FederatedLoginInput struct {
 func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error) {
 	ctx = WithRequestOrigin(ctx, RequestOrigin{Address: input.ClientIP, UserAgent: input.UserAgent, DeviceInfo: input.DeviceInfo})
 	signIn := func(user *model.User) (*LoginResult, error) {
-		return s.issueSession(ctx, account.UserID(user.ID.String()), repository.SessionOrigin{})
+		return s.signIns.Start(ctx, account.UserID(user.ID.String()), repository.SessionOrigin{})
 	}
 
 	// ① 老门客: 身份已关联
