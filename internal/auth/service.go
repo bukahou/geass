@@ -31,8 +31,8 @@ type VerifyResult struct {
 //
 // 没有内部存储, 所有方法纯函数 (输入相同 → 输出相同, 受 time.Now() 影响除外)。
 type Service interface {
-	// Sign 签发 token。ttl 必须大于 0。
-	Sign(ctx context.Context, claims map[string]any, ttl time.Duration) (*SignResult, error)
+	// Sign 签发 token。ttl 必须大于 0, 从现在起算; issuedAt 是写进 token 的签发时刻, 零值 = 现在。
+	Sign(ctx context.Context, claims map[string]any, ttl time.Duration, issuedAt time.Time) (*SignResult, error)
 
 	// Verify 验证 token。
 	// 失败 (签名错 / 过期) 通过 jwt.Err* sentinel 错误透出, api 层映射 connect.Code。
@@ -48,8 +48,8 @@ func NewService(codec *jwt.Codec) Service {
 	return &service{codec: codec}
 }
 
-func (s *service) Sign(ctx context.Context, claims map[string]any, ttl time.Duration) (*SignResult, error) {
-	issued, err := s.codec.Encode(claims, ttl)
+func (s *service) Sign(ctx context.Context, claims map[string]any, ttl time.Duration, issuedAt time.Time) (*SignResult, error) {
+	issued, err := s.codec.Encode(claims, ttl, issuedAt)
 	if err != nil {
 		return nil, err
 	}

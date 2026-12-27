@@ -11,10 +11,10 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
-	"github.com/bukahou/gokit/localauth"
 )
 
 // stubAuth 按 token 字面量返回固定 claims, 不触网。
@@ -600,22 +600,22 @@ func (s stubRevocationStore) LoadEpoch(_ context.Context, id string) (time.Time,
 	e, ok := s.epochs[id]
 	return e, ok, nil
 }
-func (s stubRevocationStore) SaveEpoch(context.Context, string, time.Time) error { return nil }
+func (s stubRevocationStore) AdvanceEpoch(context.Context, string, time.Time) error { return nil }
+func (s stubRevocationStore) PurgeEpochs(context.Context, time.Time) (int64, error) { return 0, nil }
 
 // serveWithRevocation 走真实中间件, 断言的是【行为】。
 func serveWithRevocation(
-	t *testing.T, store localauth.RevocationStore, iat time.Time,
+	t *testing.T, store localaccount.EpochStore, iat time.Time,
 ) (status int, reachedDownstream bool, injectedUserID string) {
 	t.Helper()
 	mw := newTestMiddlewareCfg(t, stubPerms{})
-	localauth.NewRevocationChecker(store)
 	mw = NewRESTAuth(stubAuthWithIAT{iat: iat}, stubPerms{},
 		prodPrefixes(t).RESTPublicPathList(),
 		prodPrefixes(t).RESTPublicPrefixList(),
 		prodPrefixes(t).RESTRolePrefixList(),
 		prodPrefixes(t).RESTAdminPrefixList(),
 		nil,
-		WithRevocationChecker(localauth.NewRevocationChecker(store)))
+		WithRevocationChecker(localaccount.NewRevocationChecker(store)))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
@@ -695,6 +695,16 @@ func TestRESTAuth_吊销纪元(t *testing.T) {
 		if code != http.StatusOK || !reached {
 			t.Errorf("⛔ Redis 故障时拒绝了请求 —— 那等于 'Redis 抖动 = 全站掉线', "+
 				"违反 pkg/cache 立的第一条约束, got %d", code)
+		}
+	})
+
+	t.Run("登出所有人 → 每个人之前签的都失效", func(t *testing.T) {
+		store := stubRevocationStore{epochs: map[string]time.Time{"": epoch}} // 空串 = 全站纪元
+		if code, reached, _ := serveWithRevocation(t, store, epoch.Add(-time.Minute)); code != http.StatusUnauthorized || reached {
+			t.Errorf("早于全站纪元签的应 401, got %d reached=%v", code, reached)
+		}
+		if code, reached, _ := serveWithRevocation(t, store, epoch); code != http.StatusOK || !reached {
+			t.Errorf("之后签的应放行, got %d reached=%v", code, reached)
 		}
 	})
 

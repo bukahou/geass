@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"time"
 
-	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -107,23 +107,17 @@ type SessionLookup interface {
 	FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error)
 }
 
-// AuthServiceConfig 是 AuthService 的运行时参数。
-type AuthServiceConfig struct {
-	// AccessTokenTTL access token 的有效期, 必须大于 0; 默认值只在 user 的配置里。
-	AccessTokenTTL time.Duration
-}
-
 type authService struct {
 	sessions *localauth.SessionGuard
 	// sessionLookup 是续期预查用的只读口, 与 sessions 背后是同一个存储。
 	sessionLookup SessionLookup
 	permRepo      repository.PermissionRepository
-	cfg           AuthServiceConfig
-	userRepo      repository.UserRepository
-	identityRepo  repository.IdentityRepository
-	sessionRepo   repository.SessionRepository
-	loginRepo     repository.LoginRepository
-	authClient    client.AuthClient
+	// tokens 签访问令牌 (本服务里只有这一处)
+	tokens       *AccessTokens
+	userRepo     repository.UserRepository
+	identityRepo repository.IdentityRepository
+	sessionRepo  repository.SessionRepository
+	loginRepo    repository.LoginRepository
 	// registration 编排「发码 → 验码 → 建号」(批次四 ③, 进模块)。
 	registration *localauth.RegistrationGuard
 
@@ -141,12 +135,11 @@ type authService struct {
 
 // NewAuthService 工厂构造。
 func NewAuthService(
-	cfg AuthServiceConfig,
+	tokens *AccessTokens,
 	userRepo repository.UserRepository,
 	identityRepo repository.IdentityRepository,
 	sessionRepo repository.SessionRepository,
 	loginRepo repository.LoginRepository,
-	authClient client.AuthClient,
 	registration *localauth.RegistrationGuard,
 	permRepo repository.PermissionRepository,
 	admission localauth.Admission,
@@ -154,8 +147,8 @@ func NewAuthService(
 	sessions *localauth.SessionGuard,
 	sessionLookup SessionLookup,
 ) (AuthService, error) {
-	if cfg.AccessTokenTTL <= 0 {
-		return nil, errors.New("必须给出大于 0 的 AccessTokenTTL")
+	if tokens == nil {
+		return nil, errors.New("必须显式传入 *AccessTokens")
 	}
 	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
 	//
@@ -186,12 +179,11 @@ func NewAuthService(
 	}
 
 	return &authService{
-		cfg:           cfg,
+		tokens:        tokens,
 		userRepo:      userRepo,
 		identityRepo:  identityRepo,
 		sessionRepo:   sessionRepo,
 		loginRepo:     loginRepo,
-		authClient:    authClient,
 		registration:  registration,
 		permRepo:      permRepo,
 		admission:     admission,
@@ -232,9 +224,9 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		return u.HashOrEmpty(), true, nil
 	}
 
-	// ⚠️ input.ClientIP 来自 gateway 解析的 CF-Connecting-IP。
-	// 空串 = 解析不出来 → 守卫把 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
-	out, gerr := s.guard.Login(ctx, input.ClientIP, input.Username, input.Password, lookup)
+	// ⚠️ 按折叠过的键计数 (IPv6 按 /64); 登录记录与设备列表里仍是完整地址。
+	// 空串 = 认不出来源 → 守卫把 IP 维度降级, 账号维度照常。见 pkg/clientsource。
+	out, gerr := s.guard.Login(ctx, clientsource.KeyOf(input.ClientIP), input.Username, input.Password, lookup)
 	if gerr != nil {
 		if localauth.CodeOf(gerr) == localauth.CodeLookupUnavailable {
 			// 真的故障 —— ⛔ 不得伪装成凭据失败, 否则一次 DB 故障不可观测。
@@ -286,7 +278,15 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 // 约定。将来给登录加东西 (比如风控、设备指纹) 时, 两条路径不可能漏掉一条。
 //
 // 调用前必须已经确认: 用户存在、状态正常、身份可信。本函数不做任何认证判断。
+//
+// # 次序: 读吊销纪元 → 写会话 → 再读一次账号能不能用 → 签令牌
+//
+// ⛔ 不能换。封禁的次序是「改状态 → 踢掉已有的会话 → 推纪元」, 与它并行时:
+//   - 封禁在再读账号之前改了状态 → 这里读得到, 收回刚写的会话, 不签;
+//   - 在那之后才改 → 会话已经写进去了, 会被它踢掉; 令牌按写会话之前读的纪元签, 早于它推出来的, 同样失效。
 func (s *authService) issueSession(ctx context.Context, user *model.User, input LoginInput) (*LoginResult, error) {
+	epochs := s.tokens.LoadEpochs(ctx, user.ID)
+
 	// ⭐ 会话由守卫建 —— token 生成、哈希、落库都在模块里,
 	// ⛔ 明文只在返回值里出现一次, 本函数之外不再存在。
 	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
@@ -301,9 +301,11 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	}
 	refreshExpiresAt := sessionRec.ExpiresAt
 
-	signResult, err := s.authClient.Sign(ctx, AccessClaimsFor(user, sessionRec.ID), s.cfg.AccessTokenTTL)
+	signResult, err := s.signForNewSession(ctx, user.ID, sessionRec.ID, epochs)
 	if err != nil {
-		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
+		// 没有人拿到过这条会话的令牌, 不留着
+		s.discardSession(ctx, refreshToken, sessionRec.ID)
+		return nil, err
 	}
 
 	s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusSuccess, "")
@@ -338,6 +340,30 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 		RefreshExpiresAt: refreshExpiresAt,
 		User:             user,
 	}, nil
+}
+
+// signForNewSession 会话写进去之后: 重读一次账号, 仍能登录才签。刚好在这之间被停用的返回 ErrUserBanned。
+func (s *authService) signForNewSession(ctx context.Context, userID binuuid.ID, sessionID string, epochs SigningEpochs) (*client.SignResult, error) {
+	user, err := s.userRepo.GetByID(ctx, userID)
+	if errors.Is(err, ErrUserNotFound) {
+		return nil, ErrUserBanned // 刚好在这之间被删掉: 对本人与停用是一回事
+	}
+	if err != nil {
+		return nil, fmt.Errorf("签发前重读账号失败: %w", err)
+	}
+	if !user.CanSignIn() {
+		return nil, ErrUserBanned
+	}
+	return s.tokens.Sign(ctx, user, sessionID, epochs, time.Time{})
+}
+
+// discardSession 收回一条没有人持有的会话。⭐ 脱离取消的 ctx: 调用方走了, 清理也得做完; 失败只留痕。
+func (s *authService) discardSession(ctx context.Context, refreshToken, sessionID string) {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	if err := s.sessions.Logout(cleanupCtx, refreshToken); err != nil {
+		slog.WarnContext(ctx, "收回没有人持有的会话失败", "session_id", sessionID, "err", err)
+	}
 }
 
 // recordLoginAttempt 写一条登录日志 (成功 / 失败都写, 失败时 userID 可能是 0)。
@@ -408,12 +434,8 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 	if !ready || out.Session.ID != prep.sessionID || out.Session.UserID != prep.userID {
 		// 契约上不会发生 (预查与轮换用同一组条件查同一张表); 发生了就是存储或编排出错。
 		// ⛔ 不交出预先签好的 access —— 它的 sid / userId 对不上这条会话。
-		// 轮换出的会话没人持有, 吊销它 (⭐ 脱离取消的 ctx: 调用方走了, 清理也得做完)。
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-		if lerr := s.sessions.Logout(cleanupCtx, out.NewRefreshToken); lerr != nil {
-			slog.WarnContext(ctx, "吊销对不上的会话失败", "session_id", out.Session.ID, "err", lerr)
-		}
+		// 轮换出的会话没人持有, 吊销它。
+		s.discardSession(ctx, out.NewRefreshToken, out.Session.ID)
 		slog.ErrorContext(ctx, "续期预查与轮换结果不一致",
 			"session_id", out.Session.ID, "prepared", ready)
 		return nil, errors.New("续期预查与轮换结果不一致")
@@ -454,6 +476,8 @@ func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (
 	if err != nil {
 		return preparedRefresh{}, false, fmt.Errorf("会话里的 user_id 非法: %w", err)
 	}
+	// ⭐ 先读纪元、后读账号: 恰好在这时封禁的, 要么下面读到不能用, 要么令牌早于它推出来的纪元
+	epochs := s.tokens.LoadEpochs(ctx, uid)
 	user, err := s.userRepo.GetByID(ctx, uid)
 	if err != nil && !errors.Is(err, ErrUserNotFound) {
 		return preparedRefresh{}, false, fmt.Errorf("查询用户失败: %w", err)
@@ -465,9 +489,9 @@ func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (
 	}
 
 	// ⭐ 轮换后会话 id 不变 —— 会话是同一条, 变的只是凭证。
-	access, err := s.signWithRetry(ctx, AccessClaimsFor(user, rec.ID))
+	access, err := s.tokens.Sign(ctx, user, rec.ID, epochs, time.Time{})
 	if err != nil {
-		return preparedRefresh{}, false, fmt.Errorf("签发 access_token 失败: %w", err)
+		return preparedRefresh{}, false, err
 	}
 	return preparedRefresh{sessionID: rec.ID, userID: rec.UserID, access: access}, true, nil
 }
@@ -484,37 +508,6 @@ func refreshFailure(err error) error {
 		return ErrInvalidRefreshToken
 	}
 	return fmt.Errorf("刷新会话失败: %w", err)
-}
-
-// signRetryDelays 是签发失败后、下一次尝试前的等待 —— 共 len+1 次尝试。
-//
-// ⭐ 为什么值得重试: auth 有 2 个以上副本, 典型的失败是滚动发布 / 驱逐时连到了正在退出的那个 Pod
-// (connection refused, 立即失败), 下一次大概率落到健康的副本上。
-// ⚠️ 每次尝试另有 signAttemptTimeout 封顶 —— 不封的话会继承 client 的 10s 超时,
-// 一个挂住的 auth 会让续期请求等上半分钟。
-var signRetryDelays = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond}
-
-const signAttemptTimeout = 1500 * time.Millisecond
-
-// signWithRetry 签发 access token, 对短暂故障做有界重试 (最坏约 5 秒)。调用方取消则立即停止。
-func (s *authService) signWithRetry(ctx context.Context, claims *authv1.AccessClaims) (*client.SignResult, error) {
-	for attempt := 0; ; attempt++ {
-		attemptCtx, cancel := context.WithTimeout(ctx, signAttemptTimeout)
-		res, err := s.authClient.Sign(attemptCtx, claims, s.cfg.AccessTokenTTL)
-		cancel()
-		if err == nil {
-			return res, nil
-		}
-		if attempt >= len(signRetryDelays) || ctx.Err() != nil {
-			return nil, err
-		}
-		slog.WarnContext(ctx, "签发 access_token 失败, 重试", "attempt", attempt+1, "err", err)
-		select {
-		case <-ctx.Done():
-			return nil, err
-		case <-time.After(signRetryDelays[attempt]):
-		}
-	}
 }
 
 // backfillDeviceInfo 给登录时没留下设备名的会话补一次 device_info (用户 2026-10-11 裁定)。

@@ -6,6 +6,7 @@ import (
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -19,7 +20,7 @@ func (s *authService) SendRegisterCode(ctx context.Context, input SendRegisterCo
 		return errors.New("注册守卫未装配")
 	}
 	return s.registration.SendCode(ctx, localauth.SendCodeRequest{
-		Username: input.Username, Email: input.Email, ClientIP: input.ClientIP,
+		Username: input.Username, Email: input.Email, ClientIP: clientsource.KeyOf(input.ClientIP), // 按来源限量用折叠过的键
 	})
 }
 

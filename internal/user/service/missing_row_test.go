@@ -95,7 +95,7 @@ func Test账号可用性_用户没了不是错误_没查成才是(t *testing.T) 
 	ctx := context.Background()
 	id := binuuid.ID{15: 1}
 	refresh := func(users repository.UserRepository) (bool, error) {
-		svc := &authService{userRepo: users, sessionLookup: oneSession{localauth.SessionRecord{ID: "1", UserID: id.String()}}}
+		svc := &authService{tokens: newTestTokens(t, stubAuthClient{}, nil), userRepo: users, sessionLookup: oneSession{localauth.SessionRecord{ID: "1", UserID: id.String()}}}
 		_, ready, err := svc.prepareRefresh(ctx, "token")
 		return ready, err
 	}

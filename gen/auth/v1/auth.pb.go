@@ -161,8 +161,13 @@ func (x *AccessClaims) GetSessionId() string {
 type SignRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// TTL (秒), 必须大于 0。有效期由签发方决定, auth 没有默认值。
-	TtlSeconds    int64         `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
-	AccessClaims  *AccessClaims `protobuf:"bytes,3,opt,name=access_claims,json=accessClaims,proto3" json:"access_claims,omitempty"`
+	TtlSeconds   int64         `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	AccessClaims *AccessClaims `protobuf:"bytes,3,opt,name=access_claims,json=accessClaims,proto3" json:"access_claims,omitempty"`
+	// 写进令牌的签发时刻 (iat)。不给 = 现在。只收现在前后 1 分钟以内的。
+	//
+	// 签发方要能定它: 吊销按「签发时刻早于某一刻」判, 刚吊销过之后签的令牌要定在那一刻上, 否则一出来就算已吊销。
+	// 有效期始终从现在起算, 与它无关。
+	IssuedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -211,9 +216,17 @@ func (x *SignRequest) GetAccessClaims() *AccessClaims {
 	return nil
 }
 
+func (x *SignRequest) GetIssuedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.IssuedAt
+	}
+	return nil
+}
+
 type SignResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// 写进令牌的签发时刻 (SignRequest.issued_at, 没给时是现在)
 	IssuedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -432,11 +445,12 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x03 \x01(\tR\tsessionId\"x\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\"\xb1\x01\n" +
 	"\vSignRequest\x12\x1f\n" +
 	"\vttl_seconds\x18\x02 \x01(\x03R\n" +
 	"ttlSeconds\x12:\n" +
-	"\raccess_claims\x18\x03 \x01(\v2\x15.auth.v1.AccessClaimsR\faccessClaimsJ\x04\b\x01\x10\x02R\x06claims\"\xa6\x01\n" +
+	"\raccess_claims\x18\x03 \x01(\v2\x15.auth.v1.AccessClaimsR\faccessClaims\x127\n" +
+	"\tissued_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAtJ\x04\b\x01\x10\x02R\x06claims\"\xa6\x01\n" +
 	"\fSignResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x127\n" +
 	"\tissued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
@@ -485,22 +499,23 @@ var file_auth_v1_auth_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
-	1, // 0: auth.v1.SignRequest.access_claims:type_name -> auth.v1.AccessClaims
-	7, // 1: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
-	7, // 2: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
-	7, // 3: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
-	7, // 4: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
-	1, // 5: auth.v1.VerifyResponse.access_claims:type_name -> auth.v1.AccessClaims
-	0, // 6: auth.v1.VerifyFailure.reason:type_name -> auth.v1.VerifyFailure.Reason
-	2, // 7: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
-	4, // 8: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
-	3, // 9: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
-	5, // 10: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: auth.v1.SignRequest.access_claims:type_name -> auth.v1.AccessClaims
+	7,  // 1: auth.v1.SignRequest.issued_at:type_name -> google.protobuf.Timestamp
+	7,  // 2: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
+	7,  // 3: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
+	7,  // 4: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
+	7,  // 5: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 6: auth.v1.VerifyResponse.access_claims:type_name -> auth.v1.AccessClaims
+	0,  // 7: auth.v1.VerifyFailure.reason:type_name -> auth.v1.VerifyFailure.Reason
+	2,  // 8: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
+	4,  // 9: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
+	3,  // 10: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
+	5,  // 11: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_auth_proto_init() }

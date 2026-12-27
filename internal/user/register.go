@@ -9,8 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bukahou/geass/pkg/binuuid"
-
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
@@ -20,6 +19,7 @@ import (
 	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/internal/user/service"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/gokit/localauth"
 )
@@ -33,7 +33,9 @@ type Deps struct {
 	// VerificationPepper 6 位验证码的 HMAC 密钥 (批次四)。
 	// ⛔ 必填: 缺它验证码流程整个拒绝装配 —— 这是凭证, 不给默认值。
 	VerificationPepper []byte
-	AuthSvcCfg         service.AuthServiceConfig
+
+	// AccessTokenTTL 访问令牌的有效期, 必须大于 0。
+	AccessTokenTTL time.Duration
 
 	// RefreshTokenTTL 会话 (refresh token) 的有效期, 必须大于 0 (会话守卫构造时核对)。
 	RefreshTokenTTL time.Duration
@@ -56,13 +58,12 @@ type Deps struct {
 	SocialLogin     *identitykernel.SocialConfig
 	FrontendBaseURL string
 
-	// Revocation 吊销纪元 (批次三 D1)。
+	// Epochs 吊销纪元: 改密、封禁之后, 已经签发的访问令牌立刻失效。
 	//
-	// ⚠️ nil = 不启用 —— 改密/封禁只对 refresh 侧立即生效(§7.7),
-	// 已签发的 access token 要等 TTL 到期(默认 900 秒)。
-	// ⛔ 它与 gateway 那侧【必须用同一个 Redis 与同一个 key 前缀】,
+	// ⚠️ nil = 不启用 —— 那时只对续期立即生效, 已签发的访问令牌要等到期。
+	// ⛔ 它与 gateway 那侧【必须用同一个 Redis 与同一个键前缀】(见 pkg/revocationstore),
 	// 否则一边写一边读不到, 症状是"吊销永远不生效"而两边各自看都健康。
-	Revocation *localauth.RevocationChecker
+	Epochs localaccount.EpochStore
 
 	// BreachChecker 泄露口令检查 (§14)。
 	//
@@ -85,6 +86,12 @@ func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err 
 	loginRepo := repository.NewLoginRepository(d.DB)
 	identityRepo := repository.NewIdentityRepository(d.DB)
 	permRepo := repository.NewPermissionRepository(d.DB)
+
+	tokens, err := service.NewAccessTokens(d.AuthClient, d.Epochs, d.AccessTokenTTL)
+	if err != nil {
+		return nil, err
+	}
+	revocation := legacyRevocation(d.Epochs)
 
 	// 登录守卫 —— 两个【独立】的失败计数器 (⛔ 不得共用一个实例:
 	// 共用等价于合成复合键, 而复合键被两个维度的轮换分别绕开)。
@@ -134,11 +141,10 @@ func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err 
 		sessionGuard,
 		passwordPolicy,
 		localauth.WithPasswordAudit(auditToSlog),
-		localauth.WithPasswordRevoker(d.Revocation),
+		localauth.WithPasswordRevoker(revocation),
 		// ⭐ access token 由 auth 服务签 —— 模块不知道密钥与 claims 形状,
 		// ⛔ 也不该知道。这里只把"签一张"的能力交给它。
-		localauth.WithAccessTokenIssuer(makeAccessTokenIssuer(
-			d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL)),
+		localauth.WithAccessTokenIssuer(makeAccessTokenIssuer(tokens, userRepo)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("装配改密守卫失败: %w", err)
@@ -171,9 +177,8 @@ func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err 
 		return nil, fmt.Errorf("装配找回守卫失败: %w", err)
 	}
 	emailChange, err := localauth.NewEmailChangeGuard(verifGuard, accounts, sessionGuard,
-		localauth.WithEmailChangeRevoker(d.Revocation),
-		localauth.WithEmailChangeReissuer(localauth.NewDeviceReissuer(sessionGuard,
-			makeAccessTokenIssuer(d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL))),
+		localauth.WithEmailChangeRevoker(revocation),
+		localauth.WithEmailChangeReissuer(localauth.NewDeviceReissuer(sessionGuard, makeAccessTokenIssuer(tokens, userRepo))),
 		localauth.WithEmailChangeAudit(auditToSlog))
 	if err != nil {
 		return nil, fmt.Errorf("装配改邮箱守卫失败: %w", err)
@@ -181,8 +186,8 @@ func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err 
 
 	// Service 层
 	authSvc, err := service.NewAuthService(
-		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, registration, permRepo, admission, guard, sessionGuard, sessionStore,
+		tokens, userRepo, identityRepo, sessionRepo, loginRepo,
+		registration, permRepo, admission, guard, sessionGuard, sessionStore,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("装配 auth 服务失败: %w", err)
@@ -194,8 +199,8 @@ func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err 
 
 	accountAdmin, err := service.NewAccountAdminService(service.AccountAdminConfig{
 		Repo: repository.NewAccountAdminRepository(d.DB), Users: userRepo, Sessions: sessionGuard,
-		Permissions: permRepo, PermCache: d.PermCache, Revocation: d.Revocation, LockPolicy: lockPolicy,
-		AccessTTL: d.AuthSvcCfg.AccessTokenTTL, LoginsKeptFor: d.LoginsKeptFor,
+		Permissions: permRepo, PermCache: d.PermCache, Revocation: revocation, LockPolicy: lockPolicy,
+		AccessTTL: d.AccessTokenTTL, LoginsKeptFor: d.LoginsKeptFor,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("装配账号管理失败: %w", err)
@@ -398,15 +403,14 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 }
 
 // makeAccessTokenIssuer 把"签一张 access token"这件事包成模块要的回调 (改密 / 改邮箱后给当前设备重签)。
-// 令牌内容与登录、续期用同一个 service.AccessClaimsFor。
-func makeAccessTokenIssuer(
-	authClient client.AuthClient, userRepo repository.UserRepository, ttl time.Duration,
-) localauth.AccessTokenIssuer {
+// 与登录、续期用同一个 service.AccessTokens。
+func makeAccessTokenIssuer(tokens *service.AccessTokens, userRepo repository.UserRepository) localauth.AccessTokenIssuer {
 	return func(ctx context.Context, userID, sessionID string) (string, time.Time, error) {
 		uid, err := binuuid.Parse(userID)
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("user_id 不是合法 UUID: %w", err)
 		}
+		epochs := tokens.LoadEpochs(ctx, uid)
 		u, err := userRepo.GetByID(ctx, uid)
 		if errors.Is(err, repository.ErrUserNotFound) {
 			return "", time.Time{}, fmt.Errorf("用户 %s 不存在", userID) // 刚建好 / 刚校验过的用户, 没有 = 数据坏了
@@ -414,9 +418,9 @@ func makeAccessTokenIssuer(
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("读取用户失败: %w", err)
 		}
-		res, err := authClient.Sign(ctx, service.AccessClaimsFor(u, sessionID), ttl)
+		res, err := tokens.Sign(ctx, u, sessionID, epochs, time.Time{})
 		if err != nil {
-			return "", time.Time{}, fmt.Errorf("签发 access_token 失败: %w", err)
+			return "", time.Time{}, err
 		}
 		return res.Token, res.ExpiresAt, nil
 	}

@@ -86,10 +86,9 @@ type Config struct {
 	//	"none" / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
 	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE,required,notEmpty"`
 
-	// ⚠️ 这两个与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
+	// ⚠️ 与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
 	// 就是为了让"两侧必须一致"这件事在配置层面【难以写错】。
-	RevocationKeyPrefix string        `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
-	RevocationTTL       time.Duration `env:"GEASS_REVOCATION_TTL"        envDefault:"1h"`
+	RevocationKeyPrefix string `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
 
 	// PermCache 权限缓存开关。
 	//
@@ -170,11 +169,6 @@ func LoadConfig() (Config, error) {
 	}
 	if cfg.RefreshReuseGrace < 0 || cfg.RefreshReuseGrace > maxReuseGrace {
 		return cfg, fmt.Errorf("GEASS_USER_REFRESH_REUSE_GRACE (%s) 必须在 0 到 %s 之间", cfg.RefreshReuseGrace, maxReuseGrace)
-	}
-	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
-	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
-		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
-			cfg.RevocationTTL, access)
 	}
 	for name, keep := range map[string]time.Duration{
 		"GEASS_USER_RETENTION_FAILURES":      cfg.RetentionFailures,

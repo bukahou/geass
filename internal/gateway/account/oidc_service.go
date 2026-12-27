@@ -15,7 +15,7 @@ import (
 	"github.com/bukahou/akasha/pkg/oidcrp"
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
-	"github.com/bukahou/geass/internal/gateway/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 )
 
 // providerAkasha 写进 identities.provider 的值。
@@ -52,7 +52,7 @@ func (s *OIDCService) Exchange(ctx context.Context, r *http.Request, id oidcrp.I
 		AvatarUrl:         id.Picture,
 
 		// 与密码登录同一来源 (只认 CF-Connecting-IP), 登录历史里不混进客户端可写的值
-		ClientIp:   shared.ClientIPOfRequest(ctx, r),
+		ClientIp:   clientsource.Resolve(ctx, r),
 		DeviceInfo: r.UserAgent(),
 		UserAgent:  r.UserAgent(),
 	}))

@@ -3,14 +3,11 @@ package keywordguard
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +16,7 @@ import (
 	apiv2 "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
+	"github.com/bukahou/geass/internal/gateway/sourcelimit"
 )
 
 // guardAt 是时钟由测试拨动的守门件。
@@ -28,8 +26,8 @@ type guardAt struct {
 }
 
 func newGuardAt(perMinute, burst int) *guardAt {
-	g := &guardAt{Guard: NewGuard(perMinute, burst), clock: time.Unix(1_700_000_000, 0)}
-	g.limiter.now = func() time.Time { return g.clock }
+	g := &guardAt{clock: time.Unix(1_700_000_000, 0)}
+	g.Guard = NewGuard(perMinute, burst, sourcelimit.WithClock(func() time.Time { return g.clock }))
 	return g
 }
 
@@ -183,67 +181,6 @@ func Test限流_没带关键词与超长的不计次(t *testing.T) {
 	word := "a"
 	if g.send(t, user("a"), bodyWithKeyword{Body: &struct{ Keyword *string }{&word}}) == 0 {
 		t.Error("对照: 只允许 1 次, 第 2 次应被拦 (关键词放在请求体里也算)")
-	}
-}
-
-// 换着大量 IP 刷: 记录表不超过上限; 一直在刷的那个来源不会因此被挤出去而重新拿到额度; 安静下来后表会清掉。
-func Test限流_记录表有上限会清理(t *testing.T) {
-	g := newGuardAt(60, 5)
-	g.limiter.maxSources = 1000
-	attacker := ip("192.0.2.1")
-	g.drain(t, attacker)
-	for i := range 50_000 {
-		g.search(t, ip(fmt.Sprintf("2001:db8:%x:%x::1", i>>16, i&0xffff)))
-		if size := g.limiter.size(); size > 1000 {
-			t.Fatalf("第 %d 个来源后表里有 %d 条, 上限 1000", i+1, size)
-		}
-		if i%500 == 0 && g.search(t, attacker) == 0 {
-			t.Fatalf("第 %d 个来源后, 一直在刷的来源重新拿到了额度", i+1)
-		}
-	}
-	if g.limiter.size() != 1000 {
-		t.Fatalf("对照: 应该装满过, 实际 %d 条", g.limiter.size())
-	}
-	g.clock = g.clock.Add(time.Hour)
-	g.search(t, user("a"))
-	if size := g.limiter.size(); size != 1 {
-		t.Errorf("一小时没动静的来源应清掉, 只剩刚来的 1 条, 实际 %d 条", size)
-	}
-}
-
-// 清理不能变成「等一会儿就重置」: 还没恢复满的来源不清。
-func Test限流_没恢复满的不清理(t *testing.T) {
-	g := newGuardAt(1, 100) // 恢复满要 100 分钟
-	g.drain(t, user("a"))
-	g.clock = g.clock.Add(50 * time.Minute)
-	allowed := 0
-	for range 200 {
-		if g.search(t, user("a")) == 0 {
-			allowed++
-		}
-	}
-	if allowed != 50 {
-		t.Errorf("过了 50 分钟应恢复 50 次, 实际 %d 次", allowed)
-	}
-}
-
-func Test限流_并发时不多放(t *testing.T) {
-	g := newGuardAt(60, 100)
-	var allowed atomic.Int32
-	var wg sync.WaitGroup
-	for worker := range 50 {
-		wg.Go(func() {
-			for i := range 40 {
-				if g.search(t, user("a")) == 0 {
-					allowed.Add(1)
-				}
-				g.search(t, ip(fmt.Sprintf("203.0.113.%d", (worker*40+i)%250)))
-			}
-		})
-	}
-	wg.Wait()
-	if allowed.Load() != 100 {
-		t.Errorf("时钟不动, 允许连着 100 次, 实际放行 %d 次", allowed.Load())
 	}
 }
 

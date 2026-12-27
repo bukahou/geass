@@ -25,7 +25,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"gorm.io/gorm"
 
-	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
 	gatewayclient "github.com/bukahou/geass/internal/gateway/client"
@@ -36,7 +35,6 @@ import (
 	userclient "github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/identitykernel"
 	"github.com/bukahou/geass/internal/user/mailer"
-	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/server"
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -105,7 +103,7 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 	deps := user.Deps{
 		DB: e.db, AuthClient: stubSigner{}, Mailer: mailer.NewNoopMailer(nil),
 		VerificationPepper: []byte("roundtrip-pepper-0123456789"),
-		AuthSvcCfg:         service.AuthServiceConfig{AccessTokenTTL: 15 * time.Minute},
+		AccessTokenTTL:     15 * time.Minute,
 		RefreshTokenTTL:    time.Hour, LoginsKeptFor: 24 * time.Hour,
 		Admission: admission, FrontendBaseURL: webOrigin,
 		SocialLogin: &identitykernel.SocialConfig{
@@ -349,7 +347,8 @@ const stubTokenPrefix = "stub-access-token."
 // stubSigner 代替 auth 服务签令牌: 内容可以解回来, 用来核对登录进了哪个账号、哪条会话。
 type stubSigner struct{}
 
-func (stubSigner) Sign(_ context.Context, claims *authv1.AccessClaims, ttl time.Duration) (*userclient.SignResult, error) {
+func (stubSigner) Sign(_ context.Context, in userclient.SignInput) (*userclient.SignResult, error) {
+	claims, ttl := in.Claims, in.TTL
 	if claims.GetUserId() == "" || claims.GetSessionId() == "" {
 		return nil, errors.New("令牌内容不全")
 	}

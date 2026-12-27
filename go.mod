@@ -6,6 +6,7 @@ require (
 	connectrpc.com/connect v1.19.2
 	connectrpc.com/grpchealth v1.5.0
 	github.com/bukahou/akasha/pkg/idp v0.9.0
+	github.com/bukahou/akasha/pkg/idp/localaccount/redisstore v0.1.0
 	github.com/bukahou/akasha/pkg/oidcrp v0.1.1
 	github.com/bukahou/gokit/localauth v0.1.3
 	github.com/caarlos0/env/v11 v11.4.1
