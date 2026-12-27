@@ -33,12 +33,11 @@ export async function fetchProfileWithToken(accessToken: string): Promise<AuthUs
 }
 
 /**
- * 第三方登录 (akasha) 的起点。
+ * 用 Google 登录的起点。地址里不写上游的名字: 走哪个上游由服务端定, 这个地址不变。
  *
- * ⭐ 用 <a href> 导航而不是 fetch: 网关 302 去 akasha, akasha 再 302 去 Google,
- * 转一圈才回来 —— XHR 跟不了这条链, 而且中途要种 cookie。
+ * ⭐ 用 <a href> 导航而不是 fetch: 要跟着 302 去 Google 转一圈才回来 —— XHR 跟不了这条链, 而且中途要种 cookie。
  */
-export function akashaLoginURL(next: string): string {
+export function googleLoginURL(next: string): string {
   return `${apiConfig.baseURL}/api/auth/oidc/start?next=${encodeURIComponent(next)}`;
 }
 

@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * 登录页 —— 整屏的剧照墙, 字在左边: 为什么要登录、登录以后多的三样、只有「第三方账号登录」一个入口。
+ * 登录页 —— 整屏的剧照墙, 字在左边: 为什么要登录、登录以后多的三样、只有「使用 Google 账号登录」一个入口。
  *
  * ⭐ Web 不提供密码登录 / 注册 / 找回密码 (参照 melete)。
  * ⚠️ 只是【前端不提供】—— 后端的密码登录等端点原样保留 (prod 也在), 给调试账号与自动化验证用,
  *   ⛔ 不要据此去删后端端点或网关公开路径。
- * ⭐ 文案不出现 "akasha" 字样, 统一叫「第三方账号登录」—— 与 melete 一致。
+ * ⭐ 按钮写明是 Google: 点了就到 Google 选账号, 只说「第三方」用户不知道会被带去哪。
  * ⭐ 先说清楚为什么要登录: 公开片库不用登录就能看、能听。
  */
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { akashaLoginURL } from "@/api/auth";
+import { googleLoginURL } from "@/api/auth";
 import { cn } from "@/components/desk/cn";
 import { useCrumbs } from "@/components/shell/chrome";
 import { safeNext } from "@/components/shell/safeNext";
@@ -56,9 +56,9 @@ function LoginEntry() {
         ))}
       </ul>
       <div className={s.acts}>
-        {/* ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 akashaLoginURL) */}
-        <a href={akashaLoginURL(next)} className={cn(s.btn, s.pri)}>
-          {t("akasha")}
+        {/* ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 googleLoginURL) */}
+        <a href={googleLoginURL(next)} className={cn(s.btn, s.pri)}>
+          {t("google")}
         </a>
         <Link href={next} className={cn(s.btn, s.glass)}>
           {t("later")}
