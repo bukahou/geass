@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/bukahou/akasha/pkg/oidcrp"
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/loginreturn"
 )
 
 // OIDCConfig 构造第三方登录端点所需的配置。
@@ -46,34 +46,9 @@ func (c OIDCConfig) Enabled() bool {
 // 小型压测。几秒的滞后换来的是"它一起来就自动可用", 不需要重启 geass。
 const initRetryInterval = 15 * time.Second
 
-// nativeCallback 原生 App (iOS) 的回调地址。
-//
-// ⚠️ 这是【精确常量】, 不是前缀白名单。放行任意 "geass://" 开头的地址,
-// 等于把开放重定向的口子原样搬到自定义 scheme 上 —— 攻击者能让 geass
-// 把 token 甩到他控制的路径。
-//
-// ⚠️ 自定义 scheme 在 iOS 上任何 App 都能注册 (RFC 8252 §8.1)。挡住抢注的
-// 不是这个常量, 而是客户端必须用 ASWebAuthenticationSession —— 那个 API 由
-// 系统把回调直接交回发起会话的 App, 不走全局分发。换成别的打开方式,
-// 这条防线就没了, 且不会有任何报错。
-const nativeCallback = "geass://auth/callback"
-
-// isNative 判断这个回跳目标是不是原生客户端。
-//
-// 允许带 query (?then=/anime/123): 应用内目标由 App 自己挂在上面 ——
-// 对原生客户端来说 next 本身就是终点, 没有第二个位置放"登录后去哪"。
-func isNative(next string) bool {
-	return next == nativeCallback || strings.HasPrefix(next, nativeCallback+"?")
-}
-
-// safeNext 在 oidcrp 默认策略之上, 额外放行原生回调。
-//
-// 默认策略只认本站绝对路径 —— 那是给浏览器用的。原生 App 收不到 web 回调页,
-// 必须让它把自己的 URL 报上来。除此之外的判定 (//evil.com 之类) 一概复用
-// 上游实现, 不在这里重写。
-func safeNext(next string) bool {
-	return isNative(next) || oidcrp.DefaultSafeNext(next)
-}
+// isNative / safeNext 判据与跳回地址的形状都在 loginreturn (与用户服务共用一份)。
+func isNative(next string) bool { return loginreturn.IsNative(next) }
+func safeNext(next string) bool { return loginreturn.SafeNext(next) }
 
 // OIDCHandler 挂载 /api/auth/oidc/{start,callback}。
 //
@@ -227,54 +202,16 @@ func (h *OIDCHandler) onAuthenticated(w http.ResponseWriter, r *http.Request, re
 	return h.frontendCallbackURL(login, res.Next), nil
 }
 
-// frontendCallbackURL 把 token 以 URL fragment 的形式交给前端。
-//
-// # 为什么是 fragment (#) 而不是 query (?)
-//
-// fragment 【永远不会发给服务器】—— 不进 access log、不进 Referer、
-// 不进任何反向代理的记录。query 参数三样全占。
-//
-// # 已知代价
-//
-// 它会留在浏览器历史里。这个代价可以接受, 因为 geass 的 token 本来就存在
-// localStorage —— 能读 location.hash 的代码, 恰好也是能读 localStorage 的
-// 同一批代码。换句话说, 这里没有引入新的攻击面, 只是沿用既有的边界。
-//
-// 真正的加固是把整个应用迁到 HttpOnly cookie, 那是独立的一件事。
+// frontendCallbackURL 把 token 以 URL fragment 的形式交给前端 (形状与理由见 loginreturn.SuccessURL)。
 func (h *OIDCHandler) frontendCallbackURL(login *userv1.LoginResponse, next string) string {
-	frag := url.Values{}
-	frag.Set("access_token", login.GetAccessToken())
-	frag.Set("refresh_token", login.GetRefreshToken())
+	tokens := loginreturn.Tokens{Access: login.GetAccessToken(), Refresh: login.GetRefreshToken()}
 	if exp := login.GetAccessExpiresAt(); exp != nil {
-		// 给前端算 tokenExpiry 用; 秒数而非绝对时间, 免受客户端时钟偏差影响
-		frag.Set("expires_in", fmt.Sprintf("%d", int64(time.Until(exp.AsTime()).Seconds())))
+		tokens.AccessExpiresAt = exp.AsTime()
 	}
-	// 原生客户端: next 本身【就是】终点, 不再往 web 前端拼路径。
-	// 系统认证会话看到这个 scheme 就结束并把 URL 交回 App。
-	if isNative(next) {
-		return next + "#" + frag.Encode()
-	}
-	if next != "" {
-		// next 已在 Start 那一刻过了 SafeNext 白名单, 这里原样带回给前端
-		frag.Set("next", next)
-	}
-	return h.frontend + "/auth/callback#" + frag.Encode()
+	return loginreturn.SuccessURL(h.frontend, tokens, next)
 }
 
-// onError 登录失败时把人送回前端的登录页, 只带【原因码】。
-//
-// 不传文案: 直接回显会让攻击者能构造一个带任意提示的链接
-// (例如"账号异常, 请致电 XXX 解锁") 借可信域名行骗。文案由前端按白名单映射。
+// onError 登录失败时把人送回发起方, 只带原因码。
 func (h *OIDCHandler) onError(w http.ResponseWriter, r *http.Request, reason, next string) {
-	q := url.Values{}
-	q.Set("oidc_error", reason)
-	// 失败同样要回到发起方。原生客户端收不到 web 回调页 —— 送错地方,
-	// 用户就得手动关掉那个系统弹窗, App 侧只能等到一个"用户取消"。
-	if isNative(next) {
-		http.Redirect(w, r, nativeCallback+"?"+q.Encode(), http.StatusFound)
-		return
-	}
-	// 落在同一个回调页而不是 /login —— 前端的登录是一个 modal, 没有独立路由。
-	// 同一个页面处理成功与失败两条路, 也省得再发明一个只显示错误的页面。
-	http.Redirect(w, r, h.frontend+"/auth/callback?"+q.Encode(), http.StatusFound)
+	http.Redirect(w, r, loginreturn.FailureURL(h.frontend, loginreturn.Reason(reason), next), http.StatusFound)
 }

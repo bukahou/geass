@@ -55,6 +55,11 @@ type Session struct {
 	CreatedAt    time.Time `gorm:"column:created_at;autoCreateTime"`
 	LastActiveAt time.Time `gorm:"column:last_active_at;autoUpdateTime"`
 	IsValid      bool      `gorm:"column:is_valid"`
+
+	// AuthenticatedAt 这次登录认证完成的时刻 (续期不改它); nil = 没记。
+	AuthenticatedAt *time.Time `gorm:"column:authenticated_at"`
+	// Upstream 经哪个上游登录的; nil = 不是经身份内核的第三方登录。
+	Upstream *string `gorm:"column:upstream"`
 }
 
 func (Session) TableName() string { return "user_sessions" }

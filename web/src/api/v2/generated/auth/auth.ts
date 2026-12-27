@@ -162,18 +162,25 @@ export const logout = (
     }
   /**
  * 客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client 去请求。
- * 服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回
- * /api/auth/oidc/callback (不在契约里), 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。
+ * 服务端设置一个短期的状态 cookie, 把浏览器送到上游的登录页 (中间可能经过本站的另一个地址); 用户在那边完成登录后
+ * 被送回本站, 换出 geass 自己的 token, 再 302 到 next 指定的终点。用哪个上游由服务端决定, 客户端不用知道。
  *
  * 回到终点时:
  *   - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in` (access token 剩余秒数)。
  *     Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。
- *   - 失败: query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·
- *     upstream (akasha 不可用或换票失败) · application (本站建号 / 签发失败)。
+ *   - 失败: query 带 `oidc_error`, 取值:
+ *       - cancelled: 用户在上游取消 / 被拒
+ *       - state: 登录状态对不上或已过期, 重新发起即可
+ *       - upstream: 上游或登录服务暂时不可用, 稍后重试
+ *       - banned: 账号已停用, 重试没有用
+ *       - not_admitted: 现在不开放注册, 没有建号
+ *       - application: 本站处理失败
+ *     以后可能增加取值, 不认识的按「登录没成功」处理。
  *     原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query 不带回)。
- *     ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。
- * ⚠️ 网关未配置 akasha 时这条路径不注册 (404)。
- * @summary 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+ *     ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调,
+ *     那一页会请用户关掉窗口再试一次。
+ * ⚠️ 服务端没配置第三方登录时, 这条路径可能不注册 (404)。
+ * @summary 发起第三方登录 —— 浏览器导航, ⛔ 不是 JSON API
  */
 export const startOidcLogin = (
     params?: StartOidcLoginParams,

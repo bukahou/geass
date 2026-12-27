@@ -16,6 +16,7 @@ import (
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/user/api"
 	"github.com/bukahou/geass/internal/user/client"
+	"github.com/bukahou/geass/internal/user/identitykernel"
 	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/internal/user/service"
@@ -47,9 +48,13 @@ type Deps struct {
 	// 见 service/permission_cache.go 的注释。nil 表示不缓存 (每次查库)。
 	PermCache cache.Cache
 
-	// Admission 决定【谁能建号】, 自助注册与联邦 JIT 建号共用同一份。
+	// Admission 决定【谁能建号】, 自助注册与第三方首次登录 (新旧两条) 共用同一份。
 	// ⛔ 无默认值: 缺它 Register 会报错而不是猜一个 —— 见 NewAuthService。
-	Admission localauth.Admission
+	Admission identitykernel.Admission
+
+	// SocialLogin 经身份内核的第三方登录; nil = 没配上游, 登录入口按「暂时不可用」送回 FrontendBaseURL。
+	SocialLogin     *identitykernel.SocialConfig
+	FrontendBaseURL string
 
 	// Revocation 吊销纪元 (批次三 D1)。
 	//
@@ -68,8 +73,12 @@ type Deps struct {
 	BreachChecker localauth.BreachChecker
 }
 
-// Register 装配 user 服务 (2 个 Connect handler) 并注册到 mux。
-func Register(mux *http.ServeMux, d Deps) error {
+// Register 装配 user 服务并注册到 mux: 2 个 Connect handler, 与第三方登录的三个浏览器地址。
+//
+// 返回的 start 起后台任务 (取上游的发现文档), 在开始接请求之前调一次; ctx 取消时任务退出。
+func Register(mux *http.ServeMux, d Deps) (start func(ctx context.Context), err error) {
+	admission := d.Admission.ForLocalauth()
+
 	// Repository 层
 	userRepo := repository.NewUserRepository(d.DB)
 	sessionRepo := repository.NewSessionRepository(d.DB)
@@ -84,14 +93,14 @@ func Register(mux *http.ServeMux, d Deps) error {
 	lockPolicy := localauth.DefaultPolicy()
 	guard, err := localauth.New(
 		localauth.TrustCloudflare(), // 实际解析在 gateway 边缘, 这里只是占位契约
-		d.Admission,
+		admission,
 		repository.NewFailureStore(d.DB, repository.TableFailureIP),
 		repository.NewFailureStore(d.DB, repository.TableFailureAccount),
 		localauth.WithPolicy(lockPolicy),
 		localauth.WithAuditHook(auditToSlog),
 	)
 	if err != nil {
-		return fmt.Errorf("装配登录守卫失败: %w", err)
+		return nil, fmt.Errorf("装配登录守卫失败: %w", err)
 	}
 
 	// ⭐ 会话守卫 —— 轮换 / 重放检测 / 状态复查 (批次二)。
@@ -107,7 +116,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 		localauth.WithSessionAudit(auditToSlog),
 	)
 	if err != nil {
-		return fmt.Errorf("装配会话守卫失败: %w", err)
+		return nil, fmt.Errorf("装配会话守卫失败: %w", err)
 	}
 
 	// ⭐ 口令策略 (§14) —— 泄露检查。
@@ -132,7 +141,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 			d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL)),
 	)
 	if err != nil {
-		return fmt.Errorf("装配改密守卫失败: %w", err)
+		return nil, fmt.Errorf("装配改密守卫失败: %w", err)
 	}
 	slog.Info("口令策略已装配", "breach_checker", passwordPolicy.BreachKind())
 
@@ -148,18 +157,18 @@ func Register(mux *http.ServeMux, d Deps) error {
 		localauth.WithVerificationAudit(auditToSlog),
 	)
 	if err != nil {
-		return fmt.Errorf("装配验证码守卫失败: %w", err)
+		return nil, fmt.Errorf("装配验证码守卫失败: %w", err)
 	}
 	accounts := repository.NewAccountStore(d.DB)
-	registration, err := localauth.NewRegistrationGuard(verifGuard, accounts, d.Admission, passwordPolicy,
+	registration, err := localauth.NewRegistrationGuard(verifGuard, accounts, admission, passwordPolicy,
 		localauth.WithRegistrationAudit(auditToSlog))
 	if err != nil {
-		return fmt.Errorf("装配注册守卫失败: %w", err)
+		return nil, fmt.Errorf("装配注册守卫失败: %w", err)
 	}
 	recovery, err := localauth.NewRecoveryGuard(verifGuard, accounts, passwordGuard,
 		localauth.WithRecoveryAudit(auditToSlog))
 	if err != nil {
-		return fmt.Errorf("装配找回守卫失败: %w", err)
+		return nil, fmt.Errorf("装配找回守卫失败: %w", err)
 	}
 	emailChange, err := localauth.NewEmailChangeGuard(verifGuard, accounts, sessionGuard,
 		localauth.WithEmailChangeRevoker(d.Revocation),
@@ -167,16 +176,16 @@ func Register(mux *http.ServeMux, d Deps) error {
 			makeAccessTokenIssuer(d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL))),
 		localauth.WithEmailChangeAudit(auditToSlog))
 	if err != nil {
-		return fmt.Errorf("装配改邮箱守卫失败: %w", err)
+		return nil, fmt.Errorf("装配改邮箱守卫失败: %w", err)
 	}
 
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, registration, permRepo, d.Admission, guard, sessionGuard, sessionStore,
+		d.AuthClient, registration, permRepo, admission, guard, sessionGuard, sessionStore,
 	)
 	if err != nil {
-		return fmt.Errorf("装配 auth 服务失败: %w", err)
+		return nil, fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
 		userRepo, permRepo, d.PermCache, sessionGuard,
@@ -189,7 +198,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 		AccessTTL: d.AuthSvcCfg.AccessTokenTTL, LoginsKeptFor: d.LoginsKeptFor,
 	})
 	if err != nil {
-		return fmt.Errorf("装配账号管理失败: %w", err)
+		return nil, fmt.Errorf("装配账号管理失败: %w", err)
 	}
 
 	// API handler
@@ -201,7 +210,17 @@ func Register(mux *http.ServeMux, d Deps) error {
 
 	mux.Handle(authPath, authHandler)
 	mux.Handle(userPath, userHandler)
-	return nil
+
+	if d.SocialLogin == nil {
+		identitykernel.RegisterDisabled(mux, d.FrontendBaseURL)
+		return func(context.Context) {}, nil
+	}
+	social, err := identitykernel.NewSocialLogin(*d.SocialLogin, repository.NewSocialAccountStore(d.DB), authSvc)
+	if err != nil {
+		return nil, err
+	}
+	social.Register(mux)
+	return social.Start, nil
 }
 
 // auditToSlog 把守卫的审计事件写进结构化日志。

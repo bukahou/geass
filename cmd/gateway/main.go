@@ -80,32 +80,11 @@ func run() int {
 	libraryClient := client.NewLibraryClient(cfg.LibraryURL)    // 调 library 下游 (仅 v2)
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
 
-	// ---- 第三方登录 (akasha) ----
-	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
-	// 那时缺配置是正常状态, 不该让整个网关起不来。
-	// 但配置【全了却连不上】必须启动失败 —— 那是配错了, 拖到用户点登录才暴露更糟。
-	var oidcHandler *account.OIDCHandler
-	oidcCfg := account.OIDCConfig{
-		Issuer:          cfg.AkashaIssuer,
-		ClientID:        cfg.AkashaClientID,
-		ClientSecret:    cfg.AkashaClientSecret,
-		RedirectURL:     cfg.AkashaRedirectURL,
-		CookieSecret:    cfg.AkashaCookieSecret,
-		CookieSecure:    cfg.AkashaCookieSecure,
-		FrontendBaseURL: cfg.FrontendBaseURL,
-	}
-	if oidcCfg.Enabled() {
-		// ⚠️ 【不因 akasha 不可用而退出】。
-		//
-		// akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖 ——
-		// 各应用保留自己完整的本地密码登录, 不接 akasha 也能独立运行。
-		// 让 geass 因为它没起就退出, 等于把可选增强变成了硬依赖:
-		// 那时受影响的不是"第三方登录不能用", 而是整个站点起不来。
-		//
-		// 构造函数内部会试一次并记日志; 拉不到就懒初始化, akasha 一起来就自动可用。
-		oidcHandler = account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default())
-	} else {
-		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
+	// ---- 第三方登录 ----
+	socialLogin, err := newSocialLogin(cfg, userClients)
+	if err != nil {
+		slog.Error("第三方登录装配失败, 拒绝启动", "mode", cfg.SocialLogin, "err", err)
+		return 1
 	}
 
 	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件与 v2 BFF 共用一个
@@ -116,7 +95,7 @@ func run() int {
 	slog.Info("搜索限流已装配", "per_minute", cfg.SearchPerMinute, "burst", cfg.SearchBurst)
 
 	// ---- 登录 ----
-	bff := gateway.NewBFFHandler(userClients, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(userClients, socialLogin, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -150,7 +129,7 @@ func run() int {
 	if !revocationChecker.Enabled() {
 		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效")
 	}
-	if !cfg.AkashaCookieSecure {
+	if cfg.SocialLogin == account.SocialLoginAkasha && !cfg.AkashaCookieSecure {
 		slog.Warn("第三方登录的 cookie 未设 Secure 标志: 只应出现在本地 http 开发")
 	}
 
@@ -226,6 +205,33 @@ func run() int {
 		return 1
 	}
 	return 0
+}
+
+// newSocialLogin 按开关选第三方登录走哪条 (见 config.SocialLogin); 返回 nil = 走 akasha 但没配置, 相关地址不注册。
+func newSocialLogin(cfg config.Config, userClients *client.UserClients) (gateway.RouteRegistrar, error) {
+	slog.Info("第三方登录走哪条", "mode", cfg.SocialLogin)
+	if cfg.SocialLogin == account.SocialLoginKernel {
+		return account.NewSocialLoginForwarder(cfg.UserURL, cfg.FrontendBaseURL)
+	}
+
+	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
+	// 那时缺配置是正常状态, 不该让整个网关起不来。
+	oidcCfg := account.OIDCConfig{
+		Issuer:          cfg.AkashaIssuer,
+		ClientID:        cfg.AkashaClientID,
+		ClientSecret:    cfg.AkashaClientSecret,
+		RedirectURL:     cfg.AkashaRedirectURL,
+		CookieSecret:    cfg.AkashaCookieSecret,
+		CookieSecure:    cfg.AkashaCookieSecure,
+		FrontendBaseURL: cfg.FrontendBaseURL,
+	}
+	if !oidcCfg.Enabled() {
+		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
+		return nil, nil
+	}
+	// ⚠️ 【不因 akasha 不可用而退出】: akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖。
+	// 构造函数内部会试一次并记日志; 拉不到就懒初始化, akasha 一起来就自动可用。
+	return account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default()), nil
 }
 
 // revocationAuditToSlog 把降级事件记成【可计数】的结构化日志。

@@ -73,8 +73,10 @@
       "backToLogin": "回到登录页",
       "errors": {
         "cancelled": "登录已取消",
-        "state": "登录会话已失效或超时，请重新登录",
+        "state": "登录没成功，请关闭这个窗口再试一次",
         "upstream": "第三方登录服务暂时不可用，请稍后重试",
+        "banned": "账号已停用",
+        "not_admitted": "现在不开放注册",
         "application": "登录处理失败，请稍后重试",
         "profile": "登录成功但获取用户信息失败，请重试",
         "unknown": "登录未完成"

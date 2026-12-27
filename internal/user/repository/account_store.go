@@ -57,7 +57,7 @@ func (s *accountStore) CreateAccount(ctx context.Context, acct localauth.NewAcco
 	}
 	email, hash := acct.Email, acct.PasswordHash
 	u := &model.User{
-		ID: id, Username: acct.Username, PasswordHash: &hash, DisplayName: acct.DisplayName,
+		ID: id, Username: acct.Username, Kind: model.KindLocal, PasswordHash: &hash, DisplayName: acct.DisplayName,
 		Email: &email,
 		// ⚠️ Status 必须显式设: 零值是 StatusInactive (刻意的), 漏设 = 新用户登不进去。
 		Status: model.StatusActive,

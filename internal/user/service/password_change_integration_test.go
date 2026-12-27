@@ -36,7 +36,7 @@ func Test改密_端到端(t *testing.T) {
 	mail := name + "@example.invalid"
 	hs := string(hash)
 	if err := userRepo.Insert(ctx, &model.User{
-		ID: id, Username: name, Email: &mail, PasswordHash: &hs,
+		Kind: model.KindLocal, ID: id, Username: name, Email: &mail, PasswordHash: &hs,
 		Status: model.StatusActive,
 	}); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func Test首次设密_端到端(t *testing.T) {
 	mail := name + "@example.invalid"
 	// ⭐ PasswordHash 为 nil = 纯 OIDC 账号
 	if err := userRepo.Insert(ctx, &model.User{
-		ID: id, Username: name, Email: &mail, Status: model.StatusActive,
+		Kind: model.KindThirdParty, ID: id, Username: name, Email: &mail, Status: model.StatusActive,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func Test改密后重签的会话不被7_7干掉(t *testing.T) {
 	mail := name + "@example.invalid"
 	hs := string(hash)
 	if err := userRepo.Insert(ctx, &model.User{
-		ID: id, Username: name, Email: &mail, PasswordHash: &hs,
+		Kind: model.KindLocal, ID: id, Username: name, Email: &mail, PasswordHash: &hs,
 		Status: model.StatusActive,
 	}); err != nil {
 		t.Fatal(err)

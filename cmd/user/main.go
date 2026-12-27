@@ -8,17 +8,16 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/bukahou/geass/internal/user"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/config"
+	"github.com/bukahou/geass/internal/user/identitykernel"
 	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/retention"
 	"github.com/bukahou/geass/internal/user/service"
@@ -86,7 +85,7 @@ func run() int {
 	}
 
 	// ---- 准入策略 (谁能建号) ----
-	admission, err := buildAdmission(cfg.RegisterAdmission)
+	admission, err := identitykernel.ParseAdmission(cfg.RegisterAdmission)
 	if err != nil {
 		slog.Error("解析注册准入策略失败", "err", err, "value", cfg.RegisterAdmission)
 		return 1
@@ -154,7 +153,7 @@ func run() int {
 	}
 	slog.Info("权限缓存已装配", "cache", cfg.PermCache, "enabled", permCacheEnabled)
 
-	if err := user.Register(mux, user.Deps{
+	startBackground, err := user.Register(mux, user.Deps{
 		DB:         gormDB,
 		AuthClient: authClient,
 		// ⭐ 批次四: 验证码 pepper (凭证, 来自 K8s Secret / 本地 env)
@@ -170,10 +169,14 @@ func run() int {
 		Revocation:        revocation,
 		PermCache:         permCache,
 		LoginsKeptFor:     cfg.RetentionLogins,
-	}); err != nil {
+		SocialLogin:       socialLoginConfig(cfg, admission),
+		FrontendBaseURL:   cfg.FrontendBaseURL,
+	})
+	if err != nil {
 		slog.Error("业务装配失败", "err", err)
 		return 1
 	}
+	startBackground(backgroundCtx)
 
 	// ---- 定期清理 (登录失败计数 / 验证码 / 失效会话 / 登录历史) ----
 	sweeper, err := retention.NewSweeper(cfg.RetentionInterval, user.RetentionJobs(gormDB, user.RetentionKeep{
@@ -204,6 +207,18 @@ func run() int {
 	return 0
 }
 
+// socialLoginConfig 第三方登录的配置; 没配 Google 客户端时是 nil (配了一半在 LoadConfig 就拒绝启动)。
+func socialLoginConfig(cfg config.Config, admission identitykernel.Admission) *identitykernel.SocialConfig {
+	if !cfg.SocialLoginConfigured() {
+		slog.Info("第三方登录没有装配: 没配 Google 客户端 (GEASS_USER_GOOGLE_CLIENT_ID / GEASS_USER_GOOGLE_CLIENT_SECRET), 登录入口按暂时不可用处理")
+		return nil
+	}
+	return &identitykernel.SocialConfig{
+		PublicURL: cfg.PublicURL, FrontendBaseURL: cfg.FrontendBaseURL, RootSecret: cfg.AuthRootSecret,
+		Upstream: identitykernel.GoogleUpstream(cfg.GoogleClientID, cfg.GoogleClientSecret), Admission: admission,
+	}
+}
+
 // buildMailer 按 env 选 mailer 实现。
 func buildMailer(cfg config.Config) (mailer.Mailer, error) {
 	switch cfg.Mailer {
@@ -232,39 +247,6 @@ func fmtError(msg string) error {
 type configError struct{ msg string }
 
 func (e *configError) Error() string { return e.msg }
-
-// buildAdmission 把配置串解析成准入策略。
-//
-// 取值: "all" / "none" / "domains:a.com,b.com"
-//
-// ⛔ 无法识别的取值【报错而不是回退到某个默认】。
-// 回退是这类开关最典型的失效方式: 一个拼错的策略名会静默变成"谁都能注册",
-// 而配置文件里明明白白写着一条看起来很严的规则 —— 没有任何症状提示它没生效。
-// 报错则让拼错在启动时立刻可见。
-func buildAdmission(spec string) (localauth.Admission, error) {
-	switch {
-	case spec == "all":
-		return localauth.AdmitAll(), nil
-	case spec == "none":
-		return localauth.AdmitNone(), nil
-	case strings.HasPrefix(spec, "domains:"):
-		list := strings.Split(strings.TrimPrefix(spec, "domains:"), ",")
-		// ⚠️ 空列表 = 拒绝所有 (见 AdmitEmailDomains)。这里提前拦一道并说清楚,
-		// 否则 "domains:" 这个明显是写漏了的配置会安静地把注册全关掉。
-		var n int
-		for _, d := range list {
-			if strings.TrimSpace(d) != "" {
-				n++
-			}
-		}
-		if n == 0 {
-			return nil, errors.New(`"domains:" 后面没有任何域名 —— 想关闭注册请显式写 "none"`)
-		}
-		return localauth.AdmitEmailDomains(list...), nil
-	default:
-		return nil, fmt.Errorf("无法识别的准入策略 %q (可选: all / none / domains:a.com,b.com)", spec)
-	}
-}
 
 // buildBreachChecker 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。
 //

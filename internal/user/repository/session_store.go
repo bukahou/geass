@@ -44,6 +44,24 @@ type sessionStore struct {
 	reuseGrace time.Duration
 }
 
+// SessionOrigin 一条会话是怎么登录来的 (经上游登录时才有), 建会话时一起写进那一行。
+type SessionOrigin struct {
+	// AuthenticatedAt 认证完成的时刻
+	AuthenticatedAt time.Time
+	// Upstream 经哪个上游
+	Upstream string
+}
+
+type sessionOriginKey struct{}
+
+// WithSessionOrigin 让接下来在这个 ctx 上建的会话带上来历。
+//
+// 走 ctx 是因为会话由 localauth.SessionGuard 建, 它交给存储的记录没有这两个字段。⛔ 不改成建完再补一次更新:
+// 补的那一次失败, 就留下一条说不清来历的会话。
+func WithSessionOrigin(ctx context.Context, origin SessionOrigin) context.Context {
+	return context.WithValue(ctx, sessionOriginKey{}, origin)
+}
+
 // liveSession 「登录中」的条件 (一个参数: 现在)。列设备、按令牌查、数设备数都用它。
 const liveSession = "is_valid = 1 AND expires_at > ?"
 
@@ -81,6 +99,9 @@ func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, 
 		CreatedAt:    rec.CreatedAt,
 		LastActiveAt: rec.LastActiveAt,
 		IsValid:      true,
+	}
+	if origin, ok := ctx.Value(sessionOriginKey{}).(SessionOrigin); ok {
+		row.AuthenticatedAt, row.Upstream = &origin.AuthenticatedAt, &origin.Upstream
 	}
 	if err := s.db.WithContext(ctx).Create(row).Error; err != nil {
 		return localauth.SessionRecord{}, fmt.Errorf("建会话失败: %w", err)

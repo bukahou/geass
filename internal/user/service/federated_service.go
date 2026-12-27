@@ -111,6 +111,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 	user := &model.User{
 		ID:       newID,
 		Username: username,
+		Kind:     model.KindThirdParty,
 		// ⛔ PasswordHash 留 nil —— NULL 才表示「纯 OIDC 账号」。
 		// 写空串会让它看起来「有一个空口令」, 那是两回事;
 		// 而"纯 OIDC 账号不可做任何口令操作"这条约束正是靠 NULL 表达的。

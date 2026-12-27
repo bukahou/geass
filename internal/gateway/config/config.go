@@ -11,6 +11,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/contractcheck"
 )
 
@@ -28,6 +29,12 @@ type Config struct {
 	FavoriteURL string `env:"GEASS_FAVORITE_GRPC_URL" envDefault:"http://localhost:9004"`
 	// 追番与片单 (v2 专用)
 	LibraryURL string `env:"GEASS_LIBRARY_GRPC_URL" envDefault:"http://localhost:9007"`
+
+	// ========== 第三方登录: 走哪条 ==========
+	//
+	// SocialLogin 三个浏览器地址归谁处理: akasha = 网关自己跟外部的 akasha 往返 (下面那一组配置);
+	// kernel = 原样转发给 user 服务, 由它内置的身份内核直连 Google。别的写法启动失败。
+	SocialLogin account.SocialLoginMode `env:"GEASS_GATEWAY_SOCIAL_LOGIN" envDefault:"akasha"`
 
 	// ========== 第三方登录 (akasha) ==========
 	//
@@ -72,13 +79,13 @@ type Config struct {
 	// 放在这里, 就是无鉴权数据泄漏。
 	//
 	// ⭐ 判据: 一个端点能公开, 当且仅当它【自带凭证或不需要身份】:
-	//   login/register/forgot/reset/oidc → 不需要身份
+	//   login/register/forgot/reset/oidc/federation → 不需要身份
 	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
 	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
 	//
 	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass/prod/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/auth/oidc"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/auth/oidc,/api/auth/federation"`
 
 	// RESTPublicPaths 免认证的【精确路径】—— 路径必须完全相等才放行。
 	//

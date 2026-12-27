@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * akasha 第三方登录的落地页。
+ * 第三方登录的落地页 (成功与失败都到这里)。
  *
- * 网关完成换票后把浏览器送到这里, token 放在 URL fragment 里:
+ * 登录完成后浏览器被送到这里, token 放在 URL fragment 里:
  *
  *     /auth/callback#access_token=...&refresh_token=...&expires_in=3600&next=/
  *
@@ -22,13 +22,7 @@ import { fetchProfileWithToken } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
 import { safeNext } from "@/components/shell/safeNext";
-
-/**
- * 只认白名单里的失败原因码。
- * ⛔ 不直接回显 query 参数 —— 否则任何人都能构造 /auth/callback?oidc_error=<任意文案>,
- *   借可信域名伪造提示 (例如「账号异常，请致电 XXX 解锁」)。
- */
-const KNOWN_ERRORS = ["cancelled", "state", "upstream", "application"] as const;
+import { failureReasonOf } from "./failureReason";
 
 export default function OIDCCallbackPage() {
   const t = useTranslations("auth.callback");
@@ -44,9 +38,8 @@ export default function OIDCCallbackPage() {
 
     const errCode = new URLSearchParams(window.location.search).get("oidc_error");
     if (errCode) {
-      setError(
-        (KNOWN_ERRORS as readonly string[]).includes(errCode) ? t(`errors.${errCode}`) : t("errors.unknown"),
-      );
+      // ⚠️ 停在这一页, 不自动跳走: 发起方可能是 App 的登录窗口, 它要靠用户自己关掉
+      setError(t(`errors.${failureReasonOf(errCode)}`));
       return;
     }
 
