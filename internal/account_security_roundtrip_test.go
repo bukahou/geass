@@ -81,11 +81,12 @@ func TestDevice_换密码之后旧凭据作废(t *testing.T) {
 	home.reauth(goodPassword).expect(t, "锁着时再认证", http.StatusOK, "")
 	waitPastSecond()
 	old := home.credentials
-	home.changePassword(goodPassword, "first new password").expect(t, "锁着时改密", http.StatusOK, "")
+	home.changePassword(home.passwordChangeCode(), "first new password").expect(t, "锁着时改密", http.StatusOK, "")
 	if home.credentials == old || home.credentials == "" {
 		t.Error("改密之后没有换成新的设备凭据: 这台会变成没登录过的")
 	}
-	e.inbox.next() // 改密的通知
+	e.inbox.next()                                      // 改密的通知
+	e.lockOut2(user.Username, "first new password", 60) // 改好密码会解开账号的锁, 再锁一次
 	laptop.login(user.Username, "first new password").expect(t, "改密之前登录过的另一台", http.StatusTooManyRequests, "throttled")
 	home.mustLogin(user.Username, "first new password")
 
@@ -269,7 +270,7 @@ func TestSession_另一个标签页拿旧令牌续期不连累新的(t *testing.
 		d.mustWork(step)
 		stale = append(stale, d.signedInTokens.refresh)
 	}
-	d.changePassword(goodPassword, "first new password").expect(t, "改密", http.StatusOK, "")
+	d.changePassword(d.passwordChangeCode(), "first new password").expect(t, "改密", http.StatusOK, "")
 	d.mustLogin(user.Username, "first new password")
 	late("改密再登录之后")
 	e.inbox.next()
@@ -338,13 +339,26 @@ func (d *device) mySignIn() apiv2.MySignIn {
 	return out
 }
 
+// authType 「我是谁」里说的: 这是哪一种账号。
+func (d *device) authType() apiv2.AuthType {
+	d.e.t.Helper()
+	a := d.call(http.MethodGet, "/api/v2/me/profile", nil)
+	a.expect(d.e.t, "我是谁", http.StatusOK, "")
+	var out apiv2.AuthUser
+	a.into(d.e.t, &out)
+	if out.AuthType == nil {
+		return ""
+	}
+	return *out.AuthType
+}
+
 // 我用什么登录、能改哪几项; 第三方账号来改密、改邮箱、近期认证都是 403。
 func TestMySignIn_两种账号(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
 	d := e.device(1).mustLogin(user.Username, goodPassword)
 	got := d.mySignIn()
-	if got.AuthType != apiv2.AuthTypePassword || got.Provider != nil || got.Email == nil || *got.Email != *user.Email || got.EmailVerified == nil || !*got.EmailVerified || !got.CanChangePassword ||
+	if d.authType() != apiv2.AuthTypePassword || got.Email == nil || *got.Email != *user.Email || got.EmailVerified == nil || !*got.EmailVerified || !got.CanChangePassword ||
 		!got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodPassword || !got.ReauthValid || got.ReauthValidUntil == nil || got.ReauthWindowSeconds != 600 {
 		t.Errorf("本站账号: %+v", got)
 	}
@@ -363,12 +377,12 @@ func TestMySignIn_两种账号(t *testing.T) {
 	}
 	third := &device{e: e, address: e.device(2).address, signedInTokens: signedInTokens{fragment.Get("access_token"), fragment.Get("refresh_token")}}
 	got = third.mySignIn()
-	if got.AuthType != apiv2.AuthTypeFederated || got.Provider == nil || *got.Provider != "google" || *got.ProviderName != "Google" || *got.Email != who.Email || got.EmailVerified != nil ||
-		got.CanChangePassword || got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodThirdParty || !got.ReauthValid {
+	if third.authType() != apiv2.AuthTypeFederated || got.Email != nil || got.EmailVerified != nil || got.CanChangePassword || got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodThirdParty || !got.ReauthValid {
 		t.Errorf("第三方账号: %+v", got)
 	}
 	third.reauth(goodPassword).expect(t, "近期认证", http.StatusForbidden, "method_not_allowed")
-	third.changePassword(goodPassword, "another good password").expect(t, "改密", http.StatusForbidden, "method_not_allowed")
+	third.startPasswordChange().expect(t, "改密发码", http.StatusForbidden, "method_not_allowed")
+	third.changePassword("123456", "another good password").expect(t, "改密", http.StatusForbidden, "method_not_allowed")
 	third.startEmailChange(e.email("x")).expect(t, "改邮箱", http.StatusForbidden, "method_not_allowed")
 	third.call(http.MethodPost, "/api/v2/me/email/confirm", fields{"code": "123456"}).expect(t, "确认邮箱", http.StatusForbidden, "method_not_allowed")
 	third.mustWork("都被拒绝之后")

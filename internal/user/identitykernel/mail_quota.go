@@ -9,20 +9,18 @@ import (
 	"github.com/bukahou/geass/internal/user/service"
 )
 
-// mailQuota 发信的计数存储: 全站合计分成两份, 上限相同、互不相干。
+// mailQuota 发信的计数存储: 全站合计分成三份, 上限相同、互不相干。
 //
 //   - 注册与换邮箱: 收信的地址是人随便填的, 寄出去可能退回来 —— 全站上限主要防的就是这一份;
-//   - 找回密码: 只寄给账号上验证过的邮箱。但不管那个地址有没有账号, 申请一次就计一次。
+//   - 找回密码: 只寄给账号上验证过的邮箱。但不登录就能申请, 而且不管那个地址有没有账号, 申请一次就计一次;
+//   - 登录着的人改密码: 同样只寄给他自己验证过的邮箱。
 //
-// 内核只有一份合计, 不分开的话, 有人拿注册把它用满, 忘了密码的人这一小时也收不到信 (登录过的设备同样要看这一份)。
+// 内核只有一份合计, 不分开的话, 有人不登录就能把它用满, 忘了密码的、要改密码的人这一小时也收不到信 (登录过的设备同样要看这一份)。
 type mailQuota struct{ localaccount.CounterStore }
 
-// recoveryKeyPrefix 找回那一份的键: 在内核的键前面加上它。
-const recoveryKeyPrefix = "recovery:"
-
 func (q mailQuota) keyOf(ctx context.Context, dim localaccount.CounterDimension, key string) string {
-	if dim == localaccount.CounterSendGlobal && service.IsRecoveryMail(ctx) {
-		return recoveryKeyPrefix + key
+	if share := service.MailShareFrom(ctx); dim == localaccount.CounterSendGlobal && share != service.SharedMail {
+		return string(share) + ":" + key
 	}
 	return key
 }

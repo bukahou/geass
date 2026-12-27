@@ -9,7 +9,7 @@
  */
 
 /**
- * AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+ * password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
  */
 export type AuthType = typeof AuthType[keyof typeof AuthType];
 

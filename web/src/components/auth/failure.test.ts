@@ -63,7 +63,7 @@ describe("没成功时怎么说", () => {
     expect([fieldOf("email_taken"), fieldOf("invalid_email")]).toEqual(["email", "email"]);
     expect([fieldOf("invalid_code"), fieldOf("password_rejected")]).toEqual(["code", "password"]);
     for (const reason of ["invalid_credentials", "throttled", "account_disabled", "delivery_unavailable"]) expect(fieldOf(reason, "signIn"), reason).toBeUndefined();
-    expect([fieldOf("invalid_credentials", "changePassword"), fieldOf("invalid_credentials", "reauth")]).toEqual(["currentPassword", "password"]);
+    expect([fieldOf("invalid_code", "changePassword"), fieldOf("password_rejected", "changePassword"), fieldOf("invalid_credentials", "reauth")]).toEqual(["code", "password", "password"]);
     // 分不出是登录名还是设定码不对
     expect(fieldOf("invalid_code", "setup")).toBeUndefined();
   });

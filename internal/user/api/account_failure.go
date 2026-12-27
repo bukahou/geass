@@ -21,7 +21,7 @@ import (
 // 注册、登录、找回、改密、改邮箱的错误 → Connect 错误 + AccountFailure 详情。
 //
 // 规则由身份内核裁决, 错误带着它的码; 状态码由这里定, ⛔ 不用内核自带的 HTTPStatus: 它把「口令不对」「要再认证」都给成 401,
-// 而已登录的接口回 401, 网页与 iOS 会当成令牌失效, 去续期甚至登出 —— 改密码时输错一次原密码就被踢下线。
+// 而已登录的接口回 401, 网页与 iOS 会当成令牌失效, 去续期甚至登出 —— 再认证时输错一次密码就被踢下线。
 
 // flowKind 出错的是哪一种接口。
 type flowKind int
@@ -130,8 +130,6 @@ func codeFor(code connect.Code, reason localaccount.Code, flow flowKind) connect
 
 func messageFor(message string, kernel *localaccount.Error, flow flowKind) string {
 	switch {
-	case kernel.Code == localaccount.CodeInvalidCredentials && flow == flowSignedIn:
-		return "原密码不对"
 	case kernel.Code == localaccount.CodeInvalidCredentials && flow == flowReauth:
 		return "密码不对"
 	case kernel.Code == localaccount.CodeInvalidCode && flow == flowSetup:

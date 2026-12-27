@@ -175,7 +175,7 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 	}
 	userSvc, err := service.NewUserService(service.UserServiceConfig{
 		Users: userRepo, Permissions: permRepo, PermCache: d.PermCache, Sessions: sessionGuard, Recent: recent,
-		SignIns: signIns, Local: local.Accounts, Identities: identities,
+		SignIns: signIns, Local: local.Accounts,
 	})
 	if err != nil {
 		return nil, err

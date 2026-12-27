@@ -79,6 +79,9 @@ const (
 	UserServiceGetInfoProcedure = "/user.v1.UserService/GetInfo"
 	// UserServiceUpdateProcedure is the fully-qualified name of the UserService's Update RPC.
 	UserServiceUpdateProcedure = "/user.v1.UserService/Update"
+	// UserServiceRequestPasswordChangeProcedure is the fully-qualified name of the UserService's
+	// RequestPasswordChange RPC.
+	UserServiceRequestPasswordChangeProcedure = "/user.v1.UserService/RequestPasswordChange"
 	// UserServiceUpdatePasswordProcedure is the fully-qualified name of the UserService's
 	// UpdatePassword RPC.
 	UserServiceUpdatePasswordProcedure = "/user.v1.UserService/UpdatePassword"
@@ -440,9 +443,11 @@ func (UnimplementedAuthServiceHandler) Refresh(context.Context, *connect.Request
 
 // UserServiceClient is a client for the user.v1.UserService service.
 type UserServiceClient interface {
-	// ====== 基础信息 (4) ======
+	// ====== 基础信息 (5) ======
 	GetInfo(context.Context, *connect.Request[v1.GetInfoRequest]) (*connect.Response[v1.GetInfoResponse], error)
 	Update(context.Context, *connect.Request[v1.UpdateRequest]) (*connect.Response[v1.UpdateResponse], error)
+	// 改密码: RequestPasswordChange (寄验证码到本人邮箱) → UpdatePassword(验证码, 新密码) → 全部设备退出, 含当前这台
+	RequestPasswordChange(context.Context, *connect.Request[v1.RequestPasswordChangeRequest]) (*connect.Response[v1.RequestPasswordChangeResponse], error)
 	UpdatePassword(context.Context, *connect.Request[v1.UpdatePasswordRequest]) (*connect.Response[v1.UpdatePasswordResponse], error)
 	// ====== 权限 (3) ======
 	// GetPermissions 供 gateway 门禁调用。⚠️ 权限【不进 JWT】——
@@ -511,6 +516,12 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+UserServiceUpdateProcedure,
 			connect.WithSchema(userServiceMethods.ByName("Update")),
+			connect.WithClientOptions(opts...),
+		),
+		requestPasswordChange: connect.NewClient[v1.RequestPasswordChangeRequest, v1.RequestPasswordChangeResponse](
+			httpClient,
+			baseURL+UserServiceRequestPasswordChangeProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RequestPasswordChange")),
 			connect.WithClientOptions(opts...),
 		),
 		updatePassword: connect.NewClient[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse](
@@ -674,34 +685,35 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getInfo              *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
-	update               *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
-	updatePassword       *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
-	getPermissions       *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
-	grantPermission      *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
-	revokePermission     *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
-	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession        *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	revokeAllSessions    *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
-	requestEmailChange   *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
-	confirmEmailChange   *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
-	reauthenticate       *connect.Client[v1.ReauthenticateRequest, v1.ReauthenticateResponse]
-	getSignIn            *connect.Client[v1.GetSignInRequest, v1.GetSignInResponse]
-	forgotPassword       *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
-	resetPassword        *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
-	listUsers            *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	banUser              *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
-	listAccounts         *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
-	getAccount           *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
-	findAccount          *connect.Client[v1.FindAccountRequest, v1.FindAccountResponse]
-	revokeAccountDevice  *connect.Client[v1.RevokeAccountDeviceRequest, v1.RevokeAccountDeviceResponse]
-	revokeAccountDevices *connect.Client[v1.RevokeAccountDevicesRequest, v1.RevokeAccountDevicesResponse]
-	createAccount        *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
-	issueSetupCode       *connect.Client[v1.IssueSetupCodeRequest, v1.IssueSetupCodeResponse]
-	listLoginAttempts    *connect.Client[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse]
-	listLockouts         *connect.Client[v1.ListLockoutsRequest, v1.ListLockoutsResponse]
-	releaseLockout       *connect.Client[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse]
-	getMailReport        *connect.Client[v1.GetMailReportRequest, v1.GetMailReportResponse]
+	getInfo               *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
+	update                *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
+	requestPasswordChange *connect.Client[v1.RequestPasswordChangeRequest, v1.RequestPasswordChangeResponse]
+	updatePassword        *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
+	getPermissions        *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
+	grantPermission       *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
+	revokePermission      *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
+	listSessions          *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession         *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	revokeAllSessions     *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
+	requestEmailChange    *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
+	confirmEmailChange    *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
+	reauthenticate        *connect.Client[v1.ReauthenticateRequest, v1.ReauthenticateResponse]
+	getSignIn             *connect.Client[v1.GetSignInRequest, v1.GetSignInResponse]
+	forgotPassword        *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
+	resetPassword         *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
+	listUsers             *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	banUser               *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
+	listAccounts          *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	getAccount            *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	findAccount           *connect.Client[v1.FindAccountRequest, v1.FindAccountResponse]
+	revokeAccountDevice   *connect.Client[v1.RevokeAccountDeviceRequest, v1.RevokeAccountDeviceResponse]
+	revokeAccountDevices  *connect.Client[v1.RevokeAccountDevicesRequest, v1.RevokeAccountDevicesResponse]
+	createAccount         *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
+	issueSetupCode        *connect.Client[v1.IssueSetupCodeRequest, v1.IssueSetupCodeResponse]
+	listLoginAttempts     *connect.Client[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse]
+	listLockouts          *connect.Client[v1.ListLockoutsRequest, v1.ListLockoutsResponse]
+	releaseLockout        *connect.Client[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse]
+	getMailReport         *connect.Client[v1.GetMailReportRequest, v1.GetMailReportResponse]
 }
 
 // GetInfo calls user.v1.UserService.GetInfo.
@@ -712,6 +724,11 @@ func (c *userServiceClient) GetInfo(ctx context.Context, req *connect.Request[v1
 // Update calls user.v1.UserService.Update.
 func (c *userServiceClient) Update(ctx context.Context, req *connect.Request[v1.UpdateRequest]) (*connect.Response[v1.UpdateResponse], error) {
 	return c.update.CallUnary(ctx, req)
+}
+
+// RequestPasswordChange calls user.v1.UserService.RequestPasswordChange.
+func (c *userServiceClient) RequestPasswordChange(ctx context.Context, req *connect.Request[v1.RequestPasswordChangeRequest]) (*connect.Response[v1.RequestPasswordChangeResponse], error) {
+	return c.requestPasswordChange.CallUnary(ctx, req)
 }
 
 // UpdatePassword calls user.v1.UserService.UpdatePassword.
@@ -846,9 +863,11 @@ func (c *userServiceClient) GetMailReport(ctx context.Context, req *connect.Requ
 
 // UserServiceHandler is an implementation of the user.v1.UserService service.
 type UserServiceHandler interface {
-	// ====== 基础信息 (4) ======
+	// ====== 基础信息 (5) ======
 	GetInfo(context.Context, *connect.Request[v1.GetInfoRequest]) (*connect.Response[v1.GetInfoResponse], error)
 	Update(context.Context, *connect.Request[v1.UpdateRequest]) (*connect.Response[v1.UpdateResponse], error)
+	// 改密码: RequestPasswordChange (寄验证码到本人邮箱) → UpdatePassword(验证码, 新密码) → 全部设备退出, 含当前这台
+	RequestPasswordChange(context.Context, *connect.Request[v1.RequestPasswordChangeRequest]) (*connect.Response[v1.RequestPasswordChangeResponse], error)
 	UpdatePassword(context.Context, *connect.Request[v1.UpdatePasswordRequest]) (*connect.Response[v1.UpdatePasswordResponse], error)
 	// ====== 权限 (3) ======
 	// GetPermissions 供 gateway 门禁调用。⚠️ 权限【不进 JWT】——
@@ -913,6 +932,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		UserServiceUpdateProcedure,
 		svc.Update,
 		connect.WithSchema(userServiceMethods.ByName("Update")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRequestPasswordChangeHandler := connect.NewUnaryHandler(
+		UserServiceRequestPasswordChangeProcedure,
+		svc.RequestPasswordChange,
+		connect.WithSchema(userServiceMethods.ByName("RequestPasswordChange")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceUpdatePasswordHandler := connect.NewUnaryHandler(
@@ -1077,6 +1102,8 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceGetInfoHandler.ServeHTTP(w, r)
 		case UserServiceUpdateProcedure:
 			userServiceUpdateHandler.ServeHTTP(w, r)
+		case UserServiceRequestPasswordChangeProcedure:
+			userServiceRequestPasswordChangeHandler.ServeHTTP(w, r)
 		case UserServiceUpdatePasswordProcedure:
 			userServiceUpdatePasswordHandler.ServeHTTP(w, r)
 		case UserServiceGetPermissionsProcedure:
@@ -1144,6 +1171,10 @@ func (UnimplementedUserServiceHandler) GetInfo(context.Context, *connect.Request
 
 func (UnimplementedUserServiceHandler) Update(context.Context, *connect.Request[v1.UpdateRequest]) (*connect.Response[v1.UpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.Update is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RequestPasswordChange(context.Context, *connect.Request[v1.RequestPasswordChangeRequest]) (*connect.Response[v1.RequestPasswordChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RequestPasswordChange is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) UpdatePassword(context.Context, *connect.Request[v1.UpdatePasswordRequest]) (*connect.Response[v1.UpdatePasswordResponse], error) {

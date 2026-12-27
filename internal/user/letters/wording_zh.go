@@ -40,6 +40,11 @@ var chinese = language{
 			Lead: "在「账号与安全」里填上这个验证码，以后就用这个地址登录和收信。",
 			Foot: "不是你在改？不用管这封信，没有验证码换不了。",
 		},
+		code(PurposePasswordChange): {
+			Subject: "改密码验证码", Heading: [2]string{"确认一下", "是你本人"},
+			Lead: "在「账号与安全」里填上这个验证码，再设一个新密码。",
+			Foot: "不是你在改？不用管这封信，密码不会变。",
+		},
 		code(messages.PurposeSetupPassword): {
 			Subject: "给你的账号设密码", Heading: [2]string{"给你的账号", "设一个密码"},
 			Lead:   "管理员给你发了设定码。打开设定页面，填上登录名和设定码，就能设密码。",

@@ -23,15 +23,25 @@ func (f *localFixture) liveSessions(u *model.User) (n int64) {
 	return n
 }
 
+// changePassword 本人凭寄来的验证码改口令。
+func (f *localFixture) changePassword(u *model.User, next string) {
+	f.t.Helper()
+	ctx := context.Background()
+	if err := f.svc.RequestPasswordChange(ctx, u.ID, ""); err != nil {
+		f.t.Fatal(err)
+	}
+	if out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Code: f.mails.nextCode(f.t), New: next}); err != nil {
+		f.t.Fatalf("改口令: %+v %v", out, err)
+	}
+}
+
 // ⭐ 口令对过了、会话还没写进去的那几毫秒里口令换掉 (或被去掉) 了: 换口令那一方踢会话时还没有这一条, 所以由登录这一方收回它。
 // 不收回的话, 拿着旧口令的人留下一条一直能续期的登录。
 func TestLogin_核对之后口令换掉了就不算登录(t *testing.T) {
 	f, ctx := newLocalFixture(t), context.Background()
 	for name, meanwhile := range map[string]func(u *model.User){
 		"本人改了口令": func(u *model.User) {
-			if out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: nextPassword}); err != nil {
-				t.Fatalf("改口令: %+v %v", out, err)
-			}
+			f.changePassword(u, nextPassword)
 		},
 		"管理员去掉了口令": func(u *model.User) {
 			if _, err := f.kernel.Admin.IssueSetupCode(ctx, localaccount.SetupRequest{
@@ -82,12 +92,14 @@ func TestLogin_同一秒里先改口令再登录(t *testing.T) {
 	f, ctx := newLocalFixture(t), context.Background()
 	u := f.account("owner", nil)
 	for attempt := 1; ; attempt++ {
-		current, next := knownPassword, nextPassword
-		if attempt%2 == 0 {
-			current, next = next, current
+		next := fmt.Sprintf("%s %d", nextPassword, attempt)
+		f.db.Exec("DELETE FROM idp_local_counters WHERE counter_key = ?", "send:recover_password:"+*u.Email) // 同一个地址 60 秒里只寄一封
+		if err := f.svc.RequestPasswordChange(ctx, u.ID, ""); err != nil {
+			t.Fatal(err)
 		}
+		code := f.mails.nextCode(t)
 		time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
-		if _, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: current, New: next}); err != nil {
+		if _, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Code: code, New: next}); err != nil {
 			t.Fatal(err)
 		}
 		out, err := f.auth.Login(ctx, LoginInput{Identifier: u.Username, Password: next})

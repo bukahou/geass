@@ -296,29 +296,27 @@ func TestLocal_改密之后的会话(t *testing.T) {
 	user := e.account("user")
 	phone, laptop := e.device(1).mustLogin(user.Username, goodPassword), e.device(2).mustLogin(user.Username, goodPassword)
 
-	// 输错原密码: 403 而不是 401 (401 会让客户端当成令牌失效), 也没有掉线
-	phone.changePassword("not my password", "another good password").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
-	phone.mustWork("输错原密码之后")
+	// 验证码不对: 400 而不是 401 (401 会让客户端当成令牌失效), 也没有掉线
+	phone.changePassword("000000", "another good password").expect(t, "没要过验证码", http.StatusBadRequest, "invalid_code")
+	phone.mustWork("验证码不对之后")
 
 	start := time.Now().Truncate(time.Second)
-	current := goodPassword
 	for i, next := range []string{"first new password", "second new password"} {
-		phone.changePassword(current, next).expect(t, "改密", http.StatusOK, "")
+		phone.changePassword(phone.passwordChangeCode(), next).expect(t, "改密", http.StatusOK, "")
+		if notice := e.inbox.next(); notice.To != *user.Email || notice.Subject != "密码已修改" {
+			t.Errorf("改密要通知本人: %+v", notice)
+		}
 		phone.mustBeOut(fmt.Sprintf("第 %d 次改完, 这一台", i+1))
 		phone.mustLogin(user.Username, next)
 		if status := phone.use(); status != http.StatusOK {
 			t.Errorf("第 %d 次改完用新口令登录, 立刻发请求得到 %d", i+1, status)
 		}
-		current = next
 	}
 	t.Logf("两次改密用了 %v", time.Since(start))
 	phone.mustWork("改密再登录之后")
 	laptop.mustBeOut("改密之后, 另一台设备")
 	e.device(3).login(user.Username, goodPassword).expect(t, "旧口令", http.StatusUnauthorized, "invalid_credentials")
-	e.device(3).mustLogin(user.Username, current).mustWork("用新口令登录")
-	if e.inbox.next().To != *user.Email {
-		t.Error("改密要通知本人")
-	}
+	e.device(3).mustLogin(user.Username, "second new password").mustWork("用新口令登录")
 }
 
 // 找回: 之前的设备全部失效; 完成的这台直接登录好了, 立刻能用、立刻能续期; 马上用新口令再登录也一样 (同一秒里)。
@@ -531,7 +529,7 @@ func TestLocal_登录记录(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user, banned := e.account("user"), e.account("banned", func(u *model.User) { u.Status = model.StatusBanned })
 	d := e.device(1).mustLogin(user.Username, goodPassword)
-	d.changePassword("not my password", "x").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
+	d.reauth("not my password").expect(t, "再认证时输错", http.StatusForbidden, "invalid_credentials")
 	e.device(2).login(user.Username, "wrong password")
 	e.device(2).login(e.name("nobody"), "wrong password")
 	e.device(3).login(banned.Username, goodPassword)
@@ -606,22 +604,26 @@ func TestLocal_信的语言(t *testing.T) {
 	}
 }
 
-// 找回密码的全站名额单独一份 (上限本身见 identitykernel 的 TestMailQuota): 注册计不到它头上, 它也计不到注册头上。
+// 找回与改密码的全站名额各自单独一份 (上限本身见 identitykernel 的 TestMailQuota), 注册计不到它们头上。
 func TestLocal_找回的全站名额单独算(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user, d := e.account("user"), e.device(1)
-	ownShare := func() (n int) {
-		return e.count("SELECT COALESCE(SUM(fail_count), 0) FROM idp_local_counters WHERE dimension = 'send_global' AND counter_key = 'recovery:send:global'")
+	counted := func(share string) int {
+		return e.count("SELECT COALESCE(SUM(fail_count), 0) FROM idp_local_counters WHERE dimension = 'send_global' AND counter_key = ?", share+":send:global")
 	}
-	before := ownShare()
+	recovery, change := counted("recovery"), counted("password_change")
+	check := func(step string, wantRecovery, wantChange int) {
+		t.Helper()
+		if r, c := counted("recovery")-recovery, counted("password_change")-change; r != wantRecovery || c != wantChange {
+			t.Errorf("%s: 找回那一份计了 %d 次, 改密码那一份 %d 次", step, r, c)
+		}
+	}
 	d.call(http.MethodPost, "/api/auth/register/send-code", fields{"username": e.name("new"), "email": e.email("new")}).expect(t, "注册发码", http.StatusNoContent, "")
-	if got := ownShare(); got != before {
-		t.Errorf("注册计进了找回那一份: %d → %d", before, got)
-	}
+	check("注册", 0, 0)
 	forgot(d, *user.Email).expect(t, "申请找回", http.StatusNoContent, "")
-	if got := ownShare(); got != before+1 {
-		t.Errorf("找回应单独计一次: %d → %d", before, got)
-	}
+	check("找回", 1, 0)
+	d.mustLogin(user.Username, goodPassword).startPasswordChange().expect(t, "改密发码", http.StatusNoContent, "")
+	check("改密码", 1, 1)
 }
 
 // 信发不出去: 对外照样成功 (不能让人看出这个邮箱有没有账号), 日志里有一条。
@@ -653,10 +655,11 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 	secrets["访问令牌"], secrets["续期令牌"] = d.access, d.signedInTokens.refresh
 	d.mustWork("登录之后")
 	secrets["设备凭据"] = d.credentials
-	d.changePassword(secrets["错的口令"], "x").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
 	d.reauth(secrets["错的口令"]).expect(t, "再认证时输错", http.StatusForbidden, "invalid_credentials")
 	d.reauth(secrets["口令"]).expect(t, "再认证", http.StatusOK, "")
-	d.changePassword(secrets["口令"], secrets["新口令"]).expect(t, "改密", http.StatusOK, "")
+	secrets["改密的验证码"] = d.passwordChangeCode()
+	d.changePassword("000000", secrets["新口令"]).expect(t, "验证码不对", http.StatusBadRequest, "invalid_code")
+	d.changePassword(secrets["改密的验证码"], secrets["新口令"]).expect(t, "改密", http.StatusOK, "")
 	secrets["改密后的设备凭据"] = d.credentials
 	d.mustLogin(name, secrets["新口令"])
 	secrets["改密后的访问令牌"], secrets["改密后的续期令牌"] = d.access, d.signedInTokens.refresh
@@ -683,7 +686,7 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 			t.Errorf("%s 进了追踪", label)
 		}
 	}
-	for _, code := range []string{secrets["注册的验证码"], secrets["找回的验证码"]} {
+	for _, code := range []string{secrets["注册的验证码"], secrets["改密的验证码"], secrets["找回的验证码"]} {
 		for _, line := range strings.Split(logs, "\n") {
 			if strings.Contains(line, code) && !strings.Contains(line, "duration") && !strings.Contains(line, "_id") {
 				t.Errorf("验证码出现在日志里: %s", line)
@@ -691,7 +694,7 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 		}
 	}
 	// 对照: 该有的都在 —— 搜不到不是因为没收到日志与 span
-	for _, want := range []string{`"event":"login.denied"`, `"event":"login.locked"`, `"event":"account.registered"`, `"event":"password.changed"`, `"event":"password.reset"`,
+	for _, want := range []string{`"event":"login.denied"`, `"event":"login.locked"`, `"event":"account.registered"`, `"event":"password.reset"`, "/api/v2/me/password/start",
 		`"reason":"reverify"`, `"source":"` + e.subnetOf(2) + `::"`, "/api/auth/reset-password", "/api/v2/me/reauth", `"event":"stepup.completed"`, e.userByName(name).ID.String()} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("对照失效: 日志里没有 %s", want)

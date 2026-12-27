@@ -2888,7 +2888,7 @@ type AdminUndeliveredLetter struct {
 
 // AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
 type AdminUser struct {
-	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+	// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
 	AuthType      AuthType           `json:"authType"`
 	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
@@ -3467,11 +3467,13 @@ type AuthResult struct {
 	User AuthUser `json:"user"`
 }
 
-// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
 type AuthType string
 
 // AuthUser 用户信息 (登录/注册返回)
 type AuthUser struct {
+	// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
+	AuthType      *AuthType  `json:"authType,omitempty"`
 	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time `json:"createdAt,omitempty"`
 	Email         *string    `json:"email,omitempty"`
@@ -3743,7 +3745,8 @@ type BrowseYearUnit string
 
 // ChangePasswordInput defines model for ChangePasswordInput.
 type ChangePasswordInput struct {
-	CurrentPassword string `json:"currentPassword"`
+	// Code 第一步寄到自己邮箱的验证码
+	Code string `json:"code"`
 
 	// NewPassword 规则见 getAccountRules
 	NewPassword string `json:"newPassword"`
@@ -5034,22 +5037,16 @@ type MyMediaState struct {
 
 // MySignIn defines model for MySignIn.
 type MySignIn struct {
-	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
-	AuthType          AuthType `json:"authType"`
-	CanChangeEmail    bool     `json:"canChangeEmail"`
-	CanChangePassword bool     `json:"canChangePassword"`
+	CanChangeEmail bool `json:"canChangeEmail"`
 
-	// Email 本站账号是自己的邮箱 (验证过没有见 emailVerified), 第三方账号是上游给的。没有邮箱时没有这个字段
+	// CanChangePassword 有密码, 而且邮箱验证过: 改密码的验证码往那里寄
+	CanChangePassword bool `json:"canChangePassword"`
+
+	// Email 本站账号自己的邮箱, 验证过没有见 emailVerified。没有邮箱时, 与第三方账号, 没有这个字段
 	Email *string `json:"email,omitempty"`
 
-	// EmailVerified 本站账号的邮箱验证过没有, 有 email 时才有。false = 还不能用它登录、找回密码; 把它当新邮箱走一遍换邮箱的两步就验证好了。第三方账号没有这个字段
+	// EmailVerified 有 email 时才有。false = 还不能用它登录、找回、改密码; 把它当新邮箱走一遍换邮箱的两步就验证好了
 	EmailVerified *bool `json:"emailVerified,omitempty"`
-
-	// Provider 第三方账号经哪个上游 (google); 本站账号没有这个字段
-	Provider *string `json:"provider,omitempty"`
-
-	// ProviderName 上游的名字, 可以直接显示
-	ProviderName *string `json:"providerName,omitempty"`
 
 	// ReauthMethod 怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事
 	ReauthMethod ReauthMethod `json:"reauthMethod"`
@@ -7500,9 +7497,12 @@ type ServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(w http.ResponseWriter, r *http.Request, params ListHistoryParams)
-	// 改密码
+	// 改密码的第二步 —— 凭验证码设新密码
 	// (POST /api/v2/me/password)
 	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
+	// 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+	// (POST /api/v2/me/password/start)
+	StartMyPasswordChange(w http.ResponseWriter, r *http.Request)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams)
@@ -11995,6 +11995,26 @@ func (siw *ServerInterfaceWrapper) ChangeMyPassword(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// StartMyPasswordChange operation middleware
+func (siw *ServerInterfaceWrapper) StartMyPasswordChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMyPasswordChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPlaybackProgress operation middleware
 func (siw *ServerInterfaceWrapper) GetPlaybackProgress(w http.ResponseWriter, r *http.Request) {
 
@@ -12602,6 +12622,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/follows/{mediaType}/{id}", wrapper.FollowMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/history", wrapper.ListHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/password", wrapper.ChangeMyPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/password/start", wrapper.StartMyPasswordChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.GetPlaybackProgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
@@ -17845,6 +17866,52 @@ func (response ChangeMyPassworddefaultJSONResponse) VisitChangeMyPasswordRespons
 	return err
 }
 
+type StartMyPasswordChangeRequestObject struct {
+}
+
+type StartMyPasswordChangeResponseObject interface {
+	VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error
+}
+
+type StartMyPasswordChange204Response struct {
+}
+
+func (response StartMyPasswordChange204Response) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StartMyPasswordChange403JSONResponse struct{ ErrorJSONResponse }
+
+func (response StartMyPasswordChange403JSONResponse) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyPasswordChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartMyPasswordChangedefaultJSONResponse) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPlaybackProgressRequestObject struct {
 	Params GetPlaybackProgressParams
 }
@@ -18684,9 +18751,12 @@ type StrictServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(ctx context.Context, request ListHistoryRequestObject) (ListHistoryResponseObject, error)
-	// 改密码
+	// 改密码的第二步 —— 凭验证码设新密码
 	// (POST /api/v2/me/password)
 	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
+	// 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+	// (POST /api/v2/me/password/start)
+	StartMyPasswordChange(ctx context.Context, request StartMyPasswordChangeRequestObject) (StartMyPasswordChangeResponseObject, error)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(ctx context.Context, request GetPlaybackProgressRequestObject) (GetPlaybackProgressResponseObject, error)
@@ -21363,6 +21433,30 @@ func (sh *strictHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeMyPasswordResponseObject); ok {
 		if err := validResponse.VisitChangeMyPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartMyPasswordChange operation middleware
+func (sh *strictHandler) StartMyPasswordChange(w http.ResponseWriter, r *http.Request) {
+	var request StartMyPasswordChangeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartMyPasswordChange(ctx, request.(StartMyPasswordChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartMyPasswordChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartMyPasswordChangeResponseObject); ok {
+		if err := validResponse.VisitStartMyPasswordChangeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

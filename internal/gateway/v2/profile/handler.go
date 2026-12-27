@@ -70,6 +70,7 @@ func toAuthUser(u *userv1.User) api.AuthUser {
 		Status:        ptr(u.GetStatus()),
 		EmailVerified: ptr(u.GetEmailVerified()),
 		CreatedAt:     timePtr(u.GetCreatedAt()),
+		AuthType:      authTypeOf(u.GetAuthType()),
 	}
 }
 
@@ -96,4 +97,12 @@ func emptyIfNil(perms []string) []string {
 		return []string{}
 	}
 	return perms
+}
+
+// authTypeOf 不认识的不给: 页面分不清是哪种账号时, 宁可先不显示「账号与安全」。
+func authTypeOf(v string) *api.AuthType {
+	if t := api.AuthType(v); t.Valid() {
+		return &t
+	}
+	return nil
 }

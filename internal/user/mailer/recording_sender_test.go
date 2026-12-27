@@ -9,6 +9,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 
+	"github.com/bukahou/geass/internal/user/letters"
 	"github.com/bukahou/geass/internal/user/model"
 )
 
@@ -63,7 +64,7 @@ func TestRecordingSender(t *testing.T) {
 // 内核加了新的种类而这里没写名字时失败; 每种原因也要有说法。
 func TestNames_一个不漏(t *testing.T) {
 	kinds := []string{}
-	for _, p := range messages.AllPurposes() {
+	for _, p := range append(messages.AllPurposes(), letters.PurposePasswordChange) {
 		kinds = append(kinds, kindOf(messages.Message{Purpose: p}))
 	}
 	for _, n := range messages.AllNotices() {

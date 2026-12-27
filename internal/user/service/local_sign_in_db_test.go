@@ -81,7 +81,7 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 		t.Fatal(err)
 	}
 	svc, err := NewUserService(UserServiceConfig{
-		Users: users, Permissions: perms, Sessions: guard, Recent: recent, SignIns: signIns, Local: kernel, Identities: identities,
+		Users: users, Permissions: perms, Sessions: guard, Recent: recent, SignIns: signIns, Local: kernel,
 	})
 	if err != nil {
 		t.Fatal(err)

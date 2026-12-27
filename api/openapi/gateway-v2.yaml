@@ -2597,14 +2597,28 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/me/password/start:
+    post:
+      operationId: startMyPasswordChange
+      tags: [me]
+      summary: 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+      description: |
+        ⇒ user.RequestPasswordChange。只寄到这个账号存着的、验证过的邮箱, ⛔ 没有收件地址这个参数。信的语言按 Accept-Language (中 / 日 / 英)。
+        第三方账号、还没有密码的、邮箱没验证的: 403 (reason = method_not_allowed), 见 MySignIn.canChangePassword。
+        同一个地址 60 秒里只寄一封 (429, reason = throttled)。
+      responses:
+        '204': { description: '已受理。信在回答之后才寄, 没寄出也是 204; 没寄出的在后台「运维」看得到' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/me/password:
     post:
       operationId: changeMyPassword
       tags: [me]
-      summary: 改密码
+      summary: 改密码的第二步 —— 凭验证码设新密码
       description: |
         ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备也是: 回答里没有 session, signInAgain 恒为 true。丢掉手里的令牌, 去登录页用新密码登录。
-        原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
+        验证码不对、过期, 或寄出之后邮箱换过: 400 (reason = invalid_code); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems), 这时验证码还能用。
       requestBody:
         required: true
         content:
@@ -3839,6 +3853,12 @@ components:
           nullable: true
         user:
           $ref: '#/components/schemas/AuthUser'
+    AuthType:
+      type: string
+      enum:
+      - password
+      - federated
+      description: password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
     AuthUser:
       type: object
       description: 用户信息 (登录/注册返回)
@@ -3873,6 +3893,8 @@ components:
           type: string
           format: date-time
           nullable: true
+        authType:
+          $ref: '#/components/schemas/AuthType'
     CodeRules:
       type: object
       description: 邮箱验证码
@@ -4182,14 +4204,11 @@ components:
       description: '怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事'
     MySignIn:
       type: object
-      required: [authType, canChangePassword, canChangeEmail, reauthMethod, reauthValid, reauthWindowSeconds]
+      required: [canChangePassword, canChangeEmail, reauthMethod, reauthValid, reauthWindowSeconds]
       properties:
-        authType: { $ref: '#/components/schemas/AuthType' }
-        provider: { type: string, description: '第三方账号经哪个上游 (google); 本站账号没有这个字段' }
-        providerName: { type: string, description: '上游的名字, 可以直接显示', example: Google }
-        email: { type: string, description: '本站账号是自己的邮箱 (验证过没有见 emailVerified), 第三方账号是上游给的。没有邮箱时没有这个字段' }
-        emailVerified: { type: boolean, description: '本站账号的邮箱验证过没有, 有 email 时才有。false = 还不能用它登录、找回密码; 把它当新邮箱走一遍换邮箱的两步就验证好了。第三方账号没有这个字段' }
-        canChangePassword: { type: boolean }
+        email: { type: string, description: '本站账号自己的邮箱, 验证过没有见 emailVerified。没有邮箱时, 与第三方账号, 没有这个字段' }
+        emailVerified: { type: boolean, description: '有 email 时才有。false = 还不能用它登录、找回、改密码; 把它当新邮箱走一遍换邮箱的两步就验证好了' }
+        canChangePassword: { type: boolean, description: '有密码, 而且邮箱验证过: 改密码的验证码往那里寄' }
         canChangeEmail: { type: boolean }
         reauthMethod: { $ref: '#/components/schemas/ReauthMethod' }
         reauthValid: { type: boolean, description: '这条会话最近认证过, 改邮箱这类事现在不用再认证' }
@@ -4207,9 +4226,9 @@ components:
         validUntil: { type: string, format: date-time, description: 到这一刻之前不用再认证 }
     ChangePasswordInput:
       type: object
-      required: [currentPassword, newPassword]
+      required: [code, newPassword]
       properties:
-        currentPassword: { type: string, minLength: 1, maxLength: 512 }
+        code: { type: string, minLength: 1, maxLength: 64, description: 第一步寄到自己邮箱的验证码 }
         newPassword: { type: string, minLength: 1, maxLength: 512, description: 规则见 getAccountRules }
     StartEmailChangeInput:
       type: object
@@ -4270,11 +4289,6 @@ components:
       description: |
         FeaturedItem.kind —— today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
         客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
-
-    AuthType:
-      type: string
-      enum: [password, federated]
-      description: 'AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码'
 
     MediaType:
       type: string

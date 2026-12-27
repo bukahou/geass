@@ -2,6 +2,8 @@ package mailer
 
 import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
+
+	"github.com/bukahou/geass/internal/user/letters"
 )
 
 // kindOf 这是哪一种信, 给日志与寄信记录用: 通知的种类, 或验证码的用途。值存进库里, 格式不能改。
@@ -21,6 +23,7 @@ var letterNames = map[string]string{
 	codeKind(messages.PurposeRecoverPassword):    "找回密码",
 	codeKind(messages.PurposeChangeEmail):        "换邮箱的验证码",
 	codeKind(messages.PurposeSetupPassword):      "设定码",
+	codeKind(letters.PurposePasswordChange):      "改密码的验证码",
 	codeKind(messages.PurposeConfirmIdentity):    "确认本人的验证码",
 	codeKind(messages.PurposeConfirmEmailChange): "换邮箱时发到旧邮箱的确认码",
 	codeKind(messages.PurposeSignIn):             "登录的验证码",

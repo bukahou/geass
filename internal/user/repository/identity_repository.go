@@ -2,12 +2,10 @@ package repository
 
 import (
 	"context"
-	"fmt"
 
 	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/internal/user/model"
-	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // IdentityRepository 封装 identities 表的数据访问。
@@ -21,9 +19,6 @@ type IdentityRepository interface {
 	// 而第三方账号【本质上就是 users 行 + identities 行这一对】—— 单独存在任何
 	// 一半都是坏数据。放在哪一边都会显得越界, 放在这里至少名字说清了它干什么。
 	CreateFederatedUser(ctx context.Context, u *model.User, id *model.Identity) error
-
-	// FindProvider 这个账号经哪个上游登录; 没有身份行时是空串。
-	FindProvider(ctx context.Context, userID binuuid.ID) (string, error)
 }
 
 type identityRepository struct {
@@ -43,18 +38,6 @@ func (r *identityRepository) GetByProviderSubject(ctx context.Context, provider,
 		return nil, err
 	}
 	return &id, nil
-}
-
-func (r *identityRepository) FindProvider(ctx context.Context, userID binuuid.ID) (string, error) {
-	var providers []string
-	err := r.db.WithContext(ctx).Model(&model.Identity{}).Where("user_id = ?", userID).Order("id DESC").Limit(1).Pluck("provider", &providers).Error
-	if err != nil {
-		return "", fmt.Errorf("查询账号经哪个上游登录: %w", err)
-	}
-	if len(providers) == 0 {
-		return "", nil
-	}
-	return providers[0], nil
 }
 
 // CreateFederatedUser 见接口注释。

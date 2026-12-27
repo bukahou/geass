@@ -3,7 +3,7 @@
 /**
  * 「我的」外框: 矮的深色头部 (小标签「我的 · 用户名」、页名 + 数量、一句说明、页签) + 内容。
  *
- * ⭐ 页签与头像菜单同一份清单 (routes.ts 的 ME_LINKS); 当前页签按路径判断 —— 片单详情也算在「片单」下。
+ * ⭐ 页签与头像菜单同一份清单 (useMeLinks); 当前页签按路径判断 —— 片单详情也算在「片单」下。
  * ⭐ 数量、说明、底图由各页声明 (meHero.ts): 底图取这一页最靠前的那部作品, 没有就是近黑 + 强调色的光。
  * ⭐ 顶栏的「现在在哪」: 我的 / 页名 (片单详情: 我的 / 片单 / 片单名)。
  */
@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { PageHero } from "@/components/shell/PageHero";
 import { useCrumbs } from "@/components/shell/chrome";
 import { ME_LINKS } from "@/components/shell/routes";
+import { useMeLinks } from "@/components/shell/useMeLinks";
 import { useAuthStore } from "@/store/authStore";
 import { useMeHeroStore } from "./meHero";
 import s from "./Me.module.css";
@@ -22,6 +23,7 @@ export function MeLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const user = useAuthStore((st) => st.user);
   const info = useMeHeroStore((st) => st.info);
+  const links = useMeLinks();
   const current = ME_LINKS.find((l) => pathname === l.href || pathname.startsWith(`${l.href}/`));
   const page = current ? t(`links.${current.key}`) : "";
   // 整屏的 404 (片单不存在): 不画头部与容器宽度。
@@ -38,7 +40,7 @@ export function MeLayout({ children }: { children: ReactNode }) {
           count={info.count}
           sub={info.sub}
           feature={info.feature}
-          tabs={ME_LINKS.map((l) => ({ key: l.key, label: t(`links.${l.key}`), href: l.href }))}
+          tabs={links.map((l) => ({ key: l.key, label: t(`links.${l.key}`), href: l.href }))}
           tab={current?.key}
         />
       )}

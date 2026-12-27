@@ -1,6 +1,7 @@
 package letters
 
 import (
+	"context"
 	"html"
 	"regexp"
 	"slices"
@@ -22,7 +23,7 @@ const (
 // 内核加了新的种类时, 两边都没有它, 下面的穷举就失败。
 var (
 	ourPurposes = []messages.Purpose{
-		messages.PurposeRegister, messages.PurposeRecoverPassword, messages.PurposeChangeEmail, messages.PurposeSetupPassword,
+		messages.PurposeRegister, messages.PurposeRecoverPassword, messages.PurposeChangeEmail, messages.PurposeSetupPassword, PurposePasswordChange,
 	}
 	ourNotices = []messages.Notice{
 		messages.NoticeExistingAccount, messages.NoticeEmailChanged, messages.NoticePasswordChanged,
@@ -47,6 +48,9 @@ func kernelCatalog(t *testing.T) *messages.Catalog {
 // rendered 内核渲染好、交给发信那一层的样子: 每一种都带上内核真的会给的字段。
 func rendered(t *testing.T, m messages.Message, locale string) messages.Message {
 	t.Helper()
+	if m.Purpose == PurposePasswordChange { // 内核发的是找回的那封
+		return Actual(ForPasswordChange(context.Background()), rendered(t, messages.Message{Purpose: messages.PurposeRecoverPassword}, locale))
+	}
 	m.Locale, m.To, m.Channel = locale, "someone@example.test", messages.ChannelEmail
 	switch {
 	case m.Notice == messages.NoticeEmailChanged:
@@ -77,7 +81,7 @@ func compose(t *testing.T, o Options, m messages.Message) messages.Message {
 }
 
 func everyKind() (out []messages.Message) {
-	for _, p := range messages.AllPurposes() {
+	for _, p := range append(messages.AllPurposes(), PurposePasswordChange) {
 		out = append(out, messages.Message{Purpose: p})
 	}
 	for _, n := range messages.AllNotices() {
@@ -160,6 +164,7 @@ func TestCompose_该带的都带上(t *testing.T) {
 		{messages.Message{Purpose: messages.PurposeRegister}, []string{"482913", "10 分钟内有效"}, ""},
 		{messages.Message{Purpose: messages.PurposeRecoverPassword}, []string{"482913", "10 分钟内有效", "24 小时内有效"}, site + "/recovery#token=" + linkSecret},
 		{messages.Message{Purpose: messages.PurposeChangeEmail}, []string{"482913", "10 分钟内有效"}, ""},
+		{messages.Message{Purpose: PurposePasswordChange}, []string{"482913", "10 分钟内有效", "不是你在改？"}, ""},
 		{messages.Message{Purpose: messages.PurposeSetupPassword}, []string{"mika", "24 小时内有效"}, site + "/setup"},
 		{messages.Message{Notice: messages.NoticeExistingAccount}, []string{"忘了密码"}, site + "/login"},
 		{messages.Message{Notice: messages.NoticeEmailChanged}, []string{"new@example.test"}, ""},

@@ -107,11 +107,12 @@ func TestGetSignIn(t *testing.T) {
 	}
 	t.Cleanup(func() { f.db.Exec("DELETE FROM identities WHERE subject = ?", f.tag) })
 	info, err := f.svc.GetSignIn(ctx, third.ID, "")
-	want := SignInInfo{Provider: "google", ProviderName: "Google", Email: f.tag + "@gmail.example", ReauthMethod: ReauthThirdParty, ReauthWindow: 10 * time.Minute}
+	want := SignInInfo{ReauthMethod: ReauthThirdParty, ReauthWindow: 10 * time.Minute}
 	if err != nil || info != want {
 		t.Errorf("第三方账号: %+v %v", info, err)
 	}
 	for step, err := range map[string]error{
+		"改密发码": f.svc.RequestPasswordChange(ctx, third.ID, ""),
 		"改密":   second(f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: third.ID, New: knownPassword})),
 		"改邮箱":  f.svc.RequestEmailChange(ctx, third.ID, "", "a@example.test"),
 		"确认邮箱": second(f.svc.ConfirmEmailChange(ctx, third.ID, "", "123456")),
@@ -125,7 +126,7 @@ func TestGetSignIn(t *testing.T) {
 	local := f.account("local", nil)
 	session := f.signIn(local)
 	info, err = f.svc.GetSignIn(ctx, local.ID, session)
-	if err != nil || !info.Local || info.Provider != "" || info.Email != *local.Email || !info.CanChangePassword || !info.CanChangeEmail ||
+	if err != nil || info.Email != *local.Email || !info.EmailVerified || !info.CanChangePassword || !info.CanChangeEmail ||
 		info.ReauthMethod != ReauthPassword || info.ReauthValidUntil.Before(time.Now()) {
 		t.Errorf("本站账号: %+v %v", info, err)
 	}
@@ -138,6 +139,19 @@ func TestGetSignIn(t *testing.T) {
 	unset := f.account("unset", func(u *model.User) { u.PasswordHash = nil })
 	if info, err = f.svc.GetSignIn(ctx, unset.ID, ""); err != nil || info.CanChangePassword || info.CanChangeEmail {
 		t.Errorf("还没设过口令的: %+v %v", info, err)
+	}
+	// 验证码只往验证过的邮箱寄: 没有的改不了密码, 但能去加 (验证) 一个
+	for name, change := range map[string]func(*model.User){"unverified": func(u *model.User) { u.EmailVerified = false }, "nomail": func(u *model.User) { u.Email, u.EmailVerified = nil, false }} {
+		u := f.account(name, change)
+		if info, err = f.svc.GetSignIn(ctx, u.ID, ""); err != nil || info.CanChangePassword || !info.CanChangeEmail {
+			t.Errorf("%s: %+v %v", name, info, err)
+		}
+		if err := f.svc.RequestPasswordChange(ctx, u.ID, ""); localaccount.CodeOf(err) != localaccount.CodeMethodNotAllowed {
+			t.Errorf("%s 发码: %v", name, err)
+		}
+		if _, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Code: "123456", New: "another good password"}); localaccount.CodeOf(err) != localaccount.CodeMethodNotAllowed {
+			t.Errorf("%s 改密: %v", name, err)
+		}
 	}
 	if _, err = f.svc.GetSignIn(ctx, binuuid.MustNew(), ""); !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("没有这个人: %v", err)

@@ -74,6 +74,7 @@ type UserService interface {
 	RevokeOtherSessions(ctx context.Context, userID binuuid.ID, currentSessionID string) (int, error)
 
 	// 口令与邮箱 (规则在身份内核, 见 credentials.go)
+	RequestPasswordChange(ctx context.Context, userID binuuid.ID, device localaccount.DeviceCredentials) error
 	ChangePassword(ctx context.Context, input PasswordChangeInput) (PasswordChanged, error)
 	RequestEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, newEmail string) error
 	ConfirmEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, code string) (EmailChange, error)
@@ -88,11 +89,10 @@ type UserService interface {
 }
 
 type userService struct {
-	sessions   *localauth.SessionGuard
-	recent     *RecentAuth
-	signIns    *SignIns
-	local      *localaccount.Accounts
-	identities repository.IdentityRepository
+	sessions *localauth.SessionGuard
+	recent   *RecentAuth
+	signIns  *SignIns
+	local    *localaccount.Accounts
 	*permissionCache
 	userRepo repository.UserRepository
 }
@@ -104,22 +104,20 @@ type UserServiceConfig struct {
 	PermCache   cache.Cache
 	Sessions    *localauth.SessionGuard
 	Recent      *RecentAuth
-	// SignIns 找回之后登录这台设备, 改口令、改邮箱之后给当前设备换新会话
+	// SignIns 找回之后登录这台设备, 改邮箱之后给当前设备换新会话
 	SignIns *SignIns
 	// Local 口令与邮箱的规则 (身份内核)
 	Local *localaccount.Accounts
-	// Identities 第三方账号经哪个上游
-	Identities repository.IdentityRepository
 }
 
 // NewUserService 工厂构造。
 func NewUserService(cfg UserServiceConfig) (UserService, error) {
-	if cfg.Users == nil || cfg.Permissions == nil || cfg.Sessions == nil || cfg.Recent == nil || cfg.SignIns == nil || cfg.Local == nil || cfg.Identities == nil {
+	if cfg.Users == nil || cfg.Permissions == nil || cfg.Sessions == nil || cfg.Recent == nil || cfg.SignIns == nil || cfg.Local == nil {
 		return nil, errors.New("用户服务缺少依赖")
 	}
 	return &userService{
 		permissionCache: &permissionCache{repo: cfg.Permissions, cache: cfg.PermCache},
-		userRepo:        cfg.Users, sessions: cfg.Sessions, recent: cfg.Recent, signIns: cfg.SignIns, local: cfg.Local, identities: cfg.Identities,
+		userRepo:        cfg.Users, sessions: cfg.Sessions, recent: cfg.Recent, signIns: cfg.SignIns, local: cfg.Local,
 	}, nil
 }
 

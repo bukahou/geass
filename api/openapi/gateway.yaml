@@ -585,6 +585,12 @@ components:
         emailVerified: { type: boolean }
         permissions:   { type: array, items: { type: string }, description: '权限集; 空数组=普通用户' }
         createdAt:     { type: string, format: date-time, nullable: true }
+        authType:      { $ref: '#/components/schemas/AuthType' }
+
+    AuthType:
+      type: string
+      enum: [password, federated]
+      description: 'password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改'
 
     RegistrationResult:
       type: object

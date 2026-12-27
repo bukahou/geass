@@ -51,6 +51,10 @@ func (s *originSpy) Reauthenticate(ctx context.Context, _ service.ReauthInput) (
 func (s *originSpy) RequestEmailChange(ctx context.Context, _ binuuid.ID, _, _ string) error {
 	return s.note(ctx)
 }
+func (s *originSpy) RequestPasswordChange(ctx context.Context, _ binuuid.ID, _ localaccount.DeviceCredentials) error {
+	return s.note(ctx)
+}
+
 func (s *originSpy) ChangePassword(ctx context.Context, _ service.PasswordChangeInput) (service.PasswordChanged, error) {
 	return service.PasswordChanged{}, s.note(ctx)
 }
@@ -108,6 +112,9 @@ func TestRequestOrigin_取请求体转交的(t *testing.T) {
 		"重设": {func() {
 			_, _ = user.ResetPassword(ctx, fromGateway(&userv1.ResetPasswordRequest{ClientIp: browserIP, UserAgent: browserUA, AcceptLanguage: browserL}))
 		}, both},
+		"改密发码": {func() {
+			_, _ = user.RequestPasswordChange(ctx, fromGateway(&userv1.RequestPasswordChangeRequest{ClientIp: browserIP, AcceptLanguage: browserL}))
+		}, mails},
 		"改密": {func() {
 			_, _ = user.UpdatePassword(ctx, fromGateway(&userv1.UpdatePasswordRequest{ClientIp: browserIP, AcceptLanguage: browserL}))
 		}, mails},

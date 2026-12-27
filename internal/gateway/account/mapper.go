@@ -55,7 +55,16 @@ func toAuthUserDTO(u *userv1.User) api.AuthUser {
 		Status:        ptr(u.Status),
 		EmailVerified: ptr(u.EmailVerified),
 		CreatedAt:     timePtr(u.CreatedAt),
+		AuthType:      authTypeOf(u.AuthType),
 	}
+}
+
+// authTypeOf 不认识的不给: 页面分不清是哪种账号时, 宁可先不显示「账号与安全」。
+func authTypeOf(v string) *api.AuthType {
+	if t := api.AuthType(v); t.Valid() {
+		return &t
+	}
+	return nil
 }
 
 func toAuthResultDTO(r *userv1.LoginResponse) api.AuthResult {

@@ -13,12 +13,9 @@ import (
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
-// SignInInfo 我用什么登录、能改哪几项。能不能改在这里定, 页面照着显示。
+// SignInInfo 我能改哪几项、近期认证还有没有效。能不能改在这里定, 页面照着显示。第三方账号的密码与邮箱都在上游那边, 两样都改不了。
 type SignInInfo struct {
-	Local bool // 本站账号 (用户名与密码); false = 第三方账号
-	// Provider 第三方账号经哪个上游, ProviderName 是它的名字; 本站账号为空
-	Provider, ProviderName string
-	// Email 本站账号: 自己的邮箱, EmailVerified 说它验证过没有 (没验证的不能用来登录与找回); 第三方账号: 上游给的, 不说验证过没有
+	// Email 本站账号自己的邮箱, EmailVerified 说它验证过没有 (没验证的不能用来登录、找回、改密码)
 	Email                             string
 	EmailVerified                     bool
 	CanChangePassword, CanChangeEmail bool
@@ -51,20 +48,31 @@ func (s *userService) GetSignIn(ctx context.Context, userID binuuid.ID, sessionI
 	}
 	out := SignInInfo{ReauthMethod: reauthMethodOf(user.Kind), ReauthValidUntil: s.recent.validUntil(origin.AuthenticatedAt), ReauthWindow: s.recent.window}
 	if user.Kind == model.KindThirdParty {
-		out.Email = user.UpstreamEmail
-		if out.Provider, err = s.identities.FindProvider(ctx, userID); err != nil {
-			return SignInInfo{}, err
-		}
-		out.ProviderName = providerName(out.Provider)
 		return out, nil
 	}
-	methods, err := s.local.Methods.List(ctx, account.UserID(userID.String()))
+	hasPassword, err := s.hasPassword(ctx, userID)
 	if err != nil {
 		return SignInInfo{}, err
 	}
-	// 改邮箱要先用密码再认证, 所以没有密码的两样都改不了
-	hasPassword := slices.ContainsFunc(methods, func(m localaccount.SignInMethod) bool { return m.Kind == localaccount.MethodPassword })
-	out.Local, out.Email, out.EmailVerified = true, user.EmailOrEmpty(), user.EmailVerified
-	out.CanChangePassword, out.CanChangeEmail = hasPassword, hasPassword
+	out.Email, out.EmailVerified = user.EmailOrEmpty(), user.EmailVerified
+	out.CanChangePassword = hasPassword && verifiedEmailOf(user) != ""
+	out.CanChangeEmail = hasPassword // 改邮箱要先用密码再认证
 	return out, nil
+}
+
+// hasPassword 这个本站账号设过密码没有 (后台建的, 要等本人凭设定码设)。
+func (s *userService) hasPassword(ctx context.Context, userID binuuid.ID) (bool, error) {
+	methods, err := s.local.Methods.List(ctx, account.UserID(userID.String()))
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(methods, func(m localaccount.SignInMethod) bool { return m.Kind == localaccount.MethodPassword }), nil
+}
+
+// verifiedEmailOf 验证过的邮箱; 没有时为空。
+func verifiedEmailOf(user *model.User) string {
+	if !user.EmailVerified {
+		return ""
+	}
+	return user.EmailOrEmpty()
 }

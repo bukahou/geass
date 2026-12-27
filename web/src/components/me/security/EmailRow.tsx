@@ -41,7 +41,8 @@ interface EmailRowProps {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  onChanged: (email: string) => void;
+  /** 换好 (验证好) 了; 页面跟上之后才返回 */
+  onChanged: (email: string) => Promise<unknown>;
 }
 
 export function EmailRow({ email, signIn, open, onOpen, onClose, onChanged }: EmailRowProps) {
@@ -90,8 +91,8 @@ export function EmailRow({ email, signIn, open, onOpen, onClose, onChanged }: Em
             unverified={email && !email.verified ? email.address : ""}
             guard={(action) => reauth.guard(why, action)}
             onCancel={onClose}
-            onDone={(changed) => {
-              onChanged(changed);
+            onDone={async (changed) => {
+              await onChanged(changed);
               setConfirmed(true);
               onClose();
             }}
@@ -112,7 +113,7 @@ interface EmailFormProps {
   /** 做一件可能要先认证的事; false = 取消了 */
   guard: (action: () => Promise<unknown>) => Promise<boolean>;
   onCancel: () => void;
-  onDone: (email: string) => void;
+  onDone: (email: string) => Promise<void>;
 }
 
 function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
@@ -142,13 +143,15 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
     const code = readEmailCode(typed);
     const problem = emailCodeProblem(code, rules);
     if (problem) return fail(problem);
-    await guard(async () => {
-      const changed = await confirmEmailChange({ code }, locale, (result) => {
+    let changed = "";
+    const confirmed = await guard(async () => {
+      changed = await confirmEmailChange({ code }, locale, (result) => {
         keepSession(result, t(verifying ? "email.verified" : "email.changed"));
         return result.email;
       });
-      onDone(changed);
     });
+    // 在 guard 外面: 已经换好了, 之后的都不该再去认证、再交一次验证码
+    if (confirmed) await onDone(changed);
   });
 
   const failed = alert && <Notice title={alert} />;
