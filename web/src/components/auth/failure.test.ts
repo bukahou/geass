@@ -36,7 +36,7 @@ const contractProblems = listed(/PasswordProblem:[\s\S]*?>-\s+([a-z_]+(?: \/ [a-
 
 describe("没成功时怎么说", () => {
   it("契约里取得到码 (取的办法没坏)", () => {
-    expect(contractReasons).toEqual(expect.arrayContaining(["invalid_credentials", "throttled", "username_taken", "email_taken", "password_rejected", "delivery_unavailable"]));
+    expect(contractReasons).toEqual(expect.arrayContaining(["invalid_credentials", "throttled", "username_taken", "email_taken", "password_rejected"]));
     expect(contractProblems).toEqual(expect.arrayContaining(["too_short", "breached"]));
   });
 

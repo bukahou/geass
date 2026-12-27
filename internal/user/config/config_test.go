@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bukahou/geass/internal/user/service"
 )
 
 // setRequiredEnv 提供 LoadConfig 的必填项。
@@ -132,6 +134,16 @@ func TestRetentionMustBeAtLeastADay(t *testing.T) {
 				t.Fatalf("%s=1h 应拒绝", key)
 			}
 		})
+	}
+	// 寄信记录不能短于后台看的天数
+	if want := service.MailReportWindow; cfg.RetentionMail != 720*time.Hour || minMailRetention != want {
+		t.Errorf("寄信记录: 缺省 %s, 下限 %s, 后台看 %s", cfg.RetentionMail, minMailRetention, want)
+	}
+	for value, ok := range map[string]bool{"168h": true, "167h": false} {
+		t.Setenv("GEASS_USER_RETENTION_MAIL", value)
+		if _, err := LoadConfig(); (err == nil) != ok {
+			t.Errorf("GEASS_USER_RETENTION_MAIL=%s: %v", value, err)
+		}
 	}
 }
 

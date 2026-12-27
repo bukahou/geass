@@ -89,6 +89,18 @@ CREATE TABLE IF NOT EXISTS `identities` (
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='上游身份 → geass 账号的映射; 一个上游身份永远只对应一个账号';
 
+-- 每寄一封信记一行, 给后台看发信是不是坏了。
+-- ⛔ 不存收件地址、验证码、链接, 也不存发信服务器回的原文 (里面常带着地址)。
+CREATE TABLE IF NOT EXISTS `mail_deliveries` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `sent_at` datetime NOT NULL COMMENT '寄出或没寄成的时刻',
+  `kind` varchar(64) NOT NULL COMMENT '哪种信: code:<验证码的用途> 或 notice:<通知的种类>',
+  `locale` varchar(16) NOT NULL COMMENT '信的语言',
+  `failure` varchar(16) DEFAULT NULL COMMENT '没寄出的原因大类: unreachable / auth / refused / timeout / other; NULL = 寄出了 (发信服务器收下了, 不等于对方收到)',
+  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
+  KEY `idx_sent_at` (`sent_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='每寄一封信记一行; 不含收件地址与内容';
+
 CREATE TABLE IF NOT EXISTS `verification_tokens` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `purpose` varchar(32) COLLATE utf8mb4_general_ci NOT NULL,

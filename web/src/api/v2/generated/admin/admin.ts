@@ -24,6 +24,7 @@ import type {
   AdminIssuedSetupCode,
   AdminLockoutReleased,
   AdminLoginPage,
+  AdminMailReport,
   AdminOperationDetail,
   AdminOperationPage,
   AdminOverview,
@@ -64,7 +65,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
   /**
- * ⇒ admin.GetOverview。
+ * ⇒ admin.GetOverview + user.ListLockouts + user.GetMailReport。
  * @summary 后台总览页
  */
 export const getAdminOverview = (
@@ -490,6 +491,18 @@ export const purgeAdminCacheGroup = (
       options);
     }
   /**
+ * ⇒ user.GetMailReport。「寄出」= 发信服务器收下了, 不等于对方收到。
+ * @summary 后台运维页的发信
+ */
+export const getAdminMail = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminMailReport>>,) => {
+      return orvalMutator<AdminMailReport>(
+      {url: `/api/v2/admin/mail`, method: 'GET'
+    },
+      options);
+    }
+  /**
  * ⇒ admin.ListOperations。一次批量操作合成一条; 新的在前。
  * @summary 后台的操作记录
  */
@@ -545,5 +558,6 @@ export type ReleaseAdminAddressLockoutResult = NonNullable<Awaited<ReturnType<ty
 export type GetAdminCacheResult = NonNullable<Awaited<ReturnType<typeof getAdminCache>>>
 export type PurgeAdminCacheResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCache>>>
 export type PurgeAdminCacheGroupResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCacheGroup>>>
+export type GetAdminMailResult = NonNullable<Awaited<ReturnType<typeof getAdminMail>>>
 export type ListAdminOperationsResult = NonNullable<Awaited<ReturnType<typeof listAdminOperations>>>
 export type GetAdminOperationResult = NonNullable<Awaited<ReturnType<typeof getAdminOperation>>>

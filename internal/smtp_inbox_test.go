@@ -34,7 +34,31 @@ type smtpInbox struct {
 	mu       sync.Mutex
 	received []receivedMail
 	arrived  chan struct{}
-	refuse   bool // 收件时一律拒绝
+	trouble  smtpTrouble
+}
+
+// smtpTrouble 让收信服务器出哪一种毛病。
+type smtpTrouble string
+
+const (
+	troubleRefuse smtpTrouble = "refuse" // 收件时一律拒绝, 回答里带着收件地址 (线上的发信服务就是这样)
+	troubleAuth   smtpTrouble = "auth"   // 登录不通过
+	troubleHang   smtpTrouble = "hang"   // 连得上, 不说话
+	troubleStall  smtpTrouble = "stall"  // 登录之后不再说话
+	troubleDrop   smtpTrouble = "drop"   // 登录之后断开
+	troubleQuit   smtpTrouble = "quit"   // 信收下了, 告别时断开
+)
+
+func (s *smtpInbox) makeTrouble(t smtpTrouble) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.trouble = t
+}
+
+func (s *smtpInbox) has(t smtpTrouble) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.trouble == t
 }
 
 // receivedMail 收到的一封信 (主题与两份正文已解码)。
@@ -105,7 +129,7 @@ func (s *smtpInbox) mailer() *mailer.SMTPMailer {
 	host, port, _ := net.SplitHostPort(s.listener.Addr().String())
 	n, _ := strconv.Atoi(port)
 	return mailer.NewSMTPMailer(mailer.SMTPConfig{
-		Host: host, Port: n, Username: "sender", Password: "smtp-password-for-tests", From: "Geass <noreply@example.test>", TLS: s.client,
+		Host: host, Port: n, Username: "sender", Password: "smtp-password-for-tests", From: "Geass <noreply@example.test>", TLS: s.client, Timeout: time.Second,
 	})
 }
 
@@ -116,6 +140,10 @@ func (s *smtpInbox) serve(conn net.Conn) {
 	reply := func(line string) { _, _ = io.WriteString(conn, line+"\r\n") }
 	secured, loggedIn := false, false
 	var to string
+	if s.has(troubleHang) {
+		_, _ = text.ReadLine() // 等到对方放弃
+		return
+	}
 	reply("220 inbox ESMTP")
 	for {
 		line, err := text.ReadLine()
@@ -137,6 +165,13 @@ func (s *smtpInbox) serve(conn net.Conn) {
 				return
 			}
 			conn, text, secured = upgraded, textproto.NewReader(bufio.NewReader(upgraded)), true
+		case verb == "AUTH" && s.has(troubleAuth):
+			reply("535 5.7.8 authentication credentials invalid")
+		case verb == "MAIL" && s.has(troubleStall):
+			_, _ = text.ReadLine()
+			return
+		case (verb == "MAIL" && s.has(troubleDrop)) || (verb == "QUIT" && s.has(troubleQuit)):
+			return
 		case verb == "AUTH" && secured:
 			loggedIn = true
 			reply("235 ok")
@@ -145,14 +180,11 @@ func (s *smtpInbox) serve(conn net.Conn) {
 		case verb == "MAIL":
 			reply("250 ok")
 		case verb == "RCPT":
-			s.mu.Lock()
-			refuse := s.refuse
-			s.mu.Unlock()
-			if refuse {
-				reply("550 no such mailbox")
+			to = strings.Trim(line[strings.Index(line, "<"):], "<> ")
+			if s.has(troubleRefuse) {
+				reply("550 5.1.1 <" + to + "> no such mailbox")
 				continue
 			}
-			to = strings.Trim(line[strings.Index(line, "<"):], "<> ")
 			reply("250 ok")
 		case verb == "DATA":
 			reply("354 go")
@@ -256,10 +288,4 @@ func (s *smtpInbox) empty(drain func()) {
 	if len(s.received) != 0 {
 		s.t.Errorf("不该有信, 却收到了: %+v", s.received)
 	}
-}
-
-func (s *smtpInbox) refuseAll() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.refuse = true
 }

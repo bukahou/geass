@@ -21,10 +21,11 @@ import (
 type UserAPI struct {
 	svc      service.UserService
 	accounts service.AccountAdminService
+	mail     *service.MailReporter
 }
 
-func NewUserAPI(svc service.UserService, accounts service.AccountAdminService) *UserAPI {
-	return &UserAPI{svc: svc, accounts: accounts}
+func NewUserAPI(svc service.UserService, accounts service.AccountAdminService, mail *service.MailReporter) *UserAPI {
+	return &UserAPI{svc: svc, accounts: accounts, mail: mail}
 }
 
 var _ userv1connect.UserServiceHandler = (*UserAPI)(nil)

@@ -41,9 +41,14 @@ type fakeAccounts struct {
 	logins  *userv1.ListLoginAttemptsRequest
 	release *userv1.ReleaseLockoutRequest
 	locked  *userv1.ListLockoutsResponse
+	mail    *userv1.GetMailReportResponse
 	created *userv1.CreateAccountRequest
 	issued  *userv1.IssueSetupCodeRequest
 	code    *userv1.SetupCode
+}
+
+func (f *fakeAccounts) GetMailReport(context.Context, *connect.Request[userv1.GetMailReportRequest]) (*connect.Response[userv1.GetMailReportResponse], error) {
+	return connect.NewResponse(f.mail), nil
 }
 
 func (f *fakeAccounts) refuse() error {

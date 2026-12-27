@@ -247,6 +247,19 @@ func (a *UserAPI) ListLoginAttempts(ctx context.Context, req *connect.Request[us
 	return connect.NewResponse(loginAttemptPageToProto(page)), nil
 }
 
+// GetMailReport 近几天寄出几封、没寄出几封。
+func (a *UserAPI) GetMailReport(ctx context.Context, req *connect.Request[userv1.GetMailReportRequest]) (*connect.Response[userv1.GetMailReportResponse], error) {
+	caller, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	report, err := a.mail.Report(ctx, caller)
+	if err != nil {
+		return nil, accountError(ctx, err)
+	}
+	return connect.NewResponse(mailReportToProto(report)), nil
+}
+
 func (a *UserAPI) ListLockouts(ctx context.Context, req *connect.Request[userv1.ListLockoutsRequest]) (*connect.Response[userv1.ListLockoutsResponse], error) {
 	caller, err := extractUserID(req)
 	if err != nil {

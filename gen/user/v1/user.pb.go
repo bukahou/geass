@@ -5683,6 +5683,196 @@ func (x *ListLockoutsResponse) GetUnknownNames() int64 {
 	return 0
 }
 
+type GetMailReportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMailReportRequest) Reset() {
+	*x = GetMailReportRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMailReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMailReportRequest) ProtoMessage() {}
+
+func (x *GetMailReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMailReportRequest.ProtoReflect.Descriptor instead.
+func (*GetMailReportRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{85}
+}
+
+// 一封没寄出的信。⛔ 没有收件地址: 库里就没有存。
+type UndeliveredLetter struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	Letter        string                 `protobuf:"bytes,2,opt,name=letter,proto3" json:"letter,omitempty"` // 哪种信, 可直接显示
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // 没寄出的原因大类, 可直接显示
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndeliveredLetter) Reset() {
+	*x = UndeliveredLetter{}
+	mi := &file_user_v1_user_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndeliveredLetter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndeliveredLetter) ProtoMessage() {}
+
+func (x *UndeliveredLetter) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndeliveredLetter.ProtoReflect.Descriptor instead.
+func (*UndeliveredLetter) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *UndeliveredLetter) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *UndeliveredLetter) GetLetter() string {
+	if x != nil {
+		return x.Letter
+	}
+	return ""
+}
+
+func (x *UndeliveredLetter) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// 「寄出」= 发信服务器收下了, 不等于对方收到。
+type GetMailReportResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Enabled        bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`                         // false = 这个环境不发信, 下面的数都没有意义
+	WindowDays     int32                  `protobuf:"varint,2,opt,name=window_days,json=windowDays,proto3" json:"window_days,omitempty"` // sent、failed、recent_failures 看的是近几天
+	Sent           int64                  `protobuf:"varint,3,opt,name=sent,proto3" json:"sent,omitempty"`
+	Failed         int64                  `protobuf:"varint,4,opt,name=failed,proto3" json:"failed,omitempty"`
+	LastSentAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_sent_at,json=lastSentAt,proto3" json:"last_sent_at,omitempty"`           // 最近寄出的一封, 不限近几天; 没有 = 保留着的记录里没有
+	RecentFailures []*UndeliveredLetter   `protobuf:"bytes,6,rep,name=recent_failures,json=recentFailures,proto3" json:"recent_failures,omitempty"` // 没寄出的最近几条, 新的在前
+	GeneratedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetMailReportResponse) Reset() {
+	*x = GetMailReportResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMailReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMailReportResponse) ProtoMessage() {}
+
+func (x *GetMailReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMailReportResponse.ProtoReflect.Descriptor instead.
+func (*GetMailReportResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *GetMailReportResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *GetMailReportResponse) GetWindowDays() int32 {
+	if x != nil {
+		return x.WindowDays
+	}
+	return 0
+}
+
+func (x *GetMailReportResponse) GetSent() int64 {
+	if x != nil {
+		return x.Sent
+	}
+	return 0
+}
+
+func (x *GetMailReportResponse) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *GetMailReportResponse) GetLastSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSentAt
+	}
+	return nil
+}
+
+func (x *GetMailReportResponse) GetRecentFailures() []*UndeliveredLetter {
+	if x != nil {
+		return x.RecentFailures
+	}
+	return nil
+}
+
+func (x *GetMailReportResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
 type ReleaseLockoutRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Target:
@@ -5696,7 +5886,7 @@ type ReleaseLockoutRequest struct {
 
 func (x *ReleaseLockoutRequest) Reset() {
 	*x = ReleaseLockoutRequest{}
-	mi := &file_user_v1_user_proto_msgTypes[85]
+	mi := &file_user_v1_user_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5708,7 +5898,7 @@ func (x *ReleaseLockoutRequest) String() string {
 func (*ReleaseLockoutRequest) ProtoMessage() {}
 
 func (x *ReleaseLockoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_v1_user_proto_msgTypes[85]
+	mi := &file_user_v1_user_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5721,7 +5911,7 @@ func (x *ReleaseLockoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLockoutRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseLockoutRequest) Descriptor() ([]byte, []int) {
-	return file_user_v1_user_proto_rawDescGZIP(), []int{85}
+	return file_user_v1_user_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ReleaseLockoutRequest) GetTarget() isReleaseLockoutRequest_Target {
@@ -5774,7 +5964,7 @@ type ReleaseLockoutResponse struct {
 
 func (x *ReleaseLockoutResponse) Reset() {
 	*x = ReleaseLockoutResponse{}
-	mi := &file_user_v1_user_proto_msgTypes[86]
+	mi := &file_user_v1_user_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5786,7 +5976,7 @@ func (x *ReleaseLockoutResponse) String() string {
 func (*ReleaseLockoutResponse) ProtoMessage() {}
 
 func (x *ReleaseLockoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_v1_user_proto_msgTypes[86]
+	mi := &file_user_v1_user_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5799,7 +5989,7 @@ func (x *ReleaseLockoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLockoutResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseLockoutResponse) Descriptor() ([]byte, []int) {
-	return file_user_v1_user_proto_rawDescGZIP(), []int{86}
+	return file_user_v1_user_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ReleaseLockoutResponse) GetReleased() bool {
@@ -6230,7 +6420,22 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x14ListLockoutsResponse\x123\n" +
 	"\baccounts\x18\x01 \x03(\v2\x17.user.v1.AccountLockoutR\baccounts\x125\n" +
 	"\taddresses\x18\x02 \x03(\v2\x17.user.v1.AddressLockoutR\taddresses\x12#\n" +
-	"\runknown_names\x18\x03 \x01(\x03R\funknownNames\"N\n" +
+	"\runknown_names\x18\x03 \x01(\x03R\funknownNames\"\x16\n" +
+	"\x14GetMailReportRequest\"o\n" +
+	"\x11UndeliveredLetter\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x16\n" +
+	"\x06letter\x18\x02 \x01(\tR\x06letter\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xc0\x02\n" +
+	"\x15GetMailReportResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1f\n" +
+	"\vwindow_days\x18\x02 \x01(\x05R\n" +
+	"windowDays\x12\x12\n" +
+	"\x04sent\x18\x03 \x01(\x03R\x04sent\x12\x16\n" +
+	"\x06failed\x18\x04 \x01(\x03R\x06failed\x12<\n" +
+	"\flast_sent_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSentAt\x12C\n" +
+	"\x0frecent_failures\x18\x06 \x03(\v2\x1a.user.v1.UndeliveredLetterR\x0erecentFailures\x12=\n" +
+	"\fgenerated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\"N\n" +
 	"\x15ReleaseLockoutRequest\x12\x19\n" +
 	"\auser_id\x18\x01 \x01(\tH\x00R\x06userId\x12\x10\n" +
 	"\x02ip\x18\x02 \x01(\tH\x00R\x02ipB\b\n" +
@@ -6267,7 +6472,7 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\rSetupPassword\x12\x1d.user.v1.SetupPasswordRequest\x1a\x1e.user.v1.SetupPasswordResponse\x12T\n" +
 	"\x0fGetAccountRules\x12\x1f.user.v1.GetAccountRulesRequest\x1a .user.v1.GetAccountRulesResponse\x129\n" +
 	"\x06Logout\x12\x16.user.v1.LogoutRequest\x1a\x17.user.v1.LogoutResponse\x12<\n" +
-	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\x92\x11\n" +
+	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\xe2\x11\n" +
 	"\vUserService\x12<\n" +
 	"\aGetInfo\x12\x17.user.v1.GetInfoRequest\x1a\x18.user.v1.GetInfoResponse\x129\n" +
 	"\x06Update\x12\x16.user.v1.UpdateRequest\x1a\x17.user.v1.UpdateResponse\x12Q\n" +
@@ -6296,7 +6501,8 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x0eIssueSetupCode\x12\x1e.user.v1.IssueSetupCodeRequest\x1a\x1f.user.v1.IssueSetupCodeResponse\x12Z\n" +
 	"\x11ListLoginAttempts\x12!.user.v1.ListLoginAttemptsRequest\x1a\".user.v1.ListLoginAttemptsResponse\x12K\n" +
 	"\fListLockouts\x12\x1c.user.v1.ListLockoutsRequest\x1a\x1d.user.v1.ListLockoutsResponse\x12Q\n" +
-	"\x0eReleaseLockout\x12\x1e.user.v1.ReleaseLockoutRequest\x1a\x1f.user.v1.ReleaseLockoutResponseB\x82\x01\n" +
+	"\x0eReleaseLockout\x12\x1e.user.v1.ReleaseLockoutRequest\x1a\x1f.user.v1.ReleaseLockoutResponse\x12N\n" +
+	"\rGetMailReport\x12\x1d.user.v1.GetMailReportRequest\x1a\x1e.user.v1.GetMailReportResponseB\x82\x01\n" +
 	"\vcom.user.v1B\tUserProtoP\x01Z+github.com/bukahou/geass/gen/user/v1;userv1\xa2\x02\x03UXX\xaa\x02\aUser.V1\xca\x02\aUser\\V1\xe2\x02\x13User\\V1\\GPBMetadata\xea\x02\bUser::V1b\x06proto3"
 
 var (
@@ -6312,7 +6518,7 @@ func file_user_v1_user_proto_rawDescGZIP() []byte {
 }
 
 var file_user_v1_user_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 88)
+var file_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
 var file_user_v1_user_proto_goTypes = []any{
 	(ReauthMethod)(0),                    // 0: user.v1.ReauthMethod
 	(ProtectionReason)(0),                // 1: user.v1.ProtectionReason
@@ -6404,150 +6610,159 @@ var file_user_v1_user_proto_goTypes = []any{
 	(*AccountLockout)(nil),               // 87: user.v1.AccountLockout
 	(*AddressLockout)(nil),               // 88: user.v1.AddressLockout
 	(*ListLockoutsResponse)(nil),         // 89: user.v1.ListLockoutsResponse
-	(*ReleaseLockoutRequest)(nil),        // 90: user.v1.ReleaseLockoutRequest
-	(*ReleaseLockoutResponse)(nil),       // 91: user.v1.ReleaseLockoutResponse
-	nil,                                  // 92: user.v1.PasswordProblem.ParamsEntry
-	(*timestamppb.Timestamp)(nil),        // 93: google.protobuf.Timestamp
+	(*GetMailReportRequest)(nil),         // 90: user.v1.GetMailReportRequest
+	(*UndeliveredLetter)(nil),            // 91: user.v1.UndeliveredLetter
+	(*GetMailReportResponse)(nil),        // 92: user.v1.GetMailReportResponse
+	(*ReleaseLockoutRequest)(nil),        // 93: user.v1.ReleaseLockoutRequest
+	(*ReleaseLockoutResponse)(nil),       // 94: user.v1.ReleaseLockoutResponse
+	nil,                                  // 95: user.v1.PasswordProblem.ParamsEntry
+	(*timestamppb.Timestamp)(nil),        // 96: google.protobuf.Timestamp
 }
 var file_user_v1_user_proto_depIdxs = []int32{
-	93, // 0: user.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
-	93, // 1: user.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	93, // 2: user.v1.User.updated_at:type_name -> google.protobuf.Timestamp
-	93, // 3: user.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	93, // 4: user.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	93, // 5: user.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: user.v1.UserPage.items:type_name -> user.v1.User
-	9,  // 7: user.v1.AccountFailure.problems:type_name -> user.v1.PasswordProblem
-	0,  // 8: user.v1.AccountFailure.reauth_method:type_name -> user.v1.ReauthMethod
-	92, // 9: user.v1.PasswordProblem.params:type_name -> user.v1.PasswordProblem.ParamsEntry
-	93, // 10: user.v1.LoginResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	93, // 11: user.v1.LoginResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	5,  // 12: user.v1.LoginResponse.user:type_name -> user.v1.User
-	5,  // 13: user.v1.RegisterResponse.user:type_name -> user.v1.User
-	11, // 14: user.v1.RegisterResponse.session:type_name -> user.v1.LoginResponse
-	19, // 15: user.v1.SetupPasswordResponse.result:type_name -> user.v1.PasswordSet
-	11, // 16: user.v1.PasswordSet.session:type_name -> user.v1.LoginResponse
-	93, // 17: user.v1.RefreshResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	93, // 18: user.v1.RefreshResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	5,  // 19: user.v1.GetInfoResponse.user:type_name -> user.v1.User
-	5,  // 20: user.v1.UpdateResponse.user:type_name -> user.v1.User
-	6,  // 21: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
-	11, // 22: user.v1.ConfirmEmailChangeResponse.session:type_name -> user.v1.LoginResponse
-	93, // 23: user.v1.ReauthenticateResponse.valid_until:type_name -> google.protobuf.Timestamp
-	0,  // 24: user.v1.GetSignInResponse.reauth_method:type_name -> user.v1.ReauthMethod
-	93, // 25: user.v1.GetSignInResponse.reauth_valid_until:type_name -> google.protobuf.Timestamp
-	19, // 26: user.v1.ResetPasswordResponse.result:type_name -> user.v1.PasswordSet
-	7,  // 27: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
-	1,  // 28: user.v1.AccountProtected.reason:type_name -> user.v1.ProtectionReason
-	61, // 29: user.v1.Account.profile:type_name -> user.v1.AccountBrief
-	93, // 30: user.v1.Account.last_login_at:type_name -> google.protobuf.Timestamp
-	93, // 31: user.v1.Account.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 32: user.v1.ListAccountsRequest.filter:type_name -> user.v1.AccountFilter
-	62, // 33: user.v1.ListAccountsResponse.accounts:type_name -> user.v1.Account
-	63, // 34: user.v1.ListAccountsResponse.counts:type_name -> user.v1.AccountCounts
-	93, // 35: user.v1.ListAccountsResponse.generated_at:type_name -> google.protobuf.Timestamp
-	93, // 36: user.v1.AccountDevice.last_active_at:type_name -> google.protobuf.Timestamp
-	93, // 37: user.v1.AccountDevice.created_at:type_name -> google.protobuf.Timestamp
-	62, // 38: user.v1.GetAccountResponse.account:type_name -> user.v1.Account
-	67, // 39: user.v1.GetAccountResponse.switches:type_name -> user.v1.PermissionSwitch
-	3,  // 40: user.v1.GetAccountResponse.status_action:type_name -> user.v1.StatusAction
-	68, // 41: user.v1.GetAccountResponse.devices:type_name -> user.v1.AccountDevice
-	93, // 42: user.v1.GetAccountResponse.generated_at:type_name -> google.protobuf.Timestamp
-	61, // 43: user.v1.CreateAccountResponse.account:type_name -> user.v1.AccountBrief
-	72, // 44: user.v1.CreateAccountResponse.setup_code:type_name -> user.v1.SetupCode
-	93, // 45: user.v1.SetupCode.expires_at:type_name -> google.protobuf.Timestamp
-	72, // 46: user.v1.IssueSetupCodeResponse.setup_code:type_name -> user.v1.SetupCode
-	80, // 47: user.v1.IssueSetupCodeResponse.revoked:type_name -> user.v1.RevokeAccountDevicesResponse
-	4,  // 48: user.v1.ListLoginAttemptsRequest.result:type_name -> user.v1.LoginResult
-	61, // 49: user.v1.LoginAttempt.account:type_name -> user.v1.AccountBrief
-	93, // 50: user.v1.LoginAttempt.at:type_name -> google.protobuf.Timestamp
-	82, // 51: user.v1.ListLoginAttemptsResponse.attempts:type_name -> user.v1.LoginAttempt
-	83, // 52: user.v1.ListLoginAttemptsResponse.counts:type_name -> user.v1.LoginCounts
-	84, // 53: user.v1.ListLoginAttemptsResponse.devices:type_name -> user.v1.DeviceCount
-	61, // 54: user.v1.ListLoginAttemptsResponse.accounts:type_name -> user.v1.AccountBrief
-	93, // 55: user.v1.ListLoginAttemptsResponse.generated_at:type_name -> google.protobuf.Timestamp
-	61, // 56: user.v1.AccountLockout.account:type_name -> user.v1.AccountBrief
-	93, // 57: user.v1.AccountLockout.last_failed_at:type_name -> google.protobuf.Timestamp
-	93, // 58: user.v1.AccountLockout.released_at:type_name -> google.protobuf.Timestamp
-	93, // 59: user.v1.AddressLockout.last_failed_at:type_name -> google.protobuf.Timestamp
-	93, // 60: user.v1.AddressLockout.released_at:type_name -> google.protobuf.Timestamp
-	87, // 61: user.v1.ListLockoutsResponse.accounts:type_name -> user.v1.AccountLockout
-	88, // 62: user.v1.ListLockoutsResponse.addresses:type_name -> user.v1.AddressLockout
-	10, // 63: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
-	12, // 64: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
-	13, // 65: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
-	15, // 66: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
-	17, // 67: user.v1.AuthService.SetupPassword:input_type -> user.v1.SetupPasswordRequest
-	20, // 68: user.v1.AuthService.GetAccountRules:input_type -> user.v1.GetAccountRulesRequest
-	22, // 69: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
-	24, // 70: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
-	26, // 71: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
-	28, // 72: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
-	30, // 73: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
-	32, // 74: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
-	34, // 75: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
-	36, // 76: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
-	38, // 77: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
-	40, // 78: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
-	42, // 79: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
-	44, // 80: user.v1.UserService.RequestEmailChange:input_type -> user.v1.RequestEmailChangeRequest
-	46, // 81: user.v1.UserService.ConfirmEmailChange:input_type -> user.v1.ConfirmEmailChangeRequest
-	48, // 82: user.v1.UserService.Reauthenticate:input_type -> user.v1.ReauthenticateRequest
-	50, // 83: user.v1.UserService.GetSignIn:input_type -> user.v1.GetSignInRequest
-	52, // 84: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
-	54, // 85: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
-	56, // 86: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
-	58, // 87: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
-	64, // 88: user.v1.UserService.ListAccounts:input_type -> user.v1.ListAccountsRequest
-	66, // 89: user.v1.UserService.GetAccount:input_type -> user.v1.GetAccountRequest
-	75, // 90: user.v1.UserService.FindAccount:input_type -> user.v1.FindAccountRequest
-	77, // 91: user.v1.UserService.RevokeAccountDevice:input_type -> user.v1.RevokeAccountDeviceRequest
-	79, // 92: user.v1.UserService.RevokeAccountDevices:input_type -> user.v1.RevokeAccountDevicesRequest
-	70, // 93: user.v1.UserService.CreateAccount:input_type -> user.v1.CreateAccountRequest
-	73, // 94: user.v1.UserService.IssueSetupCode:input_type -> user.v1.IssueSetupCodeRequest
-	81, // 95: user.v1.UserService.ListLoginAttempts:input_type -> user.v1.ListLoginAttemptsRequest
-	86, // 96: user.v1.UserService.ListLockouts:input_type -> user.v1.ListLockoutsRequest
-	90, // 97: user.v1.UserService.ReleaseLockout:input_type -> user.v1.ReleaseLockoutRequest
-	11, // 98: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
-	11, // 99: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
-	14, // 100: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
-	16, // 101: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
-	18, // 102: user.v1.AuthService.SetupPassword:output_type -> user.v1.SetupPasswordResponse
-	21, // 103: user.v1.AuthService.GetAccountRules:output_type -> user.v1.GetAccountRulesResponse
-	23, // 104: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
-	25, // 105: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
-	27, // 106: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
-	29, // 107: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
-	31, // 108: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
-	33, // 109: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
-	35, // 110: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
-	37, // 111: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
-	39, // 112: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
-	41, // 113: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
-	43, // 114: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
-	45, // 115: user.v1.UserService.RequestEmailChange:output_type -> user.v1.RequestEmailChangeResponse
-	47, // 116: user.v1.UserService.ConfirmEmailChange:output_type -> user.v1.ConfirmEmailChangeResponse
-	49, // 117: user.v1.UserService.Reauthenticate:output_type -> user.v1.ReauthenticateResponse
-	51, // 118: user.v1.UserService.GetSignIn:output_type -> user.v1.GetSignInResponse
-	53, // 119: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
-	55, // 120: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
-	57, // 121: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
-	59, // 122: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
-	65, // 123: user.v1.UserService.ListAccounts:output_type -> user.v1.ListAccountsResponse
-	69, // 124: user.v1.UserService.GetAccount:output_type -> user.v1.GetAccountResponse
-	76, // 125: user.v1.UserService.FindAccount:output_type -> user.v1.FindAccountResponse
-	78, // 126: user.v1.UserService.RevokeAccountDevice:output_type -> user.v1.RevokeAccountDeviceResponse
-	80, // 127: user.v1.UserService.RevokeAccountDevices:output_type -> user.v1.RevokeAccountDevicesResponse
-	71, // 128: user.v1.UserService.CreateAccount:output_type -> user.v1.CreateAccountResponse
-	74, // 129: user.v1.UserService.IssueSetupCode:output_type -> user.v1.IssueSetupCodeResponse
-	85, // 130: user.v1.UserService.ListLoginAttempts:output_type -> user.v1.ListLoginAttemptsResponse
-	89, // 131: user.v1.UserService.ListLockouts:output_type -> user.v1.ListLockoutsResponse
-	91, // 132: user.v1.UserService.ReleaseLockout:output_type -> user.v1.ReleaseLockoutResponse
-	98, // [98:133] is the sub-list for method output_type
-	63, // [63:98] is the sub-list for method input_type
-	63, // [63:63] is the sub-list for extension type_name
-	63, // [63:63] is the sub-list for extension extendee
-	0,  // [0:63] is the sub-list for field type_name
+	96,  // 0: user.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
+	96,  // 1: user.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 2: user.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	96,  // 3: user.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	96,  // 4: user.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 5: user.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
+	5,   // 6: user.v1.UserPage.items:type_name -> user.v1.User
+	9,   // 7: user.v1.AccountFailure.problems:type_name -> user.v1.PasswordProblem
+	0,   // 8: user.v1.AccountFailure.reauth_method:type_name -> user.v1.ReauthMethod
+	95,  // 9: user.v1.PasswordProblem.params:type_name -> user.v1.PasswordProblem.ParamsEntry
+	96,  // 10: user.v1.LoginResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	96,  // 11: user.v1.LoginResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	5,   // 12: user.v1.LoginResponse.user:type_name -> user.v1.User
+	5,   // 13: user.v1.RegisterResponse.user:type_name -> user.v1.User
+	11,  // 14: user.v1.RegisterResponse.session:type_name -> user.v1.LoginResponse
+	19,  // 15: user.v1.SetupPasswordResponse.result:type_name -> user.v1.PasswordSet
+	11,  // 16: user.v1.PasswordSet.session:type_name -> user.v1.LoginResponse
+	96,  // 17: user.v1.RefreshResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	96,  // 18: user.v1.RefreshResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	5,   // 19: user.v1.GetInfoResponse.user:type_name -> user.v1.User
+	5,   // 20: user.v1.UpdateResponse.user:type_name -> user.v1.User
+	6,   // 21: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
+	11,  // 22: user.v1.ConfirmEmailChangeResponse.session:type_name -> user.v1.LoginResponse
+	96,  // 23: user.v1.ReauthenticateResponse.valid_until:type_name -> google.protobuf.Timestamp
+	0,   // 24: user.v1.GetSignInResponse.reauth_method:type_name -> user.v1.ReauthMethod
+	96,  // 25: user.v1.GetSignInResponse.reauth_valid_until:type_name -> google.protobuf.Timestamp
+	19,  // 26: user.v1.ResetPasswordResponse.result:type_name -> user.v1.PasswordSet
+	7,   // 27: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
+	1,   // 28: user.v1.AccountProtected.reason:type_name -> user.v1.ProtectionReason
+	61,  // 29: user.v1.Account.profile:type_name -> user.v1.AccountBrief
+	96,  // 30: user.v1.Account.last_login_at:type_name -> google.protobuf.Timestamp
+	96,  // 31: user.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	2,   // 32: user.v1.ListAccountsRequest.filter:type_name -> user.v1.AccountFilter
+	62,  // 33: user.v1.ListAccountsResponse.accounts:type_name -> user.v1.Account
+	63,  // 34: user.v1.ListAccountsResponse.counts:type_name -> user.v1.AccountCounts
+	96,  // 35: user.v1.ListAccountsResponse.generated_at:type_name -> google.protobuf.Timestamp
+	96,  // 36: user.v1.AccountDevice.last_active_at:type_name -> google.protobuf.Timestamp
+	96,  // 37: user.v1.AccountDevice.created_at:type_name -> google.protobuf.Timestamp
+	62,  // 38: user.v1.GetAccountResponse.account:type_name -> user.v1.Account
+	67,  // 39: user.v1.GetAccountResponse.switches:type_name -> user.v1.PermissionSwitch
+	3,   // 40: user.v1.GetAccountResponse.status_action:type_name -> user.v1.StatusAction
+	68,  // 41: user.v1.GetAccountResponse.devices:type_name -> user.v1.AccountDevice
+	96,  // 42: user.v1.GetAccountResponse.generated_at:type_name -> google.protobuf.Timestamp
+	61,  // 43: user.v1.CreateAccountResponse.account:type_name -> user.v1.AccountBrief
+	72,  // 44: user.v1.CreateAccountResponse.setup_code:type_name -> user.v1.SetupCode
+	96,  // 45: user.v1.SetupCode.expires_at:type_name -> google.protobuf.Timestamp
+	72,  // 46: user.v1.IssueSetupCodeResponse.setup_code:type_name -> user.v1.SetupCode
+	80,  // 47: user.v1.IssueSetupCodeResponse.revoked:type_name -> user.v1.RevokeAccountDevicesResponse
+	4,   // 48: user.v1.ListLoginAttemptsRequest.result:type_name -> user.v1.LoginResult
+	61,  // 49: user.v1.LoginAttempt.account:type_name -> user.v1.AccountBrief
+	96,  // 50: user.v1.LoginAttempt.at:type_name -> google.protobuf.Timestamp
+	82,  // 51: user.v1.ListLoginAttemptsResponse.attempts:type_name -> user.v1.LoginAttempt
+	83,  // 52: user.v1.ListLoginAttemptsResponse.counts:type_name -> user.v1.LoginCounts
+	84,  // 53: user.v1.ListLoginAttemptsResponse.devices:type_name -> user.v1.DeviceCount
+	61,  // 54: user.v1.ListLoginAttemptsResponse.accounts:type_name -> user.v1.AccountBrief
+	96,  // 55: user.v1.ListLoginAttemptsResponse.generated_at:type_name -> google.protobuf.Timestamp
+	61,  // 56: user.v1.AccountLockout.account:type_name -> user.v1.AccountBrief
+	96,  // 57: user.v1.AccountLockout.last_failed_at:type_name -> google.protobuf.Timestamp
+	96,  // 58: user.v1.AccountLockout.released_at:type_name -> google.protobuf.Timestamp
+	96,  // 59: user.v1.AddressLockout.last_failed_at:type_name -> google.protobuf.Timestamp
+	96,  // 60: user.v1.AddressLockout.released_at:type_name -> google.protobuf.Timestamp
+	87,  // 61: user.v1.ListLockoutsResponse.accounts:type_name -> user.v1.AccountLockout
+	88,  // 62: user.v1.ListLockoutsResponse.addresses:type_name -> user.v1.AddressLockout
+	96,  // 63: user.v1.UndeliveredLetter.at:type_name -> google.protobuf.Timestamp
+	96,  // 64: user.v1.GetMailReportResponse.last_sent_at:type_name -> google.protobuf.Timestamp
+	91,  // 65: user.v1.GetMailReportResponse.recent_failures:type_name -> user.v1.UndeliveredLetter
+	96,  // 66: user.v1.GetMailReportResponse.generated_at:type_name -> google.protobuf.Timestamp
+	10,  // 67: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
+	12,  // 68: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
+	13,  // 69: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
+	15,  // 70: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
+	17,  // 71: user.v1.AuthService.SetupPassword:input_type -> user.v1.SetupPasswordRequest
+	20,  // 72: user.v1.AuthService.GetAccountRules:input_type -> user.v1.GetAccountRulesRequest
+	22,  // 73: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
+	24,  // 74: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
+	26,  // 75: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
+	28,  // 76: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
+	30,  // 77: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
+	32,  // 78: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
+	34,  // 79: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
+	36,  // 80: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
+	38,  // 81: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
+	40,  // 82: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
+	42,  // 83: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
+	44,  // 84: user.v1.UserService.RequestEmailChange:input_type -> user.v1.RequestEmailChangeRequest
+	46,  // 85: user.v1.UserService.ConfirmEmailChange:input_type -> user.v1.ConfirmEmailChangeRequest
+	48,  // 86: user.v1.UserService.Reauthenticate:input_type -> user.v1.ReauthenticateRequest
+	50,  // 87: user.v1.UserService.GetSignIn:input_type -> user.v1.GetSignInRequest
+	52,  // 88: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
+	54,  // 89: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
+	56,  // 90: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
+	58,  // 91: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
+	64,  // 92: user.v1.UserService.ListAccounts:input_type -> user.v1.ListAccountsRequest
+	66,  // 93: user.v1.UserService.GetAccount:input_type -> user.v1.GetAccountRequest
+	75,  // 94: user.v1.UserService.FindAccount:input_type -> user.v1.FindAccountRequest
+	77,  // 95: user.v1.UserService.RevokeAccountDevice:input_type -> user.v1.RevokeAccountDeviceRequest
+	79,  // 96: user.v1.UserService.RevokeAccountDevices:input_type -> user.v1.RevokeAccountDevicesRequest
+	70,  // 97: user.v1.UserService.CreateAccount:input_type -> user.v1.CreateAccountRequest
+	73,  // 98: user.v1.UserService.IssueSetupCode:input_type -> user.v1.IssueSetupCodeRequest
+	81,  // 99: user.v1.UserService.ListLoginAttempts:input_type -> user.v1.ListLoginAttemptsRequest
+	86,  // 100: user.v1.UserService.ListLockouts:input_type -> user.v1.ListLockoutsRequest
+	93,  // 101: user.v1.UserService.ReleaseLockout:input_type -> user.v1.ReleaseLockoutRequest
+	90,  // 102: user.v1.UserService.GetMailReport:input_type -> user.v1.GetMailReportRequest
+	11,  // 103: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
+	11,  // 104: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
+	14,  // 105: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
+	16,  // 106: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
+	18,  // 107: user.v1.AuthService.SetupPassword:output_type -> user.v1.SetupPasswordResponse
+	21,  // 108: user.v1.AuthService.GetAccountRules:output_type -> user.v1.GetAccountRulesResponse
+	23,  // 109: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
+	25,  // 110: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
+	27,  // 111: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
+	29,  // 112: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
+	31,  // 113: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
+	33,  // 114: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
+	35,  // 115: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
+	37,  // 116: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
+	39,  // 117: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
+	41,  // 118: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
+	43,  // 119: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
+	45,  // 120: user.v1.UserService.RequestEmailChange:output_type -> user.v1.RequestEmailChangeResponse
+	47,  // 121: user.v1.UserService.ConfirmEmailChange:output_type -> user.v1.ConfirmEmailChangeResponse
+	49,  // 122: user.v1.UserService.Reauthenticate:output_type -> user.v1.ReauthenticateResponse
+	51,  // 123: user.v1.UserService.GetSignIn:output_type -> user.v1.GetSignInResponse
+	53,  // 124: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
+	55,  // 125: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
+	57,  // 126: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
+	59,  // 127: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
+	65,  // 128: user.v1.UserService.ListAccounts:output_type -> user.v1.ListAccountsResponse
+	69,  // 129: user.v1.UserService.GetAccount:output_type -> user.v1.GetAccountResponse
+	76,  // 130: user.v1.UserService.FindAccount:output_type -> user.v1.FindAccountResponse
+	78,  // 131: user.v1.UserService.RevokeAccountDevice:output_type -> user.v1.RevokeAccountDeviceResponse
+	80,  // 132: user.v1.UserService.RevokeAccountDevices:output_type -> user.v1.RevokeAccountDevicesResponse
+	71,  // 133: user.v1.UserService.CreateAccount:output_type -> user.v1.CreateAccountResponse
+	74,  // 134: user.v1.UserService.IssueSetupCode:output_type -> user.v1.IssueSetupCodeResponse
+	85,  // 135: user.v1.UserService.ListLoginAttempts:output_type -> user.v1.ListLoginAttemptsResponse
+	89,  // 136: user.v1.UserService.ListLockouts:output_type -> user.v1.ListLockoutsResponse
+	94,  // 137: user.v1.UserService.ReleaseLockout:output_type -> user.v1.ReleaseLockoutResponse
+	92,  // 138: user.v1.UserService.GetMailReport:output_type -> user.v1.GetMailReportResponse
+	103, // [103:139] is the sub-list for method output_type
+	67,  // [67:103] is the sub-list for method input_type
+	67,  // [67:67] is the sub-list for extension type_name
+	67,  // [67:67] is the sub-list for extension extendee
+	0,   // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_user_v1_user_proto_init() }
@@ -6555,7 +6770,7 @@ func file_user_v1_user_proto_init() {
 	if File_user_v1_user_proto != nil {
 		return
 	}
-	file_user_v1_user_proto_msgTypes[85].OneofWrappers = []any{
+	file_user_v1_user_proto_msgTypes[88].OneofWrappers = []any{
 		(*ReleaseLockoutRequest_UserId)(nil),
 		(*ReleaseLockoutRequest_Ip)(nil),
 	}
@@ -6565,7 +6780,7 @@ func file_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_v1_user_proto_rawDesc), len(file_user_v1_user_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   88,
+			NumMessages:   91,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
