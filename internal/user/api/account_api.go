@@ -35,7 +35,8 @@ var protectionReasons = map[service.ProtectionReason]userv1.ProtectionReason{
 	service.ProtectedManager:  userv1.ProtectionReason_PROTECTION_REASON_MANAGER,
 }
 
-// accountError 不是管理员 → PermissionDenied, 这一项不能改 → FailedPrecondition (带原因), 找不到 → NotFound, 写错了 → InvalidArgument。
+// accountError 不是管理员 → PermissionDenied, 这一项不能改 → FailedPrecondition (带原因), 找不到 → NotFound, 写错了 → InvalidArgument,
+// 要先再认证一次 → 与建号、发设定码同一种回答 (AccountFailure)。
 func accountError(ctx context.Context, err error) error {
 	var protected *service.ProtectedError
 	switch {
@@ -45,6 +46,8 @@ func accountError(ctx context.Context, err error) error {
 			out.AddDetail(detail)
 		}
 		return out
+	case errors.As(err, new(*service.ReauthRequiredError)):
+		return accountFailure(ctx, err, flowAdmin)
 	case errors.Is(err, service.ErrNotAdmin):
 		return permissionDenied(service.ErrNotAdmin)
 	case errors.Is(err, service.ErrUserNotFound), errors.Is(err, service.ErrDeviceNotFound):
@@ -57,11 +60,15 @@ func accountError(ctx context.Context, err error) error {
 }
 
 func (a *UserAPI) GrantPermission(ctx context.Context, req *connect.Request[userv1.GrantPermissionRequest]) (*connect.Response[userv1.GrantPermissionResponse], error) {
-	caller, target, err := adminTarget(req, req.Msg.GetTargetUserId())
+	_, target, err := adminTarget(req, req.Msg.GetTargetUserId())
 	if err != nil {
 		return nil, err
 	}
-	if err := a.accounts.GrantPermission(ctx, caller, target, req.Msg.GetPermission()); err != nil {
+	operator, err := operatorOf(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.accounts.GrantPermission(ctx, operator, target, req.Msg.GetPermission()); err != nil {
 		return nil, accountError(ctx, err)
 	}
 	return connect.NewResponse(&userv1.GrantPermissionResponse{}), nil

@@ -21,6 +21,7 @@ func accountToProto(a service.Account) *userv1.Account {
 		HasPassword: a.Kind == model.KindLocal, HasThirdParty: a.Kind == model.KindThirdParty, Devices: a.Devices, Status: a.Status.String(),
 		LastLoginAt: timestampPtrOrNil(a.LastLoginAt), CreatedAt: timestampOrNil(a.CreatedAt),
 		PasswordSet: a.PasswordSet, CanIssueSetupCode: a.SetupCodeNote == "", SetupCodeNote: a.SetupCodeNote,
+		ProviderName: a.ProviderName,
 	}
 }
 

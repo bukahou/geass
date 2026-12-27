@@ -22,7 +22,7 @@ const inLanguage = (locale: Locale): AxiosRequestConfig => ({ headers: { "Conten
  * 交密码、交验证码的请求等多久。⛔ 不用全站缺省的 10 秒: 验证码与链接只能用一次, 我们先放弃、服务器却做完了的话,
  * 再交一次得到的是「用过了」。与网关自己的时限相同。
  */
-const ACCOUNT_TIMEOUT_MS = 30_000;
+export const ACCOUNT_TIMEOUT_MS = 30_000;
 
 /**
  * 交密码、交验证码的请求共用的选项: 带凭据, 等得久一点, 信用页面现在的语言。

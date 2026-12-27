@@ -25,7 +25,7 @@ type AccountAdminService interface {
 	GetAccount(ctx context.Context, caller, target binuuid.ID, currentSessionID string) (AccountDetail, error)
 	FindAccount(ctx context.Context, caller binuuid.ID, name string) (binuuid.ID, error)
 
-	GrantPermission(ctx context.Context, caller, target binuuid.ID, perm string) error
+	GrantPermission(ctx context.Context, caller Operator, target binuuid.ID, perm string) error
 	RevokePermission(ctx context.Context, caller, target binuuid.ID, perm string) error
 	SetStatus(ctx context.Context, caller, target binuuid.ID, status string) error
 	RevokeDevice(ctx context.Context, caller, target binuuid.ID, sessionID int64, currentSessionID string) error
@@ -113,9 +113,11 @@ func shownPermissions() []string {
 // Account 账号列表的一行。
 type Account struct {
 	repository.AccountRow
-	Self        bool
-	Permissions []string // 只含 shownPermissions
-	Devices     int32
+	Self bool
+	// ProviderName 第三方账号经哪家登录, 可以直接显示; 本站账号为空
+	ProviderName string
+	Permissions  []string // 只含 shownPermissions
+	Devices      int32
 	// SetupCodeNote 不能给它发设定码时, 为什么; 空 = 能发
 	SetupCodeNote string
 }
@@ -220,6 +222,9 @@ func (s *accountAdmin) describe(ctx context.Context, caller binuuid.ID, rows []r
 			}
 		}
 		out[i] = Account{AccountRow: row, Self: row.ID == caller, Permissions: shown, Devices: devices[row.ID.String()]}
+		if row.Kind == model.KindThirdParty {
+			out[i].ProviderName = providerName(row.Provider)
+		}
 		out[i].SetupCodeNote = setupCodeNote(out[i])
 	}
 	return out, nil

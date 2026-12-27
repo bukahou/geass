@@ -18,7 +18,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { GateWall, Logo, gateStyles as g } from "@/components/auth/GateWall";
 import { cn } from "@/components/desk/cn";
-import { fetchProfileWithToken } from "@/api/auth";
+import { nextAfterTrip, takeReauthTrip, type ReauthTrip } from "@/components/auth/reauthTrip";
+import { fetchProfileWithToken, revokeSession } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
 import { safeNext } from "@/components/shell/safeNext";
@@ -29,6 +30,7 @@ export default function OIDCCallbackPage() {
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
   // ⚠️ 存原因码, 渲染时再取文案: 界面语言在首次渲染之后才切过来, 这时就取好的文案会停在默认语言上
+  const [trip, setTrip] = useState<ReauthTrip | null>(null);
   const [failure, setFailure] = useState<{ reason: FailureReason | "unknown" | "profile" } | { message: string } | null>(null);
   // ⚠️ React StrictMode 在开发环境把 effect 跑两次; 第二次时 hash 已被清空会误判失败
   const handled = useRef(false);
@@ -36,6 +38,9 @@ export default function OIDCCallbackPage() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
+    // 是不是从站里去「再认证一次」的; 没成的话, 按钮回到原来的地方而不是登录页 (原来的登录还在)
+    const trip = takeReauthTrip();
+    setTrip(trip);
 
     const errCode = new URLSearchParams(window.location.search).get("oidc_error");
     if (errCode) {
@@ -60,8 +65,11 @@ export default function OIDCCallbackPage() {
         // ⚠️ 拿到用户【之前】绝不碰 store —— 否则 isAuthenticated=true 而 user 为空,
         // 依赖 user 的组件立刻渲染并崩掉。成功之后【一次性】写入。
         const user = await fetchProfileWithToken(accessToken);
+        const before = useAuthStore.getState();
         login(user, accessToken, refreshToken);
-        router.replace(next);
+        // 同一个人在这个浏览器里原来那条登录用不到了, 退掉它, 免得「登录设备」里越积越多。先存好新的再退, 退不掉也没关系
+        if (before.user?.id === user.id && before.refreshToken !== refreshToken) void revokeSession(before.refreshToken);
+        router.replace(nextAfterTrip(trip, user.id, next));
       } catch (e) {
         const message = toUserMessage(e, "");
         setFailure(message ? { message } : { reason: "profile" });
@@ -78,8 +86,8 @@ export default function OIDCCallbackPage() {
           <h1>{t("failedTitle")}</h1>
           <p>{"reason" in failure ? t(`errors.${failure.reason}`) : failure.message}</p>
           <div className={g.acts}>
-            <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace("/login")}>
-              {t("backToLogin")}
+            <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace(trip ? safeNext(trip.next) : "/login")}>
+              {t(trip ? "backToPage" : "backToLogin")}
             </button>
           </div>
         </>

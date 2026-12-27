@@ -9,7 +9,7 @@ import { ApiError, apiErrorOf } from "@/api/core/error";
 import type { PasswordProblem } from "@/api/v2/generated/model";
 import { PASSWORD_PROBLEMS, REASONS, emptyField, explainFailure, waitLine, type AccountFailure, type AccountFlow } from "./failure";
 
-const FLOWS: AccountFlow[] = ["signIn", "register", "recovery", "setup", "changePassword", "changeEmail", "reauth"];
+const FLOWS: AccountFlow[] = ["signIn", "register", "recovery", "setup", "changePassword", "changeEmail", "reauth", "createAccount"];
 const HAN_ONLY = "后端的中文说明";
 
 const refused = (reason?: string, extra: { status?: number; problems?: PasswordProblem[]; wait?: number } = {}) =>

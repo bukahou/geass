@@ -3,6 +3,7 @@
  * ⭐ 后端拒绝 (这个账号不能改、已经不在了) 时也重取: 看到的多半已经旧了。
  */
 import { create } from "zustand";
+import { needsReauth } from "@/api/core/error";
 import { bumpAdminVersion } from "./adminVersion";
 import { isRefusal, orRefusal } from "./refusal";
 
@@ -13,7 +14,7 @@ export type WriteResult<T> = { done: T } | { failure: string } | null;
 
 const TRY_AGAIN = "没有成功，请再试一次";
 
-/** what = 写的是哪一件 (按钮据此显示忙)。null = 上一次还没完, 这一次没发 */
+/** what = 写的是哪一件 (按钮据此显示忙)。null = 上一次还没完, 这一次没发。要先再认证一次的抛出, 包在 useReauth 的 guard 里用 */
 export async function writeOnce<T>(what: string, request: () => Promise<T>): Promise<WriteResult<T>> {
   if (useWriting.getState().what !== null) return null;
   useWriting.setState({ what });
@@ -21,7 +22,8 @@ export async function writeOnce<T>(what: string, request: () => Promise<T>): Pro
     const result = await orRefusal(request().then((done) => ({ done })));
     bumpAdminVersion();
     return isRefusal(result) ? { failure: result.message } : result;
-  } catch {
+  } catch (error) {
+    if (needsReauth(error)) throw error;
     return { failure: TRY_AGAIN };
   } finally {
     useWriting.setState({ what: null });

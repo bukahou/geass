@@ -71,6 +71,7 @@
     "callback": {
       "working": "正在完成登录…",
       "backToLogin": "回到登录页",
+      "backToPage": "回到刚才的页面",
       "errors": {
         "cancelled": "登录已取消",
         "state": "登录没成功，请关闭这个窗口再试一次",
@@ -185,6 +186,7 @@
     "reauth": {
       "title": "先确认是你本人",
       "confirm": "确认",
+      "google": "使用 Google 账号确认",
       "cancel": "取消",
       "changeEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着换邮箱。"
     },

@@ -319,7 +319,7 @@ service UserService {
   // GetPermissions 供 gateway 门禁调用。⚠️ 权限【不进 JWT】——
   // 那免掉了"权限变更必须吊销会话"整条要求, 改权限即时生效 (§22.4 决定④)。
   rpc GetPermissions(GetPermissionsRequest) returns (GetPermissionsResponse);
-  rpc GrantPermission(GrantPermissionRequest) returns (GrantPermissionResponse);   // 需 user:manage
+  rpc GrantPermission(GrantPermissionRequest) returns (GrantPermissionResponse);   // 需 user:manage; 给出「管理员」时还要最近认证过
   rpc RevokePermission(RevokePermissionRequest) returns (RevokePermissionResponse); // 需 user:manage
 
   // ====== Session 管理 (3) ======
@@ -591,6 +591,7 @@ message Account {
   bool password_set = 10;           // 本地账号设过密码了; false = 还没设过 (或被去掉了), 要发设定码才登得进来
   bool can_issue_setup_code = 11;   // 能不能给它发设定码 (设过密码的就是重置)
   string setup_code_note = 12;      // 不能发时, 为什么; 空 = 能发
+  string provider_name = 13;        // 第三方账号经哪个上游, 可直接显示 (Google); 本站账号为空
 }
 
 enum AccountFilter {

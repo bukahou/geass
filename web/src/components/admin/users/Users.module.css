@@ -1,6 +1,8 @@
 .page { max-width: var(--maxw); margin-inline: auto; }
 .skeleton { max-width: var(--maxw); margin-inline: auto; border-radius: 16px; }
 
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
 /* ── 列表 ── */
 .users td { white-space: nowrap; }
 .users td:first-child { width: 26%; max-width: 0; }
@@ -30,6 +32,21 @@
 .failure { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--danger-soft); font-size: 13px; color: var(--danger); }
 .ban { display: flex; align-items: center; gap: 14px; }
 .ban p { flex: 1; margin: 0; font-size: 13px; color: var(--tx3); }
+.lead { margin: 0; font-size: 13px; color: var(--tx3); }
+.password { display: grid; gap: 14px; }
+.password > p:not(.failure) { margin: 0; font-size: 14px; color: var(--tx2); }
+.password > .failure { margin: 0; }
+
+/* 发给本人的三样 */
+.once { display: grid; gap: 14px; padding: 18px 20px; border-radius: 18px; background: var(--s2); }
+.once dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; align-items: baseline; margin: 0; }
+.once dt { font-size: 13px; color: var(--tx3); }
+.once dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.once code { font: 700 18px/1.6 var(--f-mono); letter-spacing: 0.03em; user-select: all; }
+.live { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--tx2); }
+.live i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ac); }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--tx2); }
+
 .switch { position: relative; width: 44px; height: 26px; flex: none; padding: 0; border: 0; border-radius: 999px; background: var(--s3); cursor: pointer; transition: background-color 0.2s; }
 .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: translate 0.2s; }
 .switch[aria-checked="true"] { background: var(--ok); }

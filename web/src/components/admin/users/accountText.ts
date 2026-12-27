@@ -3,10 +3,18 @@ import type { AdminAccount, UserStatus } from "@/api/v2/generated/model";
 
 export const STATUS_NAME: Record<UserStatus, string> = { active: "正常", banned: "已封禁", inactive: "已停用" };
 
-export function loginMethodText({ hasPassword, hasThirdParty }: Pick<AdminAccount, "hasPassword" | "hasThirdParty">): string {
-  const methods = [hasPassword && "密码", hasThirdParty && "第三方"].filter(Boolean);
-  return methods.length > 0 ? methods.join("、") : "没有";
-}
+type SignInWay = Pick<AdminAccount, "passwordSet" | "providerName">;
+
+/** 用什么登录: 上游的名字由后端给 */
+export const loginMethodText = ({ passwordSet, providerName }: SignInWay): string => providerName ?? (passwordSet ? "密码" : NO_PASSWORD_YET);
+
+/** 侧板头部的那一截 */
+export const signInLine = (account: SignInWay): string => (account.providerName || account.passwordSet ? `${latin(loginMethodText(account))}登录` : NO_PASSWORD_YET);
+
+const NO_PASSWORD_YET = "还没设密码";
+
+/** 西文后面接中文时空一格 */
+const latin = (word: string) => (/[A-Za-z0-9]$/.test(word) ? `${word} ` : word);
 
 export const UNKNOWN_DEVICE = "认不出的设备";
 

@@ -77,6 +77,11 @@ export function isTooManyRequests(error: unknown): boolean {
   return error instanceof ApiError && error.code === "too_many_requests";
 }
 
+/** 后端说「要先再认证一次」(登录太久了): 弹小窗问, 认证完把原来那件事再做一次, 见 components/auth/useReauth。 */
+export function needsReauth(error: unknown): boolean {
+  return error instanceof ApiError && error.body.reason === "reauth_required";
+}
+
 /** 过一会儿再发一次可能就好的失败: 没连上 (断网、超时) 或服务端出错 (5xx)。4xx 是这个请求本身不行, 再发也一样。 */
 export function isTransient(error: unknown): boolean {
   if (error instanceof ApiError) return (error.status ?? 0) >= 500;

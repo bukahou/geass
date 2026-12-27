@@ -103,7 +103,7 @@ func setupCodeNote(a Account) string {
 	}
 	switch {
 	case a.Kind != model.KindLocal:
-		return "用第三方登录的账号，没有密码"
+		return "用 " + a.ProviderName + " 登录的账号，没有密码"
 	case !a.Status.CanLogin():
 		return "这个账号现在不能登录，先恢复它的状态"
 	}

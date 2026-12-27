@@ -186,7 +186,7 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	if perms, _ := f.svc.cachedPermissions(ctx, user); len(perms) != 0 {
 		t.Fatal("一开始没有权限")
 	}
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	// 立刻生效: 缓存里刚放进去的旧值不能再被读到
@@ -196,7 +196,7 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	f.lastOperation(1, "user.permission_grant", user, map[string]any{"permission": adultPerm, "granted": true})
 
 	// 已经有的再给一次: 成功, 不记
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	f.lastOperation(1, "user.permission_grant", user, nil)
@@ -217,13 +217,13 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	}
 	f.lastOperation(2, "user.permission_revoke", user, nil)
 
-	if err := f.svc.GrantPermission(ctx, admin, binuuid.MustNew(), adultPerm); !errors.Is(err, ErrUserNotFound) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, binuuid.MustNew(), adultPerm); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("给不存在的账号应报不存在, 实际 %v", err)
 	}
-	if err := f.svc.GrantPermission(ctx, admin, user, "content:adul"); !errors.Is(err, ErrInvalidPermission) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, "content:adul"); !errors.Is(err, ErrInvalidPermission) {
 		t.Fatalf("不认识的权限应拒绝, 实际 %v", err)
 	}
-	if err := f.svc.GrantPermission(ctx, user, admin, adultPerm); !errors.Is(err, ErrNotAdmin) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: user}, admin, adultPerm); !errors.Is(err, ErrNotAdmin) {
 		t.Fatalf("不是管理员应拒绝, 实际 %v", err)
 	}
 }
@@ -233,7 +233,7 @@ func TestAccountAdmin_过期的权限再给一次(t *testing.T) {
 	f, ctx := newAccountFixture(t, nil), context.Background()
 	admin, user := f.user("boss", model.StatusActive, managePerm), f.user("one", model.StatusActive, adultPerm)
 	f.exec("UPDATE user_permissions SET expires_at = '2020-01-01' WHERE user_id = ?", user)
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	if !f.perms(user).Has(adultPerm) {
@@ -254,17 +254,17 @@ func TestAccountAdmin_不能改的拦住(t *testing.T) {
 		do   func() error
 		want ProtectionReason
 	}{
-		{"给自己", func() error { return f.svc.GrantPermission(ctx, admin, admin, adultPerm) }, ProtectedSelf},
+		{"给自己", func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, admin, adultPerm) }, ProtectedSelf},
 		{"收自己的管理员", func() error { return f.svc.RevokePermission(ctx, admin, admin, managePerm) }, ProtectedSelf},
 		{"封自己", func() error { return f.svc.SetStatus(ctx, admin, admin, "banned") }, ProtectedSelf},
-		{"给全部权限的", func() error { return f.svc.GrantPermission(ctx, admin, root, adultPerm) }, ProtectedWildcard},
+		{"给全部权限的", func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, root, adultPerm) }, ProtectedWildcard},
 		{"收全部权限", func() error { return f.svc.RevokePermission(ctx, admin, root, "*") }, ProtectedWildcard},
 		{"封全部权限的", func() error { return f.svc.SetStatus(ctx, admin, root, "banned") }, ProtectedWildcard},
 		{"直接封管理员", func() error { return f.svc.SetStatus(ctx, admin, other, "banned") }, ProtectedManager},
 		{"停用管理员", func() error { return f.svc.SetStatus(ctx, admin, other, "inactive") }, ProtectedManager},
-		{"给别人管理员", func() error { return f.svc.GrantPermission(ctx, admin, plain, managePerm) }, 0},
+		{"给别人管理员", func() error { return f.svc.GrantPermission(ctx, f.operator(admin, 0), plain, managePerm) }, 0},
 		{"收别人的管理员", func() error { return f.svc.RevokePermission(ctx, admin, other, managePerm) }, 0},
-		{"全部权限的收别人", func() error { return f.svc.GrantPermission(ctx, root, plain, adultPerm) }, 0},
+		{"全部权限的收别人", func() error { return f.svc.GrantPermission(ctx, Operator{ID: root}, plain, adultPerm) }, 0},
 	} {
 		before := len(f.operations())
 		err := tc.do()
@@ -434,7 +434,7 @@ func TestAccountAdmin_记不上就不改(t *testing.T) {
 	var sessionID int64
 	_ = json.Unmarshal([]byte(sid), &sessionID)
 	for name, do := range map[string]func() error{
-		"给权限":  func() error { return f.svc.GrantPermission(ctx, admin, user, adultPerm) },
+		"给权限":  func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm) },
 		"封禁":   func() error { return f.svc.SetStatus(ctx, admin, user, "banned") },
 		"退出单台": func() error { return f.svc.RevokeDevice(ctx, admin, user, sessionID, "") },
 		"全部退出": func() error { _, err := f.svc.RevokeDevices(ctx, admin, user); return err },
@@ -465,6 +465,7 @@ func TestAccountAdmin_列表(t *testing.T) {
 	expired := f.user("expired", model.StatusActive, adultPerm)
 	f.exec("UPDATE user_permissions SET expires_at = '2020-01-01' WHERE user_id = ?", expired)
 	f.exec("UPDATE users SET kind = ?, password_hash = NULL, display_name = '甲', avatar_url = 'https://a.example/1.png', last_login_at = '2031-03-02' WHERE id = ?", model.KindThirdParty, adult)
+	f.exec("INSERT INTO identities (user_id, provider, subject, created_at) VALUES (?, 'google', 'one', NOW())", adult)
 	f.exec("UPDATE users SET last_login_at = '2031-03-01' WHERE id = ?", admin)
 	f.device(adult, "a")
 	f.device(adult, "b")
@@ -481,10 +482,10 @@ func TestAccountAdmin_列表(t *testing.T) {
 		t.Fatalf("数不对: %+v", page)
 	}
 	first, second := page.Accounts[0], page.Accounts[1]
-	if first.ID != adult || first.Name != "甲" || first.Kind != model.KindThirdParty || first.Devices != 2 || first.Self || len(first.Permissions) != 1 {
+	if first.ID != adult || first.Name != "甲" || first.Kind != model.KindThirdParty || first.Devices != 2 || first.Self || len(first.Permissions) != 1 || first.ProviderName != "Google" {
 		t.Errorf("最近登录的在前, 实际 %+v", first)
 	}
-	if second.ID != admin || !second.Self || second.Name != "boss" || second.Devices != 0 || second.Kind != model.KindLocal {
+	if second.ID != admin || !second.Self || second.Name != "boss" || second.Devices != 0 || second.Kind != model.KindLocal || second.ProviderName != "" {
 		t.Errorf("第二个应是自己, 实际 %+v", second)
 	}
 	for _, a := range page.Accounts {

@@ -82,7 +82,7 @@ func (f *fakeAccounts) IssueSetupCode(_ context.Context, r *connect.Request[user
 func (f *fakeAccounts) ListAccounts(_ context.Context, r *connect.Request[userv1.ListAccountsRequest]) (*connect.Response[userv1.ListAccountsResponse], error) {
 	f.list = r.Msg
 	return connect.NewResponse(&userv1.ListAccountsResponse{Total: 2, PageCount: 1, Accounts: []*userv1.Account{
-		{Profile: &userv1.AccountBrief{Id: accountOne, Name: "甲"}, Permissions: []string{"*"}, Status: "active", PasswordSet: true, SetupCodeNote: "不能重置的原因"},
+		{Profile: &userv1.AccountBrief{Id: accountOne, Name: "甲"}, Permissions: []string{"*"}, Status: "active", PasswordSet: true, SetupCodeNote: "不能重置的原因", ProviderName: "Google"},
 		{Profile: &userv1.AccountBrief{Id: accountTwo, Name: "乙"}, Status: "banned", CanIssueSetupCode: true},
 	}}), nil
 }
@@ -186,7 +186,7 @@ func TestListAdminAccounts(t *testing.T) {
 	if page.Items[0].WatchedSeconds != 0 || page.Items[1].WatchedSeconds != 77 || page.RecentViewers != 1 || page.Items[0].Permissions[0] != (api.AdminHeldPermission{Key: "*", Label: "全部权限"}) || page.Items[1].Permissions == nil {
 		t.Errorf("合起来的不对: %+v", page)
 	}
-	if a, b := page.Items[0], page.Items[1]; !a.PasswordSet || a.CanIssueSetupCode || a.SetupCodeNote == nil || *a.SetupCodeNote != "不能重置的原因" || b.PasswordSet || !b.CanIssueSetupCode || b.SetupCodeNote != nil {
+	if a, b := page.Items[0], page.Items[1]; !a.PasswordSet || a.CanIssueSetupCode || a.SetupCodeNote == nil || *a.SetupCodeNote != "不能重置的原因" || b.PasswordSet || !b.CanIssueSetupCode || b.SetupCodeNote != nil || a.ProviderName == nil || *a.ProviderName != "Google" || b.ProviderName != nil {
 		t.Errorf("能不能发设定码没有照下游说的给: %+v", page.Items)
 	}
 	for _, p := range []api.ListAdminAccountsParams{{Filter: ptr(api.AdminAccountFilter("x"))}, {Page: ptr(int32(0))}} {

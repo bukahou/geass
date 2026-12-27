@@ -276,6 +276,8 @@ export const listAdminUsers = (
  * ⇒ user.GrantPermission。⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
  * ⛔ permission 必须是白名单内的精确值 (content:adult / content:manage / user:manage / *),
  * 不接受通配前缀; 不认识的值 400。
+ * 给 user:manage (与包含它的 *) 时, 动手的人要最近认证过, 否则 403 (reason = reauth_required),
+ * reauthMethod 说明该怎么再认证。给别的、收回都不用。
  * @summary 授予一条权限 (幂等)
  */
 export const grantUserPermission = (

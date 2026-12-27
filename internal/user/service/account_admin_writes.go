@@ -34,15 +34,23 @@ func (s *accountAdmin) lockPair(ctx context.Context, tx *repository.AccountTx, c
 
 // GrantPermission 给一项权限; 已经有的不动、不记。
 //
+// ⭐ 给了之后对方就是管理员的 (「管理员」与包含它的「全部权限」), 动手的人要最近认证过: 不然偷到管理员登录的人,
+// 可以把自己注册的账号变成管理员, 再用那个刚登录的账号去发设定码, 发设定码前的那道认证就绕过去了。
+//
 // ⛔ 权限值必须是认识的那几个: 收下打错的值, 它永远不命中任何门禁, 而管理员以为自己给过了。
-func (s *accountAdmin) GrantPermission(ctx context.Context, caller, target binuuid.ID, perm string) error {
+func (s *accountAdmin) GrantPermission(ctx context.Context, operator Operator, target binuuid.ID, perm string) error {
 	if !permission.Known(perm) {
-		if err := s.requireAdmin(ctx, caller); err != nil {
+		if err := s.requireAdmin(ctx, operator.ID); err != nil {
 			return err
 		}
 		return ErrInvalidPermission
 	}
-	return s.changePermission(ctx, caller, target, perm, true)
+	if permission.NewSet([]string{perm}).Has(permission.UserManage) {
+		if err := s.requireRecentAdmin(ctx, operator); err != nil {
+			return err
+		}
+	}
+	return s.changePermission(ctx, operator.ID, target, perm, true)
 }
 
 // RevokePermission 收回一项权限; 本来就没有 (或账号不存在) 时成功, 不记。

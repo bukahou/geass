@@ -30,6 +30,8 @@ export interface AdminAccount {
   canIssueSetupCode: boolean;
   /** 不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段 */
   setupCodeNote?: string;
+  /** 第三方账号经哪家登录, 可以直接显示; 本站账号没有这个字段 */
+  providerName?: string;
   /** 登录中的设备数 */
   devices: number;
   status: UserStatus;

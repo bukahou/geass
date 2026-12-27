@@ -3864,6 +3864,7 @@ type Account struct {
 	PasswordSet       bool                   `protobuf:"varint,10,opt,name=password_set,json=passwordSet,proto3" json:"password_set,omitempty"`                       // 本地账号设过密码了; false = 还没设过 (或被去掉了), 要发设定码才登得进来
 	CanIssueSetupCode bool                   `protobuf:"varint,11,opt,name=can_issue_setup_code,json=canIssueSetupCode,proto3" json:"can_issue_setup_code,omitempty"` // 能不能给它发设定码 (设过密码的就是重置)
 	SetupCodeNote     string                 `protobuf:"bytes,12,opt,name=setup_code_note,json=setupCodeNote,proto3" json:"setup_code_note,omitempty"`                // 不能发时, 为什么; 空 = 能发
+	ProviderName      string                 `protobuf:"bytes,13,opt,name=provider_name,json=providerName,proto3" json:"provider_name,omitempty"`                     // 第三方账号经哪个上游, 可直接显示 (Google); 本站账号为空
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3978,6 +3979,13 @@ func (x *Account) GetCanIssueSetupCode() bool {
 func (x *Account) GetSetupCodeNote() string {
 	if x != nil {
 		return x.SetupCodeNote
+	}
+	return ""
+}
+
+func (x *Account) GetProviderName() string {
+	if x != nil {
+		return x.ProviderName
 	}
 	return ""
 }
@@ -6073,7 +6081,7 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\x04 \x01(\tR\tavatarUrl\"\xe4\x03\n" +
+	"avatar_url\x18\x04 \x01(\tR\tavatarUrl\"\x89\x04\n" +
 	"\aAccount\x12/\n" +
 	"\aprofile\x18\x01 \x01(\v2\x15.user.v1.AccountBriefR\aprofile\x12\x12\n" +
 	"\x04self\x18\x02 \x01(\bR\x04self\x12 \n" +
@@ -6088,7 +6096,8 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\fpassword_set\x18\n" +
 	" \x01(\bR\vpasswordSet\x12/\n" +
 	"\x14can_issue_setup_code\x18\v \x01(\bR\x11canIssueSetupCode\x12&\n" +
-	"\x0fsetup_code_note\x18\f \x01(\tR\rsetupCodeNote\"[\n" +
+	"\x0fsetup_code_note\x18\f \x01(\tR\rsetupCodeNote\x12#\n" +
+	"\rprovider_name\x18\r \x01(\tR\fproviderName\"[\n" +
 	"\rAccountCounts\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\x03R\x03all\x12\x1e\n" +
 	"\n" +

@@ -46,6 +46,10 @@
 .tip { font-size: 13px; line-height: 1.6; color: var(--tx3); }
 .error { display: grid; font-size: 13.5px; line-height: 1.6; font-weight: 600; color: var(--danger); }
 
+.check { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 10px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--cta); cursor: pointer; }
+.check small { grid-column: 2; font-size: 13px; color: var(--tx3); }
+
 .notice {
   display: grid;
   gap: 4px;
@@ -73,4 +77,4 @@
 }
 .link:hover { text-decoration-color: currentColor; }
 
-:is(.reveal, .link):focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
+:is(.reveal, .link, .check input):focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }

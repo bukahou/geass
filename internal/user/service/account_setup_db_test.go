@@ -14,6 +14,7 @@ import (
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // operator 让这个人带着一条 ago 之前认证过的会话。
@@ -72,6 +73,45 @@ func TestAccountSetup_动手的人要最近认证过(t *testing.T) {
 	for i, operator := range []Operator{f.operator(boss, 9*time.Minute), f.operator(google, 9*time.Minute)} {
 		if out, err := f.svc.IssueSetupCode(ctx, operator, user, false); err != nil || out.Code == "" {
 			t.Errorf("对照: 刚认证过的应发得出 (%d): %v", i, err)
+		}
+	}
+}
+
+// ⭐ 给出「管理员」(与包含它的「全部权限」) 也要最近认证过: 不然偷到的登录可以先造一个管理员, 绕过上面那一道。别的权限、收回都不用。
+func TestGrantPermission_给管理员要近期认证(t *testing.T) {
+	f, ctx := newAccountFixture(t, nil), context.Background()
+	boss, google, user := f.user("boss", model.StatusActive, managePerm), f.thirdParty("google", managePerm), f.user("one", model.StatusActive)
+	for name, tc := range map[string]struct {
+		operator Operator
+		want     ReauthMethod
+	}{
+		"密码登录的, 太久了": {f.operator(boss, 11*time.Minute), ReauthPassword}, "第三方登录的, 太久了": {f.operator(google, 11*time.Minute), ReauthThirdParty},
+		"说不出是哪条会话": {Operator{ID: boss}, ReauthPassword},
+	} {
+		for _, perm := range []string{managePerm, permission.All} {
+			if err := f.svc.GrantPermission(ctx, tc.operator, user, perm); reauthNeeded(err) != tc.want {
+				t.Errorf("%s 给 %s: 应要求再认证, 实际 %v", name, perm, err)
+			}
+		}
+		if err := f.svc.GrantPermission(ctx, tc.operator, user, adultPerm); err != nil {
+			t.Errorf("%s 给私密内容: 不用再认证, 实际 %v", name, err)
+		}
+	}
+	if f.perms(user).Has(managePerm) {
+		t.Fatal("没认证却给了")
+	}
+	if err := f.svc.GrantPermission(ctx, f.operator(user, 0), user, managePerm); !errors.Is(err, ErrNotAdmin) {
+		t.Errorf("不是管理员应先说不是管理员, 实际 %v", err)
+	}
+	for name, id := range map[string]binuuid.ID{"密码登录的": boss, "第三方登录的": google} {
+		if err := f.svc.GrantPermission(ctx, f.operator(id, time.Minute), user, managePerm); err != nil {
+			t.Errorf("%s 刚认证过: %v", name, err)
+		}
+		if !f.perms(user).Has(managePerm) {
+			t.Errorf("%s 刚认证过, 却没给上", name)
+		}
+		if err := f.svc.RevokePermission(ctx, id, user, managePerm); err != nil {
+			t.Errorf("%s 收回不用认证: %v", name, err)
 		}
 	}
 }

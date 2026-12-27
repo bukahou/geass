@@ -7,10 +7,10 @@ import { cn } from "@/components/desk/cn";
 import { GoogleMark } from "./GoogleMark";
 import s from "./GoogleButton.module.css";
 
-export function GoogleButton({ href, children, className }: { href: string; children: string; className?: string }) {
+export function GoogleButton({ href, children, className, onClick }: { href: string; children: string; className?: string; /** 离开之前要做的 */ onClick?: () => void }) {
   // ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 api/auth 的 googleLoginURL)
   return (
-    <a href={href} className={cn(s.google, className)}>
+    <a href={href} className={cn(s.google, className)} onClick={onClick}>
       <GoogleMark />
       {children}
     </a>
