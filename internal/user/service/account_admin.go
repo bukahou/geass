@@ -31,6 +31,10 @@ type AccountAdminService interface {
 	RevokeDevice(ctx context.Context, caller, target binuuid.ID, sessionID int64, currentSessionID string) error
 	RevokeDevices(ctx context.Context, caller, target binuuid.ID) (DevicesRevoked, error)
 
+	// 建号与发设定码 (account_setup.go): 动手的人还要最近认证过
+	CreateAccount(ctx context.Context, caller Operator, input NewAccount) (AccountCreated, error)
+	IssueSetupCode(ctx context.Context, caller Operator, target binuuid.ID, suspectedCompromise bool) (SetupCodeIssued, error)
+
 	ListLoginAttempts(ctx context.Context, caller binuuid.ID, filter repository.LoginFilter, page int32) (LoginAttemptPage, error)
 	ListLockouts(ctx context.Context, caller binuuid.ID) (Lockouts, error)
 	ReleaseAccountLockout(ctx context.Context, caller, target binuuid.ID) (released bool, err error)
@@ -53,8 +57,10 @@ type AccountAdminConfig struct {
 	AccessTTL     time.Duration
 	LoginsKeptFor time.Duration // 登录记录保留多久
 
-	// Kernel 身份内核的管理面: 踢会话并推吊销纪元 (两种账号都能用), 解锁账号
+	// Kernel 身份内核的管理面: 踢会话并推吊销纪元 (两种账号都能用), 解锁账号, 建号与发设定码
 	Kernel KernelAdmin
+	// Recent 动手的人最近认证过没有
+	Recent *RecentAuth
 	// Counters 登录失败计数的存储, 与登录用的是同一个 (解锁来源直接清它); LockRules 判「算不算锁着」, 与登录用的是同一份
 	Counters  localaccount.CounterStore
 	LockRules localaccount.ThrottleRules
@@ -66,6 +72,8 @@ type AccountAdminConfig struct {
 type KernelAdmin interface {
 	RevokeSessions(ctx context.Context, userID account.UserID, reason string) (int, error)
 	Unlock(ctx context.Context, id localaccount.Identifier) error
+	CreateAccount(ctx context.Context, req localaccount.AdminCreate) (account.UserID, error)
+	IssueSetupCode(ctx context.Context, req localaccount.SetupRequest) (*localaccount.SetupCode, error)
 }
 
 type accountAdmin struct {
@@ -75,7 +83,7 @@ type accountAdmin struct {
 }
 
 func NewAccountAdminService(cfg AccountAdminConfig) (AccountAdminService, error) {
-	if cfg.Repo == nil || cfg.Users == nil || cfg.Sessions == nil || cfg.Permissions == nil || cfg.Kernel == nil || cfg.Counters == nil || cfg.LockRules.Threshold == 0 {
+	if cfg.Repo == nil || cfg.Users == nil || cfg.Sessions == nil || cfg.Permissions == nil || cfg.Kernel == nil || cfg.Recent == nil || cfg.Counters == nil || cfg.LockRules.Threshold == 0 {
 		return nil, errors.New("账号管理缺少依赖")
 	}
 	if cfg.AccessTTL <= 0 || cfg.LoginsKeptFor <= 0 {
@@ -108,6 +116,8 @@ type Account struct {
 	Self        bool
 	Permissions []string // 只含 shownPermissions
 	Devices     int32
+	// SetupCodeNote 不能给它发设定码时, 为什么; 空 = 能发
+	SetupCodeNote string
 }
 
 // AccountPage 一页账号。
@@ -210,6 +220,7 @@ func (s *accountAdmin) describe(ctx context.Context, caller binuuid.ID, rows []r
 			}
 		}
 		out[i] = Account{AccountRow: row, Self: row.ID == caller, Permissions: shown, Devices: devices[row.ID.String()]}
+		out[i].SetupCodeNote = setupCodeNote(out[i])
 	}
 	return out, nil
 }

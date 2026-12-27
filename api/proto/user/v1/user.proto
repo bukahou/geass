@@ -356,6 +356,10 @@ service UserService {
   rpc FindAccount(FindAccountRequest) returns (FindAccountResponse);
   rpc RevokeAccountDevice(RevokeAccountDeviceRequest) returns (RevokeAccountDeviceResponse);
   rpc RevokeAccountDevices(RevokeAccountDevicesRequest) returns (RevokeAccountDevicesResponse);
+  // 建号与发设定码: 动手的人还要最近认证过, 不够新时附 AccountFailure (reauth_required, 说明该怎么再认证)。
+  // ⛔ 设定码只出现在这一次的回答里, 不进日志、操作记录与追踪。
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  rpc IssueSetupCode(IssueSetupCodeRequest) returns (IssueSetupCodeResponse);
   rpc ListLoginAttempts(ListLoginAttemptsRequest) returns (ListLoginAttemptsResponse);
   rpc ListLockouts(ListLockoutsRequest) returns (ListLockoutsResponse);
   rpc ReleaseLockout(ReleaseLockoutRequest) returns (ReleaseLockoutResponse);
@@ -553,16 +557,16 @@ message BanUserResponse {}
 
 // ============ 后台: 账号 ============
 
-// AccountProtected 是「这个账号的这一项不能改」的错误详情 (错误码 failed_precondition), 授权、撤权、改状态都会给。
+// AccountProtected 是「这个账号的这一项不能改」的错误详情 (错误码 failed_precondition), 授权、撤权、改状态、发设定码都会给。
 message AccountProtected {
   ProtectionReason reason = 1;
 }
 
 enum ProtectionReason {
   PROTECTION_REASON_UNSPECIFIED = 0;
-  PROTECTION_REASON_SELF = 1;        // 自己的权限与状态要由另一位管理员来改
+  PROTECTION_REASON_SELF = 1;        // 自己的权限与状态要由另一位管理员来改, 自己的密码在「账号与安全」改
   PROTECTION_REASON_WILDCARD = 2;    // 有全部权限 (*) 的账号不在这里改
-  PROTECTION_REASON_MANAGER = 3;     // 管理员要先撤掉 user:manage 才能停用或封禁
+  PROTECTION_REASON_MANAGER = 3;     // 管理员要先撤掉 user:manage 才能停用、封禁或重置密码
 }
 
 // AccountBrief 认得出是谁的最少几项。
@@ -583,6 +587,9 @@ message Account {
   string status = 7;                // active / inactive / banned
   google.protobuf.Timestamp last_login_at = 8;
   google.protobuf.Timestamp created_at = 9;
+  bool password_set = 10;           // 本地账号设过密码了; false = 还没设过 (或被去掉了), 要发设定码才登得进来
+  bool can_issue_setup_code = 11;   // 能不能给它发设定码 (设过密码的就是重置)
+  string setup_code_note = 12;      // 不能发时, 为什么; 空 = 能发
 }
 
 enum AccountFilter {
@@ -649,6 +656,36 @@ message GetAccountResponse {
   int32 access_minutes = 7;   // 退出单台设备后, 那台手里的访问令牌最多还能用几分钟
   bool revokes_at_once = 8;   // 封禁与全部退出时, 已经发出去的访问令牌是不是立刻失效; false = 也要等 access_minutes
   google.protobuf.Timestamp generated_at = 9;
+}
+
+message CreateAccountRequest {
+  string username = 1;        // 规则见 GetAccountRulesResponse; 两种账号占着的都算占用
+  string name = 2;            // 显示名, 可空
+  string email = 3;           // 可空
+  bool email_verified = 4;    // 管理员确认这个邮箱属于本人: 之后能用它登录、找回、收通知
+}
+
+message CreateAccountResponse {
+  AccountBrief account = 1;
+  SetupCode setup_code = 2;   // 没有 = 账号建好了, 但设定码没发出来, 用 IssueSetupCode 再发一次
+}
+
+// SetupCode 一次性的设定码, 由管理员连同登录名转交本人, 本人在「设定密码」那一页自己设密码。
+message SetupCode {
+  string username = 1;        // 本人设密码时要填的登录名
+  string code = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message IssueSetupCodeRequest {
+  string user_id = 1;
+  // suspected_compromise 怀疑密码被盗: 旧密码立刻作废、全部设备退出。false = 旧密码在设定码被用掉之前仍然有效
+  bool suspected_compromise = 2;
+}
+
+message IssueSetupCodeResponse {
+  SetupCode setup_code = 1;   // 之前发过、还没用的设定码作废
+  RevokeAccountDevicesResponse revoked = 2;  // 只有 suspected_compromise 时有
 }
 
 message FindAccountRequest { string name = 1; }

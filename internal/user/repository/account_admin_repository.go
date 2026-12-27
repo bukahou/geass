@@ -35,7 +35,9 @@ type AccountRow struct {
 	AccountBrief `gorm:"embedded"`
 	Status       model.Status
 	// Kind 用什么登录。⛔ 不看有没有口令: 管理员刚建、本人还没设口令的本地账号也没有口令
-	Kind        model.AccountKind
+	Kind model.AccountKind
+	// PasswordSet 设过口令了
+	PasswordSet bool
 	LastLoginAt *time.Time
 	CreatedAt   time.Time
 }
@@ -43,7 +45,7 @@ type AccountRow struct {
 // accountBriefColumns 对应 AccountBrief (users 别名 u)。
 const accountBriefColumns = "u.id, u.username, COALESCE(NULLIF(u.display_name,''), u.username) AS name, COALESCE(u.avatar_url,'') AS avatar_url"
 
-const accountColumns = accountBriefColumns + ", u.status, u.kind, u.last_login_at, u.created_at"
+const accountColumns = accountBriefColumns + ", u.status, u.kind, COALESCE(u.password_hash,'') <> '' AS password_set, u.last_login_at, u.created_at"
 
 // AccountFilter 列哪些账号。
 type AccountFilter int
@@ -146,6 +148,7 @@ type LockedAccount struct {
 	ID          binuuid.ID
 	Username    string
 	Status      model.Status
+	Kind        model.AccountKind
 	Permissions permission.Set `gorm:"-"`
 }
 
@@ -155,7 +158,7 @@ type LockedAccount struct {
 // ⚠️ 次序固定 (按编号), 两批有重叠时不互相等; 权限也用加锁读: TiDB 的普通读看到的是事务开始时的样子。
 func (t *AccountTx) LockAccounts(ctx context.Context, ids ...binuuid.ID) (map[binuuid.ID]LockedAccount, error) {
 	var rows []LockedAccount
-	if err := t.db.WithContext(ctx).Raw("SELECT id, username, status FROM users WHERE id IN ? ORDER BY id FOR UPDATE", ids).Scan(&rows).Error; err != nil {
+	if err := t.db.WithContext(ctx).Raw("SELECT id, username, status, kind FROM users WHERE id IN ? ORDER BY id FOR UPDATE", ids).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("锁住账号失败: %w", err)
 	}
 	var perms []model.Permission

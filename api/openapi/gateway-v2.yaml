@@ -3339,6 +3339,34 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createAdminAccount
+      tags: [admin]
+      summary: 新建一个本站账号, 并拿到它的设定码
+      description: |
+        ⇒ user.CreateAccount。管理员不替别人定密码: 把登录名与设定码转交本人, 由本人自己设 (POST /api/auth/setup-password)。
+        ⛔ 设定码只在这一次的回答里出现, 不要存下来。
+        动手的人要最近认证过, 否则 403 (reason = reauth_required), reauthMethod 说明该怎么再认证。
+        用户名、邮箱不合规矩 400; 已被使用 409 (reason = username_taken / email_taken; 用第三方登录的账号占着的用户名也算)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCreateAccountInput' }
+      responses:
+        '201':
+          description: 已建好
+          headers:
+            Cache-Control:
+              description: 固定 no-store
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCreatedAccount' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
 
   /api/v2/admin/accounts/lookup:
     get:
@@ -3377,6 +3405,37 @@ paths:
               schema: { $ref: '#/components/schemas/AdminAccountDetail' }
         '404': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/accounts/{userId}/setup-code:
+    post:
+      operationId: issueAdminSetupCode
+      tags: [admin]
+      summary: 给一个本站账号发设定码 (设过密码的就是重置)
+      description: |
+        ⇒ user.IssueSetupCode。能不能发看 AdminAccount.canIssueSetupCode。之前发过、还没用的设定码作废。
+        ⛔ 设定码只在这一次的回答里出现, 不要存下来。
+        动手的人要最近认证过, 否则 403 (reason = reauth_required), reauthMethod 说明该怎么再认证。
+        自己、有全部权限的、管理员的 412 (account_protected_self / _wildcard / _manager); 第三方账号 403 (reason = method_not_allowed)。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminSetupCodeInput' }
+      responses:
+        '200':
+          description: 已发出
+          headers:
+            Cache-Control:
+              description: 固定 no-store
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminIssuedSetupCode' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/admin/accounts/{userId}/sessions:
@@ -6324,7 +6383,7 @@ components:
         label: { type: string, description: '叫法, 可以直接显示' }
     AdminAccount:
       type: object
-      required: [id, username, name, self, permissions, hasPassword, hasThirdParty, devices, status, watchedSeconds]
+      required: [id, username, name, self, permissions, hasPassword, hasThirdParty, passwordSet, canIssueSetupCode, devices, status, watchedSeconds]
       properties:
         id: { type: string, format: uuid }
         username: { type: string }
@@ -6335,8 +6394,11 @@ components:
           type: array
           description: 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
           items: { $ref: '#/components/schemas/AdminHeldPermission' }
-        hasPassword: { type: boolean, description: 能用密码登录 }
-        hasThirdParty: { type: boolean, description: 能用第三方账号登录 }
+        hasPassword: { type: boolean, description: 本站账号 (用密码登录的那一种) }
+        hasThirdParty: { type: boolean, description: 第三方账号 }
+        passwordSet: { type: boolean, description: '本站账号设过密码了。false = 还没设过, 要发设定码才登得进来' }
+        canIssueSetupCode: { type: boolean, description: 能不能给它发设定码 (设过密码的就是重置密码) }
+        setupCodeNote: { type: string, description: '不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段' }
         devices: { type: integer, format: int32, description: 登录中的设备数 }
         status: { $ref: '#/components/schemas/UserStatus' }
         lastLoginAt: { type: string, format: date-time, description: 没登录过时没有这个字段 }
@@ -6415,6 +6477,41 @@ components:
           type: array
           items: { $ref: '#/components/schemas/AdminWatchedWork' }
         recentDays: { type: integer, format: int32, description: recentWatches 最多往回找几天 }
+    AdminCreateAccountInput:
+      type: object
+      required: [username, emailVerified]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 255, description: 规则见 getAccountRules }
+        name: { type: string, maxLength: 128, description: 显示名。不填就用用户名 }
+        email: { type: string, maxLength: 254 }
+        emailVerified: { type: boolean, description: '确认这个邮箱属于本人: 之后能用它登录、找回密码、收通知。没填邮箱时给 false' }
+    AdminSetupCode:
+      type: object
+      description: 一次性的设定码, 连同登录名转交本人
+      required: [username, code, expiresAt]
+      properties:
+        username: { type: string, description: 本人设密码时要填的登录名 }
+        code: { type: string, description: '设定码。空格、连字符、大小写都认, 显示时可以分组' }
+        expiresAt: { type: string, format: date-time }
+    AdminCreatedAccount:
+      type: object
+      description: 'setupCode 没有 = 账号建好了, 但设定码没发出来, 到这个账号那里再发一次'
+      required: [account]
+      properties:
+        account: { $ref: '#/components/schemas/AdminAccountBrief' }
+        setupCode: { $ref: '#/components/schemas/AdminSetupCode' }
+    AdminSetupCodeInput:
+      type: object
+      required: [suspectedCompromise]
+      properties:
+        suspectedCompromise: { type: boolean, description: 'true = 怀疑密码被盗: 旧密码立刻作废, 全部设备退出。false = 旧密码在设定码被用掉之前仍然有效' }
+    AdminIssuedSetupCode:
+      type: object
+      description: 'revoked 只在 suspectedCompromise 时有: 退出了几台设备'
+      required: [setupCode]
+      properties:
+        setupCode: { $ref: '#/components/schemas/AdminSetupCode' }
+        revoked: { $ref: '#/components/schemas/AdminDevicesRevoked' }
     AdminDeviceRevoked:
       type: object
       required: [accessMinutes]

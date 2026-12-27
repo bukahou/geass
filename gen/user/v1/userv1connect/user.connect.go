@@ -134,6 +134,12 @@ const (
 	// UserServiceRevokeAccountDevicesProcedure is the fully-qualified name of the UserService's
 	// RevokeAccountDevices RPC.
 	UserServiceRevokeAccountDevicesProcedure = "/user.v1.UserService/RevokeAccountDevices"
+	// UserServiceCreateAccountProcedure is the fully-qualified name of the UserService's CreateAccount
+	// RPC.
+	UserServiceCreateAccountProcedure = "/user.v1.UserService/CreateAccount"
+	// UserServiceIssueSetupCodeProcedure is the fully-qualified name of the UserService's
+	// IssueSetupCode RPC.
+	UserServiceIssueSetupCodeProcedure = "/user.v1.UserService/IssueSetupCode"
 	// UserServiceListLoginAttemptsProcedure is the fully-qualified name of the UserService's
 	// ListLoginAttempts RPC.
 	UserServiceListLoginAttemptsProcedure = "/user.v1.UserService/ListLoginAttempts"
@@ -470,6 +476,10 @@ type UserServiceClient interface {
 	FindAccount(context.Context, *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error)
 	RevokeAccountDevice(context.Context, *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error)
 	RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error)
+	// 建号与发设定码: 动手的人还要最近认证过, 不够新时附 AccountFailure (reauth_required, 说明该怎么再认证)。
+	// ⛔ 设定码只出现在这一次的回答里, 不进日志、操作记录与追踪。
+	CreateAccount(context.Context, *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error)
+	IssueSetupCode(context.Context, *connect.Request[v1.IssueSetupCodeRequest]) (*connect.Response[v1.IssueSetupCodeResponse], error)
 	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
 	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
 	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
@@ -618,6 +628,18 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevices")),
 			connect.WithClientOptions(opts...),
 		),
+		createAccount: connect.NewClient[v1.CreateAccountRequest, v1.CreateAccountResponse](
+			httpClient,
+			baseURL+UserServiceCreateAccountProcedure,
+			connect.WithSchema(userServiceMethods.ByName("CreateAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		issueSetupCode: connect.NewClient[v1.IssueSetupCodeRequest, v1.IssueSetupCodeResponse](
+			httpClient,
+			baseURL+UserServiceIssueSetupCodeProcedure,
+			connect.WithSchema(userServiceMethods.ByName("IssueSetupCode")),
+			connect.WithClientOptions(opts...),
+		),
 		listLoginAttempts: connect.NewClient[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse](
 			httpClient,
 			baseURL+UserServiceListLoginAttemptsProcedure,
@@ -663,6 +685,8 @@ type userServiceClient struct {
 	findAccount          *connect.Client[v1.FindAccountRequest, v1.FindAccountResponse]
 	revokeAccountDevice  *connect.Client[v1.RevokeAccountDeviceRequest, v1.RevokeAccountDeviceResponse]
 	revokeAccountDevices *connect.Client[v1.RevokeAccountDevicesRequest, v1.RevokeAccountDevicesResponse]
+	createAccount        *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
+	issueSetupCode       *connect.Client[v1.IssueSetupCodeRequest, v1.IssueSetupCodeResponse]
 	listLoginAttempts    *connect.Client[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse]
 	listLockouts         *connect.Client[v1.ListLockoutsRequest, v1.ListLockoutsResponse]
 	releaseLockout       *connect.Client[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse]
@@ -778,6 +802,16 @@ func (c *userServiceClient) RevokeAccountDevices(ctx context.Context, req *conne
 	return c.revokeAccountDevices.CallUnary(ctx, req)
 }
 
+// CreateAccount calls user.v1.UserService.CreateAccount.
+func (c *userServiceClient) CreateAccount(ctx context.Context, req *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error) {
+	return c.createAccount.CallUnary(ctx, req)
+}
+
+// IssueSetupCode calls user.v1.UserService.IssueSetupCode.
+func (c *userServiceClient) IssueSetupCode(ctx context.Context, req *connect.Request[v1.IssueSetupCodeRequest]) (*connect.Response[v1.IssueSetupCodeResponse], error) {
+	return c.issueSetupCode.CallUnary(ctx, req)
+}
+
 // ListLoginAttempts calls user.v1.UserService.ListLoginAttempts.
 func (c *userServiceClient) ListLoginAttempts(ctx context.Context, req *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error) {
 	return c.listLoginAttempts.CallUnary(ctx, req)
@@ -834,6 +868,10 @@ type UserServiceHandler interface {
 	FindAccount(context.Context, *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error)
 	RevokeAccountDevice(context.Context, *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error)
 	RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error)
+	// 建号与发设定码: 动手的人还要最近认证过, 不够新时附 AccountFailure (reauth_required, 说明该怎么再认证)。
+	// ⛔ 设定码只出现在这一次的回答里, 不进日志、操作记录与追踪。
+	CreateAccount(context.Context, *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error)
+	IssueSetupCode(context.Context, *connect.Request[v1.IssueSetupCodeRequest]) (*connect.Response[v1.IssueSetupCodeResponse], error)
 	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
 	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
 	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
@@ -978,6 +1016,18 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevices")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceCreateAccountHandler := connect.NewUnaryHandler(
+		UserServiceCreateAccountProcedure,
+		svc.CreateAccount,
+		connect.WithSchema(userServiceMethods.ByName("CreateAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceIssueSetupCodeHandler := connect.NewUnaryHandler(
+		UserServiceIssueSetupCodeProcedure,
+		svc.IssueSetupCode,
+		connect.WithSchema(userServiceMethods.ByName("IssueSetupCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceListLoginAttemptsHandler := connect.NewUnaryHandler(
 		UserServiceListLoginAttemptsProcedure,
 		svc.ListLoginAttempts,
@@ -1042,6 +1092,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceRevokeAccountDeviceHandler.ServeHTTP(w, r)
 		case UserServiceRevokeAccountDevicesProcedure:
 			userServiceRevokeAccountDevicesHandler.ServeHTTP(w, r)
+		case UserServiceCreateAccountProcedure:
+			userServiceCreateAccountHandler.ServeHTTP(w, r)
+		case UserServiceIssueSetupCodeProcedure:
+			userServiceIssueSetupCodeHandler.ServeHTTP(w, r)
 		case UserServiceListLoginAttemptsProcedure:
 			userServiceListLoginAttemptsHandler.ServeHTTP(w, r)
 		case UserServiceListLockoutsProcedure:
@@ -1143,6 +1197,14 @@ func (UnimplementedUserServiceHandler) RevokeAccountDevice(context.Context, *con
 
 func (UnimplementedUserServiceHandler) RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RevokeAccountDevices is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) CreateAccount(context.Context, *connect.Request[v1.CreateAccountRequest]) (*connect.Response[v1.CreateAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.CreateAccount is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) IssueSetupCode(context.Context, *connect.Request[v1.IssueSetupCodeRequest]) (*connect.Response[v1.IssueSetupCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.IssueSetupCode is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error) {

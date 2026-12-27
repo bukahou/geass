@@ -9,6 +9,8 @@ const (
 	ActionDeviceRevoke     = "user.device_revoke"
 	ActionDeviceRevokeAll  = "user.device_revoke_all"
 	ActionLockoutRelease   = "user.lockout_release"
+	ActionAccountCreate    = "user.create"
+	ActionSetupCodeIssue   = "user.setup_code"
 )
 
 // 对象的种类 (作品以外的)。
@@ -32,6 +34,19 @@ type StatusState struct {
 type DevicesState struct {
 	Name  string `json:"name,omitempty"`
 	Count int    `json:"count"`
+}
+
+// AccountState 新建的账号。
+type AccountState struct {
+	Username string `json:"username"`
+}
+
+// SetupCodeState 给一个账号发设定码。⛔ 码不进记录。
+type SetupCodeState struct {
+	// Issued 发出去了; 改后仍是 false = 没发成 (先记后做, 没做成的另有一条)
+	Issued bool `json:"issued"`
+	// Revoked 怀疑被盗: 旧密码同时作废, 全部设备退出
+	Revoked bool `json:"revoked"`
 }
 
 // LockoutState 登录锁定与当时的失败次数。
