@@ -11,10 +11,10 @@ import { ApiError } from "@/api/core/error";
 import type { PasswordProblem } from "@/api/v2/generated/model";
 
 /** 表单里的一格; 值就是那一格输入框的 name */
-export type FieldName = "identifier" | "username" | "email" | "code" | "password";
+export type FieldName = "identifier" | "username" | "email" | "code" | "currentPassword" | "password";
 
 /** 出错的是哪一件事: 同一个码在不同的事上说法不同 */
-export type AccountFlow = "signIn" | "register" | "recovery" | "setup";
+export type AccountFlow = "signIn" | "register" | "recovery" | "setup" | "changePassword" | "changeEmail" | "reauth";
 
 /** 一句话: messages 里的键 (相对 auth) 与要填进去的数 */
 export interface FailureLine {
@@ -54,7 +54,7 @@ export const REASONS: Record<string, Rule> = {
   flow_expired: { text: "flow_expired" },
   delivery_unavailable: { text: "delivery_unavailable" },
   delivery_failed: { text: "delivery_unavailable" },
-  // 下面几个不该在这几页出现, 或只说明服务端出了问题
+  // 要先再认证一次: 弹小窗问, 不当作没成 (见 useReauth)。其余几个不该在这几页出现, 或只说明服务端出了问题
   reauth_required: GENERIC,
   user_not_found: GENERIC,
   challenge_failed: GENERIC,
@@ -69,6 +69,8 @@ const BY_FLOW: Partial<Record<AccountFlow, Record<string, Rule>>> = {
   register: { method_not_allowed: { text: "registration_closed" } },
   // 设定码不对时分不出是登录名还是码不对, 所以不说在某一格下面
   setup: { invalid_code: { text: "invalid_setup_code" } },
+  changePassword: { invalid_credentials: { text: "wrong_current_password", field: "currentPassword" } },
+  reauth: { invalid_credentials: { text: "wrong_password", field: "password" } },
 };
 
 /** 新密码的问题 → 要用到的数 (没给就换成通用的一句, 免得说出「至少 位」) */

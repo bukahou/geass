@@ -7,12 +7,10 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/desk";
 import { Notice } from "@/components/desk/form";
+import { CHANGE_PASSWORD_HREF } from "@/components/shell/routes";
 import { signInPageHref } from "@/components/shell/signInPages";
 import { gateStyles as s } from "./GateWall";
 import type { PasswordOutcome } from "./usePasswordDone";
-
-/** 改密码的地方 */
-const CHANGE_PASSWORD_PAGE = "/me/profile";
 
 export function PasswordDonePanel({ signedIn, breached, next }: PasswordOutcome & { next: string }) {
   const t = useTranslations("auth");
@@ -25,7 +23,7 @@ export function PasswordDonePanel({ signedIn, breached, next }: PasswordOutcome 
       )}
       {signedIn ? (
         <>
-          <Button href={CHANGE_PASSWORD_PAGE} size="lg" block variant="pri">
+          <Button href={CHANGE_PASSWORD_HREF} size="lg" block variant="pri">
             {t("done.change")}
           </Button>
           <Button href={next} size="lg" block>

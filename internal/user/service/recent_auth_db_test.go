@@ -107,7 +107,7 @@ func TestGetSignIn(t *testing.T) {
 	}
 	t.Cleanup(func() { f.db.Exec("DELETE FROM identities WHERE subject = ?", f.tag) })
 	info, err := f.svc.GetSignIn(ctx, third.ID, "")
-	want := SignInInfo{Provider: "google", ProviderName: "Google", Email: f.tag + "@gmail.example", ReauthMethod: ReauthThirdParty}
+	want := SignInInfo{Provider: "google", ProviderName: "Google", Email: f.tag + "@gmail.example", ReauthMethod: ReauthThirdParty, ReauthWindow: 10 * time.Minute}
 	if err != nil || info != want {
 		t.Errorf("第三方账号: %+v %v", info, err)
 	}

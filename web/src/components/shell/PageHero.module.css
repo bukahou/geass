@@ -62,6 +62,8 @@
   font-weight: 900;
   letter-spacing: -0.04em;
   line-height: 1;
+  /* 折行时两行差不多长: 日文的长标题在手机上不会把最后一两个假名单独甩下去 */
+  text-wrap: balance;
   text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
 }
 .small .text h1 { font-size: clamp(40px, 4.4vw, 72px); }

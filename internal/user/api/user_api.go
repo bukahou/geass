@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -248,6 +249,7 @@ func (a *UserAPI) GetSignIn(ctx context.Context, req *connect.Request[userv1.Get
 		Local: info.Local, Provider: info.Provider, ProviderName: info.ProviderName, Email: info.Email,
 		CanChangePassword: info.CanChangePassword, CanChangeEmail: info.CanChangeEmail,
 		ReauthMethod: reauthMethods[info.ReauthMethod], ReauthValidUntil: timestampOrNil(info.ReauthValidUntil),
+		ReauthWindowSeconds: int64(info.ReauthWindow / time.Second),
 	}), nil
 }
 

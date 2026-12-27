@@ -4165,7 +4165,7 @@ components:
       description: '怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事'
     MySignIn:
       type: object
-      required: [authType, canChangePassword, canChangeEmail, reauthMethod, reauthValid]
+      required: [authType, canChangePassword, canChangeEmail, reauthMethod, reauthValid, reauthWindowSeconds]
       properties:
         authType: { $ref: '#/components/schemas/AuthType' }
         provider: { type: string, description: '第三方账号经哪个上游 (google); 本站账号没有这个字段' }
@@ -4176,6 +4176,7 @@ components:
         reauthMethod: { $ref: '#/components/schemas/ReauthMethod' }
         reauthValid: { type: boolean, description: '这条会话最近认证过, 改邮箱这类事现在不用再认证' }
         reauthValidUntil: { type: string, format: date-time, description: 'reauthValid 为 true 时, 到什么时候' }
+        reauthWindowSeconds: { type: integer, format: int64, description: 认证一次管多久 (秒), example: 600 }
     ReauthInput:
       type: object
       required: [password]

@@ -10,6 +10,13 @@ import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
 import { renewAccessToken, storedToken } from "./renewal";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** 这个请求发出时已经占着续期的锁 (withCrossTabLock), 只有换掉整套登录的那两个请求有 */
+    holdsRenewalLock?: boolean;
+  }
+}
+
 /**
  * Create base Axios instance
  */
@@ -73,7 +80,7 @@ axiosInstance.interceptors.response.use(
           ? originalRequest.headers.Authorization.replace("Bearer ", "")
           : null;
       // 没续成但登录还有效时这里直接抛出: 只有这次请求失败, 不登出
-      const newToken = await renewAccessToken(oldToken);
+      const newToken = await renewAccessToken(oldToken, originalRequest.holdsRenewalLock);
       if (newToken) {
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return axiosInstance(originalRequest);

@@ -517,6 +517,7 @@ message GetSignInResponse {
   bool can_change_email = 6;
   ReauthMethod reauth_method = 7;
   google.protobuf.Timestamp reauth_valid_until = 8;  // 没有 = 现在要先再认证一次
+  int64 reauth_window_seconds = 9;  // 认证一次管多久
 }
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)

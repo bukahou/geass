@@ -9,7 +9,7 @@ import { ApiError, apiErrorOf } from "@/api/core/error";
 import type { PasswordProblem } from "@/api/v2/generated/model";
 import { PASSWORD_PROBLEMS, REASONS, emptyField, explainFailure, waitLine, type AccountFailure, type AccountFlow } from "./failure";
 
-const FLOWS: AccountFlow[] = ["signIn", "register", "recovery", "setup"];
+const FLOWS: AccountFlow[] = ["signIn", "register", "recovery", "setup", "changePassword", "changeEmail", "reauth"];
 const HAN_ONLY = "后端的中文说明";
 
 const refused = (reason?: string, extra: { status?: number; problems?: PasswordProblem[]; wait?: number } = {}) =>
@@ -63,6 +63,7 @@ describe("没成功时怎么说", () => {
     expect([fieldOf("email_taken"), fieldOf("invalid_email")]).toEqual(["email", "email"]);
     expect([fieldOf("invalid_code"), fieldOf("password_rejected")]).toEqual(["code", "password"]);
     for (const reason of ["invalid_credentials", "throttled", "account_disabled", "delivery_unavailable"]) expect(fieldOf(reason, "signIn"), reason).toBeUndefined();
+    expect([fieldOf("invalid_credentials", "changePassword"), fieldOf("invalid_credentials", "reauth")]).toEqual(["currentPassword", "password"]);
     // 分不出是登录名还是设定码不对
     expect(fieldOf("invalid_code", "setup")).toBeUndefined();
   });
