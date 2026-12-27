@@ -628,7 +628,7 @@ func TestLocal_找回的全站名额单独算(t *testing.T) {
 func TestLocal_信发不出去要留痕(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
-	e.inbox.refuseAll()
+	e.inbox.makeTrouble(troubleRefuse)
 	forgot(e.device(1), *user.Email).expect(t, "申请找回", http.StatusNoContent, "")
 	e.drain()
 	if lines := e.logged("verification.send_failed"); len(lines) != 1 || !strings.Contains(lines[0], `"level":"WARN"`) || !strings.Contains(lines[0], `"reason":"recover_password"`) {

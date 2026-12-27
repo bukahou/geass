@@ -28,7 +28,7 @@ type Deps struct {
 	DB         *gorm.DB
 	AuthClient client.AuthClient
 
-	// Messages 投递信的; 文字与版式由这里套上 (见 mailer.LetterSender)
+	// Messages 投递信的; 文字与版式由这里套上 (见 mailer.LetterSender), 成没成也在这里记 (mailer.RecordingSender)。NoopMailer = 这个环境不发信
 	Messages localaccount.MessageSender
 	// MailContact 信里写的联系邮箱; MailHeaderImage 信头背景图的 https 地址。都可空
 	MailContact     string
@@ -133,10 +133,18 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 	}
 	records := service.NewLoginRecorder(repository.NewLoginRepository(d.DB), userRepo)
 
+	// 每寄一封信记一行成没成。这个环境不发信时不记: 那不是寄出
+	deliveries := repository.NewMailDeliveryRepository(d.DB)
+	_, silent := d.Messages.(*mailer.NoopMailer)
+	outgoing := d.Messages
+	if !silent {
+		outgoing = mailer.NewRecordingSender(d.Messages, deliveries)
+	}
+
 	// 本地账号的规则 (身份内核)
 	local, err := identitykernel.NewLocalAccounts(identitykernel.LocalConfig{
 		Store: repository.NewLocalAccountStore(d.DB), DB: pool, Revoker: repository.NewSessionRevoker(d.DB), Epochs: d.Epochs,
-		Messages: mailer.NewLetterSender(d.Messages, letters.NewComposer(letters.Options{
+		Messages: mailer.NewLetterSender(outgoing, letters.NewComposer(letters.Options{
 			SiteURL: d.FrontendBaseURL, Contact: d.MailContact, HeaderImage: d.MailHeaderImage,
 		})),
 		MailContact: d.MailContact, MailHourlyLimit: d.MailHourlyLimit, Admission: d.Admission,
@@ -181,9 +189,14 @@ func Register(ctx context.Context, mux *http.ServeMux, d Deps) (*Background, err
 		return nil, fmt.Errorf("装配账号管理失败: %w", err)
 	}
 
+	mail, err := service.NewMailReporter(deliveries, permRepo, d.PermCache, !silent)
+	if err != nil {
+		return nil, err
+	}
+
 	// API handler
 	mux.Handle(userv1connect.NewAuthServiceHandler(api.NewAuthAPI(authSvc)))
-	mux.Handle(userv1connect.NewUserServiceHandler(api.NewUserAPI(userSvc, accountAdmin)))
+	mux.Handle(userv1connect.NewUserServiceHandler(api.NewUserAPI(userSvc, accountAdmin, mail)))
 
 	background := &Background{local: local, records: records}
 	if d.SocialLogin == nil {

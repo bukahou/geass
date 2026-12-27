@@ -157,6 +157,8 @@ type Config struct {
 	RetentionSessions      time.Duration `env:"GEASS_USER_RETENTION_SESSIONS"      envDefault:"720h"`
 	// 登录历史用户在「登录记录」页看得到, 保留期单独定
 	RetentionLogins time.Duration `env:"GEASS_USER_RETENTION_LOGINS" envDefault:"4320h"`
+	// 寄信的记录: 后台说「近 7 天」寄出几封, 不能比那短
+	RetentionMail time.Duration `env:"GEASS_USER_RETENTION_MAIL" envDefault:"720h"`
 }
 
 // maxReuseGrace 重用宽限的上限: 再长就等于没有重放检测。
@@ -164,6 +166,9 @@ const maxReuseGrace = 2 * time.Minute
 
 // minRetention 是各表保留期的下限。
 const minRetention = 24 * time.Hour
+
+// minMailRetention 寄信记录的下限, 与后台看的天数相同 (service.MailReportWindow)。
+const minMailRetention = 7 * 24 * time.Hour
 
 func LoadConfig() (Config, error) {
 	cfg := Config{}
@@ -186,6 +191,9 @@ func LoadConfig() (Config, error) {
 		if keep < minRetention {
 			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
 		}
+	}
+	if cfg.RetentionMail < minMailRetention {
+		return cfg, fmt.Errorf("GEASS_USER_RETENTION_MAIL (%s) 短于 %s: 后台的「近 7 天」会数少", cfg.RetentionMail, minMailRetention)
 	}
 	if cfg.MailHourlyLimit <= 0 {
 		return cfg, fmt.Errorf("GEASS_USER_MAIL_HOURLY_LIMIT (%d) 必须大于 0", cfg.MailHourlyLimit)

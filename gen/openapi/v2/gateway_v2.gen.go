@@ -2190,6 +2190,35 @@ type AdminLoginResult string
 // AdminLowReason 为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
 type AdminLowReason string
 
+// AdminMailFailures defines model for AdminMailFailures.
+type AdminMailFailures struct {
+	Count      int64                  `json:"count"`
+	Latest     AdminUndeliveredLetter `json:"latest"`
+	WindowDays int32                  `json:"windowDays"`
+}
+
+// AdminMailReport defines model for AdminMailReport.
+type AdminMailReport struct {
+	// Enabled false = 这个环境不发信, 其余的数没有意义
+	Enabled bool `json:"enabled"`
+
+	// Failed 没寄出几封
+	Failed      int64     `json:"failed"`
+	GeneratedAt time.Time `json:"generatedAt"`
+
+	// LastSentAt 最近寄出的一封, 不限近几天。没有这个字段 = 保留着的记录里没有
+	LastSentAt *time.Time `json:"lastSentAt,omitempty"`
+
+	// RecentFailures 没寄出的最近几条, 新的在前。
+	RecentFailures []AdminUndeliveredLetter `json:"recentFailures"`
+
+	// Sent 寄出几封
+	Sent int64 `json:"sent"`
+
+	// WindowDays 看近几天
+	WindowDays int32 `json:"windowDays"`
+}
+
 // AdminMetadataField defines model for AdminMetadataField.
 type AdminMetadataField string
 
@@ -2343,6 +2372,9 @@ type AdminOverview struct {
 	GeneratedAt  time.Time           `json:"generatedAt"`
 	Library      AdminLibrarySummary `json:"library"`
 	LibraryTypes AdminLibraryTypes   `json:"libraryTypes"`
+
+	// MailFailures 近几天没寄出的信。没有这个字段 = 都寄出了, 或这个环境不发信
+	MailFailures *AdminMailFailures `json:"mailFailures,omitempty"`
 
 	// Quality 画质上还没处理的 (码率线用默认值)。
 	Quality AdminQualityTodo `json:"quality"`
@@ -2841,6 +2873,17 @@ type AdminTypeCount struct {
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
+}
+
+// AdminUndeliveredLetter defines model for AdminUndeliveredLetter.
+type AdminUndeliveredLetter struct {
+	At time.Time `json:"at"`
+
+	// Letter 哪种信
+	Letter string `json:"letter"`
+
+	// Reason 没寄出的原因大类
+	Reason string `json:"reason"`
 }
 
 // AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
@@ -7208,6 +7251,9 @@ type ServerInterface interface {
 	// 后台登录记录页
 	// (GET /api/v2/admin/logins)
 	ListAdminLogins(w http.ResponseWriter, r *http.Request, params ListAdminLoginsParams)
+	// 后台运维页的发信
+	// (GET /api/v2/admin/mail)
+	GetAdminMail(w http.ResponseWriter, r *http.Request)
 	// 后台的操作记录
 	// (GET /api/v2/admin/operations)
 	ListAdminOperations(w http.ResponseWriter, r *http.Request, params ListAdminOperationsParams)
@@ -7938,6 +7984,26 @@ func (siw *ServerInterfaceWrapper) ListAdminLogins(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminLogins(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminMail operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminMail(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminMail(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12452,6 +12518,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/accounts/{userId}", wrapper.ReleaseAdminAccountLockout)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/addresses/{ip}", wrapper.ReleaseAdminAddressLockout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/logins", wrapper.ListAdminLogins)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/mail", wrapper.GetAdminMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations", wrapper.ListAdminOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations/{operationId}", wrapper.GetAdminOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/overview", wrapper.GetAdminOverview)
@@ -13402,6 +13469,58 @@ type ListAdminLoginsdefaultJSONResponse struct {
 }
 
 func (response ListAdminLoginsdefaultJSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMailRequestObject struct {
+}
+
+type GetAdminMailResponseObject interface {
+	VisitGetAdminMailResponse(w http.ResponseWriter) error
+}
+
+type GetAdminMail200JSONResponse AdminMailReport
+
+func (response GetAdminMail200JSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMail403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminMail403JSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminMaildefaultJSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -18316,6 +18435,9 @@ type StrictServerInterface interface {
 	// 后台登录记录页
 	// (GET /api/v2/admin/logins)
 	ListAdminLogins(ctx context.Context, request ListAdminLoginsRequestObject) (ListAdminLoginsResponseObject, error)
+	// 后台运维页的发信
+	// (GET /api/v2/admin/mail)
+	GetAdminMail(ctx context.Context, request GetAdminMailRequestObject) (GetAdminMailResponseObject, error)
 	// 后台的操作记录
 	// (GET /api/v2/admin/operations)
 	ListAdminOperations(ctx context.Context, request ListAdminOperationsRequestObject) (ListAdminOperationsResponseObject, error)
@@ -18966,6 +19088,30 @@ func (sh *strictHandler) ListAdminLogins(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminLoginsResponseObject); ok {
 		if err := validResponse.VisitListAdminLoginsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminMail operation middleware
+func (sh *strictHandler) GetAdminMail(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminMailRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminMail(ctx, request.(GetAdminMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminMailResponseObject); ok {
+		if err := validResponse.VisitGetAdminMailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

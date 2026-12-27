@@ -94,6 +94,12 @@ func TestVerificationLoginFailureRetention(t *testing.T) {
 		t.Fatalf("登录历史应删 1 行, 实际 %d (%v)", n, err)
 	}
 
+	createTestTable(t, db, "test_mail_retention", "sent_at DATETIME NOT NULL")
+	db.Exec("INSERT INTO test_mail_retention (sent_at) VALUES (?), (?)", now.Add(-31*24*time.Hour), now.Add(-29*24*time.Hour))
+	if n, err := MailDeliveryRetention("test_mail_retention").Purge(ctx, db, cutoff); err != nil || n != 1 {
+		t.Fatalf("寄信记录应删 1 行, 实际 %d (%v)", n, err)
+	}
+
 	createTestTable(t, db, "test_failures_retention", "last_fail_at DATETIME NOT NULL")
 	db.Exec("INSERT INTO test_failures_retention (last_fail_at) VALUES (?), (?)", now.Add(-31*24*time.Hour), now)
 	if n, err := FailureRetention("test_failures_retention").Purge(ctx, db, cutoff); err != nil || n != 1 {

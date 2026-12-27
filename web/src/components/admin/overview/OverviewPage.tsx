@@ -53,7 +53,7 @@ export function OverviewPage() {
               </div>
             </div>
           </ChartPanel>
-          <TodoPanel className={grid.c4} quality={data.quality} gaps={data.gaps} failedLogins={data.failedLogins} />
+          <TodoPanel className={grid.c4} quality={data.quality} gaps={data.gaps} failedLogins={data.failedLogins} mailFailures={data.mailFailures} />
           <Panel
             className={grid.c5}
             title="最近观看"

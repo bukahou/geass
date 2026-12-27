@@ -2,6 +2,7 @@ package api
 
 import (
 	"strconv"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -91,6 +92,17 @@ func setupCodeToProto(c *service.SetupCode) *userv1.SetupCode {
 		return nil
 	}
 	return &userv1.SetupCode{Username: c.Username, Code: c.Code, ExpiresAt: timestampOrNil(c.ExpiresAt)}
+}
+
+func mailReportToProto(r service.MailReport) *userv1.GetMailReportResponse {
+	out := &userv1.GetMailReportResponse{
+		Enabled: r.Enabled, WindowDays: int32(service.MailReportWindow / (24 * time.Hour)), Sent: r.Sent, Failed: r.Failed,
+		LastSentAt: timestampOrNil(r.LastSentAt), GeneratedAt: timestampOrNil(r.GeneratedAt),
+	}
+	for _, f := range r.RecentFailures {
+		out.RecentFailures = append(out.RecentFailures, &userv1.UndeliveredLetter{At: timestampOrNil(f.At), Letter: f.Letter, Reason: f.Reason})
+	}
+	return out
 }
 
 func lockoutsToProto(l service.Lockouts) *userv1.ListLockoutsResponse {

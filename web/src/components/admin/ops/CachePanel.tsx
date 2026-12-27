@@ -99,9 +99,9 @@ export function CachePanel({ report: { generatedAt, state, groups, uncachedTypes
   );
 }
 
-export function CacheServicePanel({ report: { state, totalEntries, hitPercent }, className }: { report: AdminCacheReport; className: string }) {
+export function CacheServicePanel({ report: { state, totalEntries, hitPercent } }: { report: AdminCacheReport }) {
   return (
-    <Panel title="缓存服务" className={className}>
+    <Panel title="缓存服务">
       <dl className={s.facts}>
         <div>
           <dt>状态</dt>

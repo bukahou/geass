@@ -183,7 +183,7 @@ paths:
               $ref: '#/components/schemas/SendRegisterCodeInput'
       responses:
         '204':
-          description: 已发送 (无响应体)
+          description: 已受理 (无响应体)。信在回答之后才寄, 没寄出也是 204; 没寄出的在后台「运维」看得到
         '400':
           description: 用户名或邮箱不合规则 (reason = invalid_username / invalid_email)
           content:
@@ -296,7 +296,7 @@ paths:
               $ref: '#/components/schemas/ForgotPasswordInput'
       responses:
         '204':
-          description: 已处理 (无响应体; 不暴露邮箱是否存在)
+          description: 已受理 (无响应体; 不暴露邮箱是否存在)。信在回答之后才寄, 没寄出也是 204; 没寄出的在后台「运维」看得到
         '429':
           description: '发得太多 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
 
@@ -312,7 +312,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         default:
-          description: 其它失败。现在发不出邮件时是 503, reason = delivery_unavailable
+          description: 其它失败
           content:
             application/json:
               schema:
@@ -2634,7 +2634,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/StartEmailChangeInput' }
       responses:
-        '204': { description: 已发送 }
+        '204': { description: '已受理。信在回答之后才寄, 没寄出也是 204; 没寄出的在后台「运维」看得到' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -2788,7 +2788,7 @@ paths:
       operationId: getAdminOverview
       tags: [admin]
       summary: 后台总览页
-      description: ⇒ admin.GetOverview。
+      description: ⇒ admin.GetOverview + user.ListLockouts + user.GetMailReport。
       responses:
         '200':
           description: OK
@@ -3599,6 +3599,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdminCachePurged' }
         '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/mail:
+    get:
+      operationId: getAdminMail
+      tags: [admin]
+      summary: 后台运维页的发信
+      description: ⇒ user.GetMailReport。「寄出」= 发信服务器收下了, 不等于对方收到。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMailReport' }
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -6648,6 +6663,34 @@ components:
         totalEntries: { type: integer, format: int64, description: 主站的缓存一共几条。没有这个字段 = 不知道 }
         hitPercent: { type: integer, format: int32, description: 整个缓存服务的命中率 (登录与权限也在用它)。没有这个字段 = 不知道 }
         ttlHours: { type: integer, format: int32, description: 不清的话最多多久自动过期 }
+    AdminMailReport:
+      type: object
+      required: [generatedAt, enabled, windowDays, sent, failed, recentFailures]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        enabled: { type: boolean, description: 'false = 这个环境不发信, 其余的数没有意义' }
+        windowDays: { type: integer, format: int32, description: 看近几天 }
+        sent: { type: integer, format: int64, description: 寄出几封 }
+        failed: { type: integer, format: int64, description: 没寄出几封 }
+        lastSentAt: { type: string, format: date-time, description: '最近寄出的一封, 不限近几天。没有这个字段 = 保留着的记录里没有' }
+        recentFailures:
+          type: array
+          description: 没寄出的最近几条, 新的在前。
+          items: { $ref: '#/components/schemas/AdminUndeliveredLetter' }
+    AdminUndeliveredLetter:
+      type: object
+      required: [at, letter, reason]
+      properties:
+        at: { type: string, format: date-time }
+        letter: { type: string, description: 哪种信, example: 注册的验证码 }
+        reason: { type: string, description: 没寄出的原因大类, example: 连不上发信服务器 }
+    AdminMailFailures:
+      type: object
+      required: [windowDays, count, latest]
+      properties:
+        windowDays: { type: integer, format: int32 }
+        count: { type: integer, format: int64 }
+        latest: { $ref: '#/components/schemas/AdminUndeliveredLetter' }
     AdminCachePurged:
       type: object
       required: [deleted, recorded]
@@ -6744,6 +6787,9 @@ components:
           description: 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。
           items: { $ref: '#/components/schemas/AdminMetadataGap' }
         failedLogins: { $ref: '#/components/schemas/AdminFailedLogins' }
+        mailFailures:
+          description: 近几天没寄出的信。没有这个字段 = 都寄出了, 或这个环境不发信
+          allOf: [{ $ref: '#/components/schemas/AdminMailFailures' }]
         recentWatches:
           type: array
           items: { $ref: '#/components/schemas/AdminWatchedWork' }

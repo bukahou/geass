@@ -149,6 +149,9 @@ const (
 	// UserServiceReleaseLockoutProcedure is the fully-qualified name of the UserService's
 	// ReleaseLockout RPC.
 	UserServiceReleaseLockoutProcedure = "/user.v1.UserService/ReleaseLockout"
+	// UserServiceGetMailReportProcedure is the fully-qualified name of the UserService's GetMailReport
+	// RPC.
+	UserServiceGetMailReportProcedure = "/user.v1.UserService/GetMailReport"
 )
 
 // AuthServiceClient is a client for the user.v1.AuthService service.
@@ -483,6 +486,8 @@ type UserServiceClient interface {
 	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
 	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
 	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
+	// GetMailReport 近几天寄出几封信、没寄出几封 (后台的运维页与总览)。只有管理员能调。
+	GetMailReport(context.Context, *connect.Request[v1.GetMailReportRequest]) (*connect.Response[v1.GetMailReportResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the user.v1.UserService service. By default, it uses
@@ -658,6 +663,12 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("ReleaseLockout")),
 			connect.WithClientOptions(opts...),
 		),
+		getMailReport: connect.NewClient[v1.GetMailReportRequest, v1.GetMailReportResponse](
+			httpClient,
+			baseURL+UserServiceGetMailReportProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetMailReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -690,6 +701,7 @@ type userServiceClient struct {
 	listLoginAttempts    *connect.Client[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse]
 	listLockouts         *connect.Client[v1.ListLockoutsRequest, v1.ListLockoutsResponse]
 	releaseLockout       *connect.Client[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse]
+	getMailReport        *connect.Client[v1.GetMailReportRequest, v1.GetMailReportResponse]
 }
 
 // GetInfo calls user.v1.UserService.GetInfo.
@@ -827,6 +839,11 @@ func (c *userServiceClient) ReleaseLockout(ctx context.Context, req *connect.Req
 	return c.releaseLockout.CallUnary(ctx, req)
 }
 
+// GetMailReport calls user.v1.UserService.GetMailReport.
+func (c *userServiceClient) GetMailReport(ctx context.Context, req *connect.Request[v1.GetMailReportRequest]) (*connect.Response[v1.GetMailReportResponse], error) {
+	return c.getMailReport.CallUnary(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the user.v1.UserService service.
 type UserServiceHandler interface {
 	// ====== 基础信息 (4) ======
@@ -875,6 +892,8 @@ type UserServiceHandler interface {
 	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
 	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
 	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
+	// GetMailReport 近几天寄出几封信、没寄出几封 (后台的运维页与总览)。只有管理员能调。
+	GetMailReport(context.Context, *connect.Request[v1.GetMailReportRequest]) (*connect.Response[v1.GetMailReportResponse], error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1046,6 +1065,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("ReleaseLockout")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceGetMailReportHandler := connect.NewUnaryHandler(
+		UserServiceGetMailReportProcedure,
+		svc.GetMailReport,
+		connect.WithSchema(userServiceMethods.ByName("GetMailReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/user.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceGetInfoProcedure:
@@ -1102,6 +1127,8 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceListLockoutsHandler.ServeHTTP(w, r)
 		case UserServiceReleaseLockoutProcedure:
 			userServiceReleaseLockoutHandler.ServeHTTP(w, r)
+		case UserServiceGetMailReportProcedure:
+			userServiceGetMailReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1217,4 +1244,8 @@ func (UnimplementedUserServiceHandler) ListLockouts(context.Context, *connect.Re
 
 func (UnimplementedUserServiceHandler) ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ReleaseLockout is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetMailReport(context.Context, *connect.Request[v1.GetMailReportRequest]) (*connect.Response[v1.GetMailReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.GetMailReport is not implemented"))
 }

@@ -78,7 +78,7 @@ func fromGateway[T any](msg *T) *connect.Request[T] {
 // 漏传来源地址不会报错: 按来源的锁定悄悄失效。
 func TestRequestOrigin_取请求体转交的(t *testing.T) {
 	spy := &originSpy{}
-	auth, user, ctx := NewAuthAPI(spy), NewUserAPI(spy, nil), context.Background()
+	auth, user, ctx := NewAuthAPI(spy), NewUserAPI(spy, nil, nil), context.Background()
 	onlySource := service.RequestOrigin{Address: browserIP}
 	mails := service.RequestOrigin{Address: browserIP, AcceptLanguage: browserL}
 	device := service.RequestOrigin{Address: browserIP, UserAgent: browserUA}

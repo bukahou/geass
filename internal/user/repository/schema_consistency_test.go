@@ -90,6 +90,7 @@ func TestModelTagsMatchSchema(t *testing.T) {
 		{"Permission", "user_permissions", reflect.TypeOf(model.Permission{})},
 		{"LoginRecord", "user_logins", reflect.TypeOf(model.LoginRecord{})},
 		{"Identity", "identities", reflect.TypeOf(model.Identity{})},
+		{"MailDelivery", "mail_deliveries", reflect.TypeOf(model.MailDelivery{})},
 	}
 
 	for _, m := range models {

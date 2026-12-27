@@ -77,6 +77,8 @@ type socialOptions struct {
 	kernelOff bool
 	// bareConfig user 服务没配前端地址与根密钥
 	bareConfig bool
+	// silent user 服务不发信
+	silent bool
 
 	// 以下给本地账号的往返测试用 (local_account_harness_test.go); 不给时用替身, 或与没配相同
 	signer     userclient.AuthClient      // 签令牌; 不给 = stubSigner
@@ -138,7 +140,7 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 	if opts.signer != nil {
 		deps.AuthClient = opts.signer
 	}
-	if opts.messages != nil {
+	if opts.messages != nil && !opts.silent {
 		deps.Messages = opts.messages
 	}
 	if opts.userDB != nil {

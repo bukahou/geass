@@ -88,6 +88,11 @@ func SessionRetention(table string) RetentionRule {
 	return RetentionRule{Name: "失效会话", Table: table, Where: "(is_valid = 0 AND last_active_at < ?) OR expires_at < ?"}
 }
 
+// MailDeliveryRetention 寄信的记录: 寄的时刻早于 cutoff 的行。
+func MailDeliveryRetention(table string) RetentionRule {
+	return RetentionRule{Name: "寄信记录", Table: table, Where: "sent_at < ?"}
+}
+
 // LoginRetention 登录历史: 登录时间早于 cutoff 的行 (用户在登录记录页看得到, 保留期单独配置)。
 func LoginRetention(table string) RetentionRule {
 	return RetentionRule{Name: "登录历史", Table: table, Where: "login_time < ?"}
