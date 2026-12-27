@@ -67,14 +67,14 @@
     }
   },
   "auth": {
-    "akasha": "第三方账号登录",
+    "google": "使用 Google 账号登录",
     "callback": {
       "working": "正在完成登录…",
       "backToLogin": "回到登录页",
       "errors": {
         "cancelled": "登录已取消",
         "state": "登录没成功，请关闭这个窗口再试一次",
-        "upstream": "第三方登录服务暂时不可用，请稍后重试",
+        "upstream": "Google 登录暂时不可用，请稍后重试",
         "banned": "账号已停用",
         "not_admitted": "现在不开放注册",
         "application": "登录处理失败，请稍后重试",
