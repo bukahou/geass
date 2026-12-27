@@ -82,6 +82,8 @@
 }
 
 /* ── 左字右表单 (GatePage) ── */
+/* 登录过的人打开登录、注册: 登录态读回来之前先不画, 读回来就送走了 */
+:global(html[data-member]) .guestsOnly { visibility: hidden; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: center; gap: 40px clamp(40px, 6vw, 120px); }
 .words h1 { font-size: clamp(40px, 4.6vw, 76px); text-wrap: balance; white-space: pre-line; }
 .words h1:focus { outline: 0; }
