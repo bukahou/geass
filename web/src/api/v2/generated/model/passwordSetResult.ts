@@ -11,7 +11,7 @@ import type { AuthResult } from './authResult';
 
 /**
  * 新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
- * session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+ * session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。改密之后没有它: 这台也要重新登录。
  */
 export interface PasswordSetResult {
   session?: AuthResult;

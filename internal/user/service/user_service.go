@@ -74,7 +74,7 @@ type UserService interface {
 	RevokeOtherSessions(ctx context.Context, userID binuuid.ID, currentSessionID string) (int, error)
 
 	// 口令与邮箱 (规则在身份内核, 见 credentials.go)
-	ChangePassword(ctx context.Context, input PasswordChangeInput) (CredentialChange, error)
+	ChangePassword(ctx context.Context, input PasswordChangeInput) (PasswordChanged, error)
 	RequestEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, newEmail string) error
 	ConfirmEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, code string) (EmailChange, error)
 	ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error

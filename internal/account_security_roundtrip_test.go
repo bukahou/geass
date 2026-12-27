@@ -71,7 +71,7 @@ func TestDevice_别人锁住账号时登录过的设备照样登得进(t *testin
 	home.login(user.Username, goodPassword).expect(t, "自己输错太多", http.StatusTooManyRequests, "throttled")
 }
 
-// 换了密码之后, 之前签的凭据一律不认; 换密码的这一台当场拿到新的。改密与找回都是。
+// 换了密码之后, 之前签的凭据一律不认; 换密码的这一台当场拿到新的 —— 改密之后它也要重新登录, 账号被别人锁着时照样登得进。改密与找回都是。
 func TestDevice_换密码之后旧凭据作废(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
@@ -80,7 +80,11 @@ func TestDevice_换密码之后旧凭据作废(t *testing.T) {
 	// 账号锁着, 登录过的设备照样改得了密码、做得了近期认证
 	home.reauth(goodPassword).expect(t, "锁着时再认证", http.StatusOK, "")
 	waitPastSecond()
+	old := home.credentials
 	home.changePassword(goodPassword, "first new password").expect(t, "锁着时改密", http.StatusOK, "")
+	if home.credentials == old || home.credentials == "" {
+		t.Error("改密之后没有换成新的设备凭据: 这台会变成没登录过的")
+	}
 	e.inbox.next() // 改密的通知
 	laptop.login(user.Username, "first new password").expect(t, "改密之前登录过的另一台", http.StatusTooManyRequests, "throttled")
 	home.mustLogin(user.Username, "first new password")
@@ -242,7 +246,7 @@ func TestRecovery_凭链接(t *testing.T) {
 	}
 }
 
-// ⭐ 改密、改邮箱、找回之后, 另一个标签页恰好拿着旧令牌去续期 (含更早换下的那一把): 只是它自己被拒, 不连累刚换上的。
+// ⭐ 改密再登录、改邮箱、找回之后, 另一个标签页恰好拿着旧令牌去续期 (含更早换下的那一把): 只是它自己被拒, 不连累新的登录。
 func TestSession_另一个标签页拿旧令牌续期不连累新的(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
@@ -266,7 +270,8 @@ func TestSession_另一个标签页拿旧令牌续期不连累新的(t *testing.
 		stale = append(stale, d.signedInTokens.refresh)
 	}
 	d.changePassword(goodPassword, "first new password").expect(t, "改密", http.StatusOK, "")
-	late("改密之后")
+	d.mustLogin(user.Username, "first new password")
+	late("改密再登录之后")
 	e.inbox.next()
 
 	d.startEmailChange(e.email("next")).expect(t, "改邮箱", http.StatusNoContent, "")

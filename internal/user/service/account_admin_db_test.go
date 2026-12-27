@@ -81,7 +81,7 @@ func newAccountFixture(t *testing.T, db *gorm.DB) *accountFixture {
 		t.Fatal(err)
 	}
 	f := &accountFixture{t: t, db: db, guard: guard, epoch: &memEpochs{at: map[string]time.Time{}}, cache: newMemPermCache()}
-	kernel, counters := testKernel(t, db, f.epoch)
+	kernel, counters, _ := testKernel(t, db, f.epoch)
 	recent, err := NewRecentAuth(repository.NewSessionRepository(db), kernel.Policy())
 	if err != nil {
 		t.Fatal(err)

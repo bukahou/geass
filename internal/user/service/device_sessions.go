@@ -17,7 +17,7 @@ import (
 	"github.com/bukahou/gokit/localauth"
 )
 
-// DeviceSessions 给一台设备建会话、签访问令牌。登录 (口令与第三方)、改口令与改邮箱之后给当前设备换新会话都走它 ——
+// DeviceSessions 给一台设备建会话、签访问令牌。登录 (口令与第三方)、改邮箱之后给当前设备换新会话都走它 ——
 // 两种账号同一套会话。
 type DeviceSessions struct {
 	guard  *localauth.SessionGuard
@@ -43,7 +43,7 @@ type StartedSession struct {
 	AccessExpiresAt  time.Time
 }
 
-// Start 给 userID 建一条会话。origin 是这次认证的来历, 记在会话行里; reissueAt 只有改口令、改邮箱之后才给 (内核返回的重签时刻),
+// Start 给 userID 建一条会话。origin 是这次认证的来历, 记在会话行里; reissueAt 只有改邮箱之后才给 (内核返回的重签时刻),
 // 别处给零值。来源地址与设备名从 ctx 里取 (RequestOrigin)。
 //
 // 调用前必须已经确认: 用户存在、身份可信。账号现在能不能登录在这里再看一次, 不能的返回 ErrUserBanned; 口令登录的 (origin.Password)

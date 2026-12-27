@@ -55,12 +55,29 @@ func testSignIns(t *testing.T, devices *DeviceSessions, users repository.UserRep
 	return signIns
 }
 
-type nopMessages struct{}
+// testMails 收下测试内核发的信里的验证码。
+type testMails struct{ codes chan string }
 
-func (nopMessages) SendMessage(context.Context, messages.Message) error { return nil }
+func (m testMails) SendMessage(_ context.Context, letter messages.Message) error {
+	if letter.Code != "" {
+		m.codes <- letter.Code
+	}
+	return nil
+}
 
-// testKernel 连真表的身份内核 (规则与策略是内核的缺省), 与它用的计数存储。
-func testKernel(t *testing.T, db *gorm.DB, epochs localaccount.EpochStore, clock ...func() time.Time) (*localaccount.Accounts, localaccount.CounterStore) {
+func (m testMails) nextCode(t *testing.T) string {
+	t.Helper()
+	select {
+	case code := <-m.codes:
+		return code
+	case <-time.After(5 * time.Second):
+		t.Fatal("没有等到带验证码的信")
+		return ""
+	}
+}
+
+// testKernel 连真表的身份内核 (规则与策略是内核的缺省), 它用的计数存储, 与它发的信。
+func testKernel(t *testing.T, db *gorm.DB, epochs localaccount.EpochStore, clock ...func() time.Time) (*localaccount.Accounts, localaccount.CounterStore, testMails) {
 	t.Helper()
 	pool, err := db.DB()
 	if err != nil {
@@ -74,7 +91,7 @@ func testKernel(t *testing.T, db *gorm.DB, epochs localaccount.EpochStore, clock
 	if err != nil {
 		t.Fatal(err)
 	}
-	users := repository.NewLocalAccountStore(db)
+	users, mails := repository.NewLocalAccountStore(db), testMails{make(chan string, 100)}
 	var now func() time.Time // nil = 真的时钟
 	if len(clock) > 0 {
 		now = clock[0]
@@ -84,7 +101,7 @@ func testKernel(t *testing.T, db *gorm.DB, epochs localaccount.EpochStore, clock
 		Users: users, Identifiers: users, Creator: users, Passwords: users,
 		Flows: store, LoginCounters: store, SendCounters: store, Codes: store, LongCodes: store,
 		Revoker: repository.NewSessionRevoker(db), Epochs: epochs,
-		Messages: nopMessages{}, Templates: templates, DefaultLocale: "en",
+		Messages: mails, Templates: templates, DefaultLocale: "en",
 		Policy: localaccount.Policy{
 			Identifiers:      []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
 			UsernameRequired: true, Registration: localaccount.RegistrationOpen,
@@ -96,5 +113,5 @@ func testKernel(t *testing.T, db *gorm.DB, epochs localaccount.EpochStore, clock
 	if err != nil {
 		t.Fatal(err)
 	}
-	return accounts, store
+	return accounts, store, mails
 }

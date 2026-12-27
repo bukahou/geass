@@ -2603,7 +2603,7 @@ paths:
       tags: [me]
       summary: 改密码
       description: |
-        ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备换一条新的 (session): 马上换掉手里旧的那一对令牌, 旧的再用就是 401。
+        ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备也是: 回答里没有 session, signInAgain 恒为 true。丢掉手里的令牌, 去登录页用新密码登录。
         原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
       requestBody:
         required: true
@@ -3927,7 +3927,7 @@ components:
       type: object
       description: '新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
 
-        session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。
+        session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。改密之后没有它: 这台也要重新登录。
 
         '
       required:

@@ -92,7 +92,7 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 		return nil, err
 	}
 	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
-		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
+		Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
 	})
 	out, err := a.svc.ChangePassword(ctx, service.PasswordChangeInput{
 		UserID: userID, Current: req.Msg.GetOldPassword(), New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
@@ -100,9 +100,9 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
-	set := passwordSetToProto(service.PasswordSet{Advice: out.Advice, Login: out.Login})
+	set := passwordSetToProto(service.PasswordSet{Advice: out.Advice})
 	return connect.NewResponse(&userv1.UpdatePasswordResponse{
-		RevokedSessions: int32(out.RevokedSessions), Session: set.GetSession(),
+		RevokedSessions: int32(out.RevokedSessions), DeviceCredentials: string(out.Device),
 		PasswordBreached: set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
 	}), nil
 }

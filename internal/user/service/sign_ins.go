@@ -107,7 +107,7 @@ func (s *SignIns) FinishAfterPassword(ctx context.Context, step *localaccount.St
 // credentialSettleTime 口令或邮箱已经改了之后, 给当前设备建会话最多用多久。
 const credentialSettleTime = 10 * time.Second
 
-// Restart 改口令、改邮箱之后给当前设备换一条新会话 (原来的已经全部踢掉)。不是一次登录, 不记登录记录。
+// Restart 改邮箱之后给当前设备换一条新会话 (原来的已经全部踢掉)。不是一次登录, 不记登录记录。
 // nil = 没换成: 该改的已经改了, 所以不算失败, 但要重新登录。
 func (s *SignIns) Restart(ctx context.Context, userID binuuid.ID, origin repository.SessionOrigin, reissueAt time.Time) *LoginResult {
 	// ⭐ 脱离取消的 ctx: 会话已经全踢掉了, 客户端这时断开也要把这一步做完

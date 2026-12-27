@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -26,32 +27,29 @@ func (f *localFixture) liveSessions(u *model.User) (n int64) {
 // 不收回的话, 拿着旧口令的人留下一条一直能续期的登录。
 func TestLogin_核对之后口令换掉了就不算登录(t *testing.T) {
 	f, ctx := newLocalFixture(t), context.Background()
-	for name, tc := range map[string]struct {
-		meanwhile func(u *model.User)
-		left      int64 // 之后还登录着的: 换口令的那台设备自己的新会话
-	}{
-		"本人改了口令": {func(u *model.User) {
-			if out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: nextPassword}); err != nil || out.Login == nil {
+	for name, meanwhile := range map[string]func(u *model.User){
+		"本人改了口令": func(u *model.User) {
+			if out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: nextPassword}); err != nil {
 				t.Fatalf("改口令: %+v %v", out, err)
 			}
-		}, 1},
-		"管理员去掉了口令": {func(u *model.User) {
+		},
+		"管理员去掉了口令": func(u *model.User) {
 			if _, err := f.kernel.Admin.IssueSetupCode(ctx, localaccount.SetupRequest{
 				UserID: account.UserID(u.ID.String()), Reason: localaccount.SetupReset, Delivery: localaccount.SetupReturn, RevokeNow: true,
 			}); err != nil {
 				t.Fatal(err)
 			}
-		}, 0},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			u := f.account("race"+string(rune('a'+tc.left)), nil)
-			f.beforeSession = func() { tc.meanwhile(u) }
+			u := f.account(fmt.Sprintf("race%d", len(name)), nil)
+			f.beforeSession = func() { meanwhile(u) }
 			out, err := f.auth.Login(ctx, LoginInput{Identifier: u.Username, Password: knownPassword})
 			if localaccount.CodeOf(err) != localaccount.CodeInvalidCredentials || out != nil {
 				t.Errorf("应与口令不对同一个回答, 得到 %+v %v", out, err)
 			}
-			if live := f.liveSessions(u); live != tc.left {
-				t.Errorf("还留着 %d 条登录, 应是 %d", live, tc.left)
+			if live := f.liveSessions(u); live != 0 {
+				t.Errorf("还留着 %d 条登录", live)
 			}
 		})
 	}

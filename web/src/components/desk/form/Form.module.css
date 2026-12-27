@@ -61,6 +61,7 @@
   color: var(--tx);
 }
 .warn { background: color-mix(in srgb, var(--autumn) 16%, transparent); }
+.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .notice b { font-weight: 700; }
 
 .link {

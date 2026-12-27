@@ -35,20 +35,19 @@ func (h *Handler) Reauthenticate(ctx context.Context, req api.ReauthenticateRequ
 	return api.Reauthenticate200JSONResponse(api.ReauthResult{ValidUntil: resp.Msg.GetValidUntil().AsTime()}), nil
 }
 
-// ChangeMyPassword POST /api/v2/me/password
+// ChangeMyPassword POST /api/v2/me/password —— 全部设备退出, 当前这台也是。
 func (h *Handler) ChangeMyPassword(ctx context.Context, req api.ChangeMyPasswordRequestObject) (api.ChangeMyPasswordResponseObject, error) {
 	resp, err := h.user.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
 		OldPassword: req.Body.CurrentPassword, NewPassword: req.Body.NewPassword,
-		ClientIp: clientsource.AddressFrom(ctx), UserAgent: shared.UserAgentFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx),
-		DeviceCredentials: devicecookie.Held(ctx),
+		ClientIp: clientsource.AddressFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx), DeviceCredentials: devicecookie.Held(ctx),
 	}))
 	if err != nil {
 		return nil, err
 	}
-	devicecookie.Store(ctx, resp.Msg.GetSession().GetDeviceCredentials())
-	session := toSession(resp.Msg.GetSession())
+	// 这台也退出了, 但它还是登录过的设备
+	devicecookie.Store(ctx, resp.Msg.GetDeviceCredentials())
 	out := api.PasswordSetResult{
-		Session: session, SignInAgain: session == nil,
+		SignInAgain:      true,
 		PasswordBreached: resp.Msg.GetPasswordBreached(), BreachChecked: resp.Msg.GetBreachChecked(),
 	}
 	if n := resp.Msg.GetBreachCount(); n > 0 {

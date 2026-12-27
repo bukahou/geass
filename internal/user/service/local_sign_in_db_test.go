@@ -29,6 +29,7 @@ type localFixture struct {
 	svc    UserService
 	kernel *localaccount.Accounts
 	recent *RecentAuth
+	mails  testMails
 	tag    string
 	// beforeSession 下一条会话写进库之前插进来做的事, 只做一次
 	beforeSession func()
@@ -61,7 +62,7 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	kernel, _ := testKernel(t, db, epochs, clock...)
+	kernel, _, mails := testKernel(t, db, epochs, clock...)
 	devices := testDevices(t, guard, users, tokens)
 	records := NewLoginRecorder(repository.NewLoginRepository(db), users)
 	signIns, identities := testSignIns(t, devices, users, perms, records), repository.NewIdentityRepository(db)
@@ -85,7 +86,7 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.users, f.auth, f.svc, f.kernel, f.recent = users, auth, svc, kernel, recent
+	f.users, f.auth, f.svc, f.kernel, f.recent, f.mails = users, auth, svc, kernel, recent, mails
 	t.Cleanup(func() {
 		records.Wait(context.Background())
 		like := f.tag + "%"
@@ -134,14 +135,18 @@ func TestLogin_只有正常状态能登录(t *testing.T) {
 	}
 }
 
-// 改密把吊销纪元推到了下一秒。给当前设备重签时恰好读不到纪元, 也要签在它之后 (靠内核交回的重签时刻), 否则一出来就失效。
-func TestChangePassword_读不到纪元时当前设备照样能用(t *testing.T) {
+// 改邮箱把吊销纪元推到了下一秒。给当前设备重签时恰好读不到纪元, 也要签在它之后 (靠内核交回的重签时刻), 否则一出来就失效。
+func TestConfirmEmailChange_读不到纪元时当前设备照样能用(t *testing.T) {
 	epochs, signer := &memEpochs{at: map[string]time.Time{}}, &recordingSigner{}
 	f, ctx := newLocalFixtureWith(t, epochs, newTestTokens(t, signer, epochsAt{err: errStorageDown})), context.Background()
 	u := f.account("owner", nil)
-	out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: "another good password"})
+	session := f.signIn(u)
+	if err := f.svc.RequestEmailChange(ctx, u.ID, session, f.tag+"next@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := f.svc.ConfirmEmailChange(ctx, u.ID, session, f.mails.nextCode(t))
 	if err != nil || out.Login == nil {
-		t.Fatalf("改密: %+v %v", out, err)
+		t.Fatalf("改邮箱: %+v %v", out, err)
 	}
 	if at := signer.last(t).IssuedAt; len(epochs.at) == 0 || epochs.revoked(u.ID, at) {
 		t.Errorf("签发时刻 %v 早于纪元 %v", at, epochs.at)

@@ -101,7 +101,9 @@
       "submit": "登录",
       "forgot": "忘了密码",
       "register": "注册新账号",
-      "lockedHint": "常用的浏览器不受影响。急的话可以找回密码。"
+      "lockedHint": "常用的浏览器不受影响。急的话可以找回密码。",
+      "passwordChanged": "密码改好了，请用新密码登录",
+      "passwordBreached": "这个密码在别处泄露过，建议登录后换一个。"
     },
     "fields": {
       "identifier": "用户名或邮箱",
@@ -314,15 +316,13 @@
     },
     "security": {
       "cancel": "取消",
-      "later": "先不换",
       "signInAgain": "改好了，请重新登录",
       "password": {
         "title": "密码",
         "hint": "用户名 {username}，或下面的邮箱，加上密码登录",
         "hintNoEmail": "用户名 {username} 加上密码登录",
         "change": "改密码",
-        "note": "改好以后，其他设备都会退出，这台不用重新登录。",
-        "changed": "密码改好了，其他设备都已退出登录"
+        "note": "改好以后，所有设备都会退出，要用新密码重新登录。"
       },
       "email": {
         "hint": "能用它登录，也用来收验证码和找回密码",
