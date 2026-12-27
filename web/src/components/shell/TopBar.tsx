@@ -26,10 +26,11 @@ import { useAuthStore } from "@/store/authStore";
 import { AccountMenu } from "./AccountMenu";
 import { useChrome } from "./chrome";
 import { CONTENT_NAV, useCurrentNav } from "./nav";
-import { PERM_ADULT, loginHref } from "./routes";
+import { PERM_ADULT } from "./routes";
 import { useSearchUi } from "./searchUi";
 import { useTheme } from "./theme";
 import { useLibraryCounts } from "./useLibraryCounts";
+import { useLoginHref } from "./useLoginHref";
 import { usePermissions } from "./usePermissions";
 import s from "./TopBar.module.css";
 
@@ -41,6 +42,7 @@ export function TopBar() {
   const counts = useLibraryCounts();
   const can = usePermissions();
   const authed = useAuthStore((st) => st.isAuthenticated);
+  const login = useLoginHref();
   const crumbs = useChrome((st) => st.crumbs);
   const openSearch = useSearchUi((st) => st.setOpen);
   const { choice, cycle } = useTheme();
@@ -130,7 +132,7 @@ export function TopBar() {
           {authed ? (
             <AccountMenu />
           ) : (
-            <Link href={loginHref(pathname)} className={cn(buttonClass({ variant: "pri", size: "sm" }), s.login)}>
+            <Link href={login} className={cn(buttonClass({ variant: "pri", size: "sm" }), s.login)}>
               {t("login")}
             </Link>
           )}

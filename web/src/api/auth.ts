@@ -1,14 +1,43 @@
 /**
- * 登录链路 —— 页面只从这里取, 不直接碰生成代码里的 auth 函数。
+ * 登录链路 (登录、注册、找回、设定密码、登出) —— 页面只从这里取, 不直接碰生成代码里的 auth 函数。
  *
- * ⭐ 为什么要这一层: 登录有两处特殊, 放任页面各写一遍一定会漏:
- *   ① 凭据错误 (401) 不该触发 token 刷新 —— request.ts 对 /api/auth/* 的 401 直接以 ApiError 抛出;
- *      成功时仍要验"确实拿到了 token", 防止一个畸形的 200 被当成登录成功。
- *   ② 第三方登录回调拿到 token 时还没写进 store, 取用户必须【显式带头】。
+ * ⭐ 为什么要这一层: 有几处特殊, 放任页面各写一遍一定会漏:
+ *   ① 交密码、交验证码的请求要带凭据 (accountRequest), 否则「登录过的设备」存不下来。
+ *   ② 凭据错误 (401) 不该触发 token 刷新 —— request.ts 对 /api/auth/* 的 401 直接以 ApiError 抛出;
+ *      成功时仍要验"确实拿到了 token" (components/auth/startSession), 防止一个畸形的 200 被当成登录成功。
+ *   ③ 第三方登录回调拿到 token 时还没写进 store, 取用户必须【显式带头】。
  */
-import { logout as logoutApi } from "@/api/v2/generated/auth/auth";
-import type { AuthUser } from "@/api/v2/generated/model";
+import type { AxiosRequestConfig } from "axios";
+import * as authApi from "@/api/v2/generated/auth/auth";
+import type { AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, SendRegisterCodeInput, SetupPasswordInput } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
+import type { Locale } from "@/i18n/config";
+
+/** 信与通知用页面现在的语言, 不用浏览器的 */
+const inLanguage = (locale: Locale): AxiosRequestConfig => ({ headers: { "Content-Type": "application/json", "Accept-Language": locale } });
+
+/**
+ * 交密码、交验证码的请求等多久。⛔ 不用全站缺省的 10 秒: 验证码与链接只能用一次, 我们先放弃、服务器却做完了的话,
+ * 再交一次得到的是「用过了」。与网关自己的时限相同。
+ */
+const ACCOUNT_TIMEOUT_MS = 30_000;
+
+/**
+ * 交密码、交验证码的请求共用的选项: 带凭据, 等得久一点, 信用页面现在的语言。
+ *
+ * ⭐ withCredentials: 接口在另一个域名, 不带它浏览器就不存、也不发「登录过的设备」那个 cookie。
+ *   有了那个 cookie, 别人连着输错把账号锁住时, 这台设备照样登得进、找得回。
+ * ⛔ 只加在这几个请求上, 不加到全局: 别的请求用不到它。
+ */
+export const accountRequest = (locale: Locale): AxiosRequestConfig => ({ ...inLanguage(locale), withCredentials: true, timeout: ACCOUNT_TIMEOUT_MS });
+
+export const signInWithPassword = (input: LoginInput, locale: Locale) => authApi.login(input, accountRequest(locale));
+export const sendRegistrationCode = (input: SendRegisterCodeInput, locale: Locale) => authApi.sendRegisterCode(input, inLanguage(locale));
+export const completeRegistration = (input: RegisterInput, locale: Locale) => authApi.register(input, accountRequest(locale));
+export const sendRecoveryMail = (input: ForgotPasswordInput, locale: Locale) => authApi.forgotPassword(input, accountRequest(locale));
+export const completeRecovery = (input: ResetPasswordInput, locale: Locale) => authApi.resetPassword(input, accountRequest(locale));
+export const acceptSetupCode = (input: SetupPasswordInput, locale: Locale) => authApi.setupPassword(input, accountRequest(locale));
+export const loadAccountRules = () => authApi.getAccountRules();
 
 /**
  * 用【显式传入的 token】取当前用户 (GET /api/v2/me/profile)。
@@ -49,7 +78,7 @@ export function googleLoginURL(next: string): string {
 export async function revokeSession(refreshToken: string | null): Promise<void> {
   if (!refreshToken) return;
   try {
-    await logoutApi({ refreshToken });
+    await authApi.logout({ refreshToken });
   } catch {
     /* 见上: 不因服务端失败而让用户退不出去 */
   }

@@ -21,7 +21,8 @@
  * 两边都不猜。
  */
 
-import { isAxiosError, isCancel } from "axios";
+import { isAxiosError, isCancel, type AxiosResponse } from "axios";
+import type { PasswordProblem } from "@/api/v2/generated/model";
 
 /** 后端统一错误响应体, 对应 OpenAPI 的 Error schema。 */
 export interface ApiErrorBody {
@@ -29,6 +30,10 @@ export interface ApiErrorBody {
   message: string;
   /** 仅 5xx 返回。用户报障时凭它定位调用链。 */
   traceId?: string;
+  /** 更细的原因码, 只有登录、注册、找回、账号与安全这些接口有; 文案在 components/auth/failure */
+  reason?: string;
+  /** 新密码不合要求时, 逐条说明 */
+  problems?: PasswordProblem[];
 }
 
 /** 携带业务错误码与 traceId 的错误。业务层用它替代裸 Error。 */
@@ -39,15 +44,25 @@ export class ApiError extends Error {
   readonly status?: number;
   /** 整个响应体: 个别错误码另带明细 (如「被别人改过」的是哪几项), 由认得它的调用方取 */
   readonly body: ApiErrorBody;
+  /** 过几秒可以再试 (429 的 Retry-After); 没给就是 undefined */
+  readonly retryAfterSeconds?: number;
 
-  constructor(body: ApiErrorBody, status?: number) {
+  constructor(body: ApiErrorBody, status?: number, retryAfterSeconds?: number) {
     super(body.message);
     this.name = "ApiError";
     this.code = body.code;
     this.traceId = body.traceId;
     this.status = status;
     this.body = body;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** 后端给了统一错误体的回答 → ApiError; 不是那个形状 (网关之外的错误页等) 返回 null, 由调用方抛原来的错误 */
+export function apiErrorOf(response: Pick<AxiosResponse, "data" | "status" | "headers"> | undefined): ApiError | null {
+  if (!response || !isApiErrorBody(response.data)) return null;
+  const seconds = Number(response.headers?.["retry-after"]);
+  return new ApiError(response.data, response.status, seconds > 0 ? seconds : undefined);
 }
 
 /** 后端说「没有这样东西」(404)。它是稳定的错误码, ⛔ 不比对报错文案。 */
