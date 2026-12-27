@@ -7,13 +7,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/permission"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // AccountAdminService 管理员对账号做的事: 看账号、授权、封禁、让设备退出、看登录记录、解锁。
@@ -47,11 +49,23 @@ type AccountAdminConfig struct {
 	Users         repository.UserRepository
 	Sessions      *localauth.SessionGuard
 	Permissions   repository.PermissionRepository
-	PermCache     cache.Cache                  // nil = 不缓存
-	Revocation    *localauth.RevocationChecker // nil = 不启用: 已发出的访问令牌要等到期
-	LockPolicy    localauth.Policy             // 与登录守卫用的是同一份
+	PermCache     cache.Cache // nil = 不缓存
 	AccessTTL     time.Duration
 	LoginsKeptFor time.Duration // 登录记录保留多久
+
+	// Kernel 身份内核的管理面: 踢会话并推吊销纪元 (两种账号都能用), 解锁账号
+	Kernel KernelAdmin
+	// Counters 登录失败计数的存储, 与登录用的是同一个 (解锁来源直接清它); LockRules 判「算不算锁着」, 与登录用的是同一份
+	Counters  localaccount.CounterStore
+	LockRules localaccount.ThrottleRules
+	// RevokesAccess 启用了吊销纪元: 踢掉的人手里的访问令牌立刻失效; false = 要等到期
+	RevokesAccess bool
+}
+
+// KernelAdmin 用到的身份内核的管理面 (localaccount.AdminOperations 满足)。
+type KernelAdmin interface {
+	RevokeSessions(ctx context.Context, userID account.UserID, reason string) (int, error)
+	Unlock(ctx context.Context, id localaccount.Identifier) error
 }
 
 type accountAdmin struct {
@@ -61,7 +75,7 @@ type accountAdmin struct {
 }
 
 func NewAccountAdminService(cfg AccountAdminConfig) (AccountAdminService, error) {
-	if cfg.Repo == nil || cfg.Users == nil || cfg.Sessions == nil || cfg.Permissions == nil || cfg.LockPolicy == nil {
+	if cfg.Repo == nil || cfg.Users == nil || cfg.Sessions == nil || cfg.Permissions == nil || cfg.Kernel == nil || cfg.Counters == nil || cfg.LockRules.Threshold == 0 {
 		return nil, errors.New("账号管理缺少依赖")
 	}
 	if cfg.AccessTTL <= 0 || cfg.LoginsKeptFor <= 0 {
@@ -219,7 +233,7 @@ func (s *accountAdmin) GetAccount(ctx context.Context, caller, target binuuid.ID
 	if err != nil {
 		return AccountDetail{}, err
 	}
-	out := AccountDetail{Account: accounts[0], DeviceList: devices, CanRevokeAll: target != caller, RevokesAtOnce: s.revocationEnabled()}
+	out := AccountDetail{Account: accounts[0], DeviceList: devices, CanRevokeAll: target != caller, RevokesAtOnce: s.cfg.RevokesAccess}
 	held := permission.NewSet(out.Permissions)
 	locked := protectPermissions(out.Self, held)
 	for _, p := range listedPermissions {
@@ -242,10 +256,6 @@ func (s *accountAdmin) GetAccount(ctx context.Context, caller, target binuuid.ID
 		}
 	}
 	return out, nil
-}
-
-func (s *accountAdmin) revocationEnabled() bool {
-	return s.cfg.Revocation != nil && s.cfg.Revocation.Enabled()
 }
 
 // maxNameLength 比用户名与显示名的列宽都长的, 不可能有这个人。

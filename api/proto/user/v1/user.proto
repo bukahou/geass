@@ -101,8 +101,7 @@ message UserPage {
 // ============ AuthService ============
 
 service AuthService {
-  // Login 登录: 验密码 + 调 auth.Sign + 写 user_logins + 创建 user_sessions。
-  // user_id 从请求体推断 (此时未登录)。
+  // Login 口令登录。没成功时附 AccountFailure。
   rpc Login(LoginRequest) returns (LoginResponse);
 
   // LoginWithIdentity 第三方身份登录 (akasha 中枢)。
@@ -115,11 +114,11 @@ service AuthService {
   // 换言之: 能调到这个端点就等于已经证明了身份 —— 它【绝不可】暴露到公网。
   rpc LoginWithIdentity(LoginWithIdentityRequest) returns (LoginResponse);
 
-  // SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
-  // 用户还未创建 (无登录态), 走公开端点。
+  // SendRegisterCode 注册第一步: 往邮箱发 6 位验证码 (10 分钟有效)。用户还未创建 (无登录态), 走公开端点。
+  // 没成功时附 AccountFailure。
   rpc SendRegisterCode(SendRegisterCodeRequest) returns (SendRegisterCodeResponse);
 
-  // Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
+  // Register 注册第二步: 验码 → 建号。没成功时附 AccountFailure。
   rpc Register(RegisterRequest) returns (RegisterResponse);
 
   // Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
@@ -129,13 +128,35 @@ service AuthService {
   rpc Refresh(RefreshRequest) returns (RefreshResponse);
 }
 
+// AccountFailure 注册、登录、找回、改密、改邮箱没成功时, 附在错误上的结构化说明 (Connect error detail)。
+//
+// ⭐ 调用方据 reason 判断, ⛔ 不比较错误文案。错误码 (connect.Code) 已经按「这个接口登没登录」选好:
+// 已登录的接口不会回 unauthenticated —— 客户端把它当成令牌失效, 会去续期甚至登出。
+message AccountFailure {
+  // 稳定的原因码, 就是身份内核的码 (invalid_credentials / throttled / invalid_code / password_rejected ……)
+  string reason = 1;
+  // 新密码的问题 (reason = password_rejected)
+  repeated PasswordProblem problems = 2;
+  // 还要等多少秒 (reason = throttled), 至少 1; 0 = 没有这一项
+  int32 retry_after_seconds = 3;
+  // 被限的是哪一维 (reason = throttled): account / source / address / global
+  string dimension = 4;
+}
+
+// PasswordProblem 新密码的一个问题。
+message PasswordProblem {
+  // too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached
+  string problem = 1;
+  // 给文案用的参数, 如 {"min": 8}
+  map<string, int32> params = 2;
+}
+
 message LoginRequest {
-  string username = 1;
+  string username = 1;  // 用户名, 或验证过的邮箱
   string password = 2;
-  // gateway 注入, 来自 CF-Connecting-IP。
+  // gateway 注入, 来自 CF-Connecting-IP (见 pkg/clientsource)。
   // ⛔ 不是 X-Forwarded-For —— XFF 客户端可随意伪造, 拿它当限流键等于没有限流。
-  // 空串表示 gateway 解析不出来, 此时 user 服务把登录防护的 IP 维度降级
-  // (账号维度照常)。详见 pkg/localauth 的 ClientIPStrategy 注释。
+  // 空串表示 gateway 解析不出来, 此时登录防护跳过来源维度 (账号维度照常)。
   string client_ip = 3;
   string device_info = 4;
   string user_agent = 5;
@@ -172,18 +193,20 @@ message LoginWithIdentityRequest {
 }
 
 message SendRegisterCodeRequest {
-  string username = 1;        // ≥3 字符 (fail-fast 查重)
-  string email = 2;           // 收验证码的邮箱 (查重 + 发码)
+  string username = 1;        // 3–32 位, 字母数字与 _ . -, 存成小写; 两种账号占着的都算占用
+  string email = 2;           // 收验证码的邮箱; 已经有账号的照样成功, 改为通知那个邮箱的主人
   // client_ip 由 gateway 从 CF-Connecting-IP 解析后注入 —— 发码限流的 IP 维度。
   // ⚠️ 与 LoginRequest.client_ip 同一来源; 空串 = 来源不可信, 只做地址维度限流。
   string client_ip = 3;
+  // accept_language 浏览器的语言偏好 (原样的请求头), 信按它选中 / 日 / 英
+  string accept_language = 4;
 }
 
 message SendRegisterCodeResponse {}
 
 message RegisterRequest {
-  string username = 1;        // ≥3 字符
-  string password = 2;        // ≥6 字符
+  string username = 1;        // 同 SendRegisterCodeRequest
+  string password = 2;        // 8–128 位
   string nickname = 3;        // 可选, 不填用 username
   string email = 4;           // 必填, 验证码绑定的邮箱
   string code = 5;            // 6 位邮箱验证码
@@ -284,17 +307,14 @@ message UpdateRequest {
 message UpdateResponse { User user = 1; }
 
 message UpdatePasswordRequest {
-  // old_password 旧口令。
-  //
-  // ⚠️ 【首次设密时为空】(纯 OIDC 账号加口令, §18 ⑥)。
-  // ⛔ 但"允许为空"不由本字段决定 —— 服务端按【库里有没有 hash】判定,
-  // 否则调用方漏传就等于跳过了旧口令校验。
+  // old_password 旧口令, 必填。第三方账号没有口令, 也不能在这里加上一个。
   string old_password = 1;
   string new_password = 2;
   // client_ip / user_agent 由网关从原始请求转交 (与 LoginRequest 同一做法): 改密后为当前设备重签的
   // 会话用它们记来源与设备名。⛔ 不从服务间请求头取 —— 那里的 User-Agent 是网关自己的 RPC 客户端。
   string client_ip = 3;
   string user_agent = 4;
+  string accept_language = 5;  // 通知信的语言, 同 SendRegisterCodeRequest
 }
 
 message UpdatePasswordResponse {
@@ -389,6 +409,7 @@ message RevokeAllSessionsResponse {
 message RequestEmailChangeRequest {
   string new_email = 1;
   string client_ip = 2;
+  string accept_language = 3;  // 信的语言, 同 SendRegisterCodeRequest
 }
 message RequestEmailChangeResponse {}   // ⚠️ 新地址已被占用也返回成功 (防枚举), 但发的是通知不是码
 
@@ -397,6 +418,7 @@ message ConfirmEmailChangeRequest {
   // user_agent / client_ip 由网关从原始请求转交, 重签当前设备的会话时记设备名与来源 (同 UpdatePasswordRequest)。
   string user_agent = 2;
   string client_ip = 3;
+  string accept_language = 4;  // 通知旧地址的信的语言
 }
 message ConfirmEmailChangeResponse {
   string old_email = 1;
@@ -415,14 +437,16 @@ message ConfirmEmailChangeResponse {
 message ForgotPasswordRequest {
   string email = 1;
   string client_ip = 2; // 发码限流的 IP 维度, 同 SendRegisterCodeRequest
+  string accept_language = 3;  // 信的语言, 同 SendRegisterCodeRequest
 }
 message ForgotPasswordResponse {}
 
 message ResetPasswordRequest {
   string email = 1;        // 重置目标邮箱 (验证码绑定的邮箱)
   string code = 2;         // 6 位邮箱验证码
-  string new_password = 3; // 新密码 (≥6 字符)
+  string new_password = 3; // 新密码 (8–128 位)
   string client_ip = 4;    // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
+  string accept_language = 5;  // 通知信的语言, 同 SendRegisterCodeRequest
 }
 message ResetPasswordResponse {}
 
@@ -466,8 +490,8 @@ message Account {
   AccountBrief profile = 1;
   bool self = 2;                    // 是调用者自己
   repeated string permissions = 3;  // 只含后台列出来的几项 (content:adult / user:manage / *)
-  bool has_password = 4;
-  bool has_third_party = 5;
+  bool has_password = 4;            // 本地账号, 用密码登录 (还没设过密码的也算)
+  bool has_third_party = 5;         // 第三方账号
   int32 devices = 6;                // 登录中的设备数
   string status = 7;                // active / inactive / banned
   google.protobuf.Timestamp last_login_at = 8;
@@ -617,18 +641,19 @@ message ListLockoutsRequest {}
 message AccountLockout {
   AccountBrief account = 1;
   int32 failures = 2;
-  google.protobuf.Timestamp last_failed_at = 3;
-  google.protobuf.Timestamp released_at = 4;  // 没有新的失败的话, 大约这时自动解开; 没有 = 不会自己解开
+  google.protobuf.Timestamp last_failed_at = 3;  // 最近一次输错, 最多早几分钟 (计数只记到这个精度)
+  google.protobuf.Timestamp released_at = 4;  // 没有新的失败的话, 大约这时自动解开
 }
 
 message AddressLockout {
-  string ip = 1;
+  string ip = 1;  // IPv6 是这一段 (/64) 的起始地址
   int32 failures = 2;
   google.protobuf.Timestamp last_failed_at = 3;
   google.protobuf.Timestamp released_at = 4;
 }
 
-// 现在被锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); 地址锁着时从那里谁都登不上。
+// 现在被锁着的。两种锁着时密码输对都登不上: 账号锁着时谁都登不进它, 地址锁着时从那里谁都登不上。
+// 同一个人的用户名 (几种写法) 与邮箱合成一条。
 message ListLockoutsResponse {
   repeated AccountLockout accounts = 1;
   repeated AddressLockout addresses = 2;

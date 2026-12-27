@@ -53,7 +53,7 @@ export function LoginsPage() {
                 {page.items.length > 0 && <Pager page={page} hrefOf={(n) => loginsHref({ ...query, page: n })} />}
               </Panel>
               <p className={s.note}>
-                只记有这个账号的登录：用户名写错的不在内，IP 被锁着时从那里来的也不在内。账号被锁着时的失败，原因同样写成「密码错误」。
+                只记有这个账号的登录：用户名写错的不在内。
               </p>
             </div>
             <div className={cn(grid.c4, grid.stack)}>

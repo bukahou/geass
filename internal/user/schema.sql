@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `kind` tinyint NOT NULL DEFAULT '0' COMMENT '账号种类: 0=未知 1=本地 2=第三方; 零值刻意是未知, 建号时定下、之后不变',
   `internal_id` varchar(64) COLLATE utf8mb4_bin DEFAULT NULL COMMENT '第三方账号的稳定键, 由身份内核给; 没有就是 NULL (⛔ 不存空串); ⛔ 不外泄、不进日志',
   `upstream_email_verified` tinyint(1) NOT NULL DEFAULT '0' COMMENT '上游说 upstream_email 验证过没有; ⛔ 与 email_verified (本应用验证过的) 是两回事',
+  `must_change` tinyint(1) NOT NULL DEFAULT '0' COMMENT '下次登录必须先改口令',
   PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
   UNIQUE KEY `uk_username` (`username`),
   UNIQUE KEY `uk_email` (`email`) COMMENT '⚠️ NULL 豁免唯一约束 —— 所以多个纯 OIDC 账号(email 为 NULL)不会互撞; 而两个密码账号不得共用邮箱, 否则按邮箱找回密码会有歧义',

@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"strconv"
+	"time"
 
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/audit"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -134,29 +136,26 @@ func (s *accountAdmin) SetStatus(ctx context.Context, caller, target binuuid.ID,
 	// ⭐ 判据与登录、续期同一个 (CanLogin): 任何不能登录的状态都要让已有的设备退出, ⛔ 不是只在 banned 时。
 	// 本来就封着的再封一次也走到这里: 上一次可能没退干净。
 	if !to.CanLogin() {
-		// ⚠️ 失败不中断: 状态已经改了, 续期时也会按 CanLogin 拦下; 但必须留痕
-		if _, err := s.cfg.Sessions.RevokeAll(ctx, target.String()); err != nil {
-			slog.WarnContext(ctx, "封禁时吊销已有会话失败, 已有会话要到下次 refresh 才被拦下",
-				"user_id", target.String(), "status", status, "err", err)
-		}
-		s.revokeAccess(ctx, target)
+		// ⚠️ 失败不中断: 状态已经改了, 续期时也会拦下
+		s.kickOut(ctx, caller, target, "status_"+to.String())
 	}
 	return nil
 }
 
-// revokeAccess 让已经发出去的访问令牌立刻失效。返回 false = 没启用或没写进去, 那些令牌要等到期。
+// kickOut 踢掉一个人的全部会话并推进吊销纪元, 让已经发出去的访问令牌立刻失效。返回 false = 没启用吊销纪元或没做成,
+// 那些令牌要等到期。必须在改状态、改会话的事务提交之后调; 重复踢没有副作用。
 //
-// ⚠️ 用 RevokeIssuedThrough 而不是 Revoke: 令牌的签发时刻只到秒, 这一秒内签发的也要算进去。
-func (s *accountAdmin) revokeAccess(ctx context.Context, target binuuid.ID) bool {
-	if !s.revocationEnabled() {
+// ⛔ 纪元推到哪一刻由内核定, 不在这里算: 令牌的签发时刻只到秒, 同一秒里推两次要再晚一秒, 夹在中间签的才会失效。
+func (s *accountAdmin) kickOut(ctx context.Context, caller, target binuuid.ID, reason string) bool {
+	// ⭐ 脱离取消的 ctx: 状态已经改了, 管理员这时关掉页面也要踢完
+	kickCtx, cancel := context.WithTimeout(context.WithoutCancel(audit.WithActor(ctx, account.UserID(caller.String()))), 10*time.Second)
+	defer cancel()
+	if _, err := s.cfg.Kernel.RevokeSessions(kickCtx, account.UserID(target.String()), reason); err != nil {
+		slog.WarnContext(ctx, "踢掉会话或推进吊销纪元失败, 已发出的访问令牌可能要等到期才失效",
+			"event", string(audit.SessionRevocationWriteFailed), "user_id", target.String(), "reason", reason, "err", err)
 		return false
 	}
-	if err := s.cfg.Revocation.RevokeIssuedThrough(ctx, target.String(), s.now()); err != nil {
-		slog.WarnContext(ctx, "推进吊销纪元失败, 已发出的访问令牌要等到期才失效",
-			"event", string(localauth.EventRevocationWriteFailed), "user_id", target.String(), "err", err)
-		return false
-	}
-	return true
+	return s.cfg.RevokesAccess
 }
 
 // RevokeDevice 让一台设备退出: 它续不了期, 手里的访问令牌最多还能用 AccessMinutes 分钟 (与用户自己退出别的设备相同)。
@@ -210,6 +209,6 @@ func (s *accountAdmin) RevokeDevices(ctx context.Context, caller, target binuuid
 	if err != nil {
 		return DevicesRevoked{}, err
 	}
-	out.AtOnce = s.revokeAccess(ctx, target)
+	out.AtOnce = s.kickOut(ctx, caller, target, "admin_sign_out_all")
 	return out, nil
 }

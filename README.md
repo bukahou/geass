@@ -76,7 +76,7 @@ With `service.version` and the OCI labels, an error group in AtlHyper leads back
 | RPC | Connect-RPC (gRPC-compatible), protobuf + Buf |
 | Public API | OpenAPI 3, oapi-codegen (Go), orval (TypeScript) |
 | Data | TiDB (MySQL-compatible), GORM, Redis |
-| Auth | JWT; refresh-token rotation with replay detection ([gokit/localauth](https://github.com/bukahou/gokit)); OpenID Connect sign-in |
+| Auth | JWT; refresh-token rotation with replay detection ([gokit/localauth](https://github.com/bukahou/gokit)); password accounts and Google sign-in through an embedded identity kernel ([akasha/pkg/idp](https://github.com/bukahou/akasha)) |
 | Web | Next.js 16 (SSR), React 19, TypeScript, Tailwind CSS 4, hls.js |
 | Observability | OpenTelemetry: traces, logs (`log/slog`), metrics; OTLP export |
 | Delivery | Docker (multi-arch), GitHub Actions, Kustomize, Argo CD |

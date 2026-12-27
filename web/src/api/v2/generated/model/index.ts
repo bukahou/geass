@@ -239,6 +239,8 @@ export * from './missingKind';
 export * from './missingPart';
 export * from './myMediaState';
 export * from './nameCount';
+export * from './passwordProblem';
+export * from './passwordProblemParams';
 export * from './permissionKey';
 export * from './playbackRef';
 export * from './playState';

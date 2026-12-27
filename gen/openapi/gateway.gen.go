@@ -55,6 +55,12 @@ type Error struct {
 	// Message 中文错误描述, **面向最终用户**, 前端可直接展示。 服务端故障 (5xx) 时这里是固定的通用文案, 不含任何内部细节 —— 具体原因只进服务端日志, 用 traceId 关联。
 	Message string `json:"message"`
 
+	// Problems 新密码不合要求时, 逐条说明 (reason = password_rejected)
+	Problems *[]PasswordProblem `json:"problems,omitempty"`
+
+	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。 会出现没见过的值, 按 message 显示就行。
+	Reason *string `json:"reason,omitempty"`
+
 	// TraceId 本次请求的链路追踪 ID, 仅在服务端故障 (5xx) 时返回。 用户报障时提供它即可在 APM 里直接定位到这一次调用链, 所以 message 不必、也不应该泄漏内部实现细节。
 	TraceId *string `json:"traceId,omitempty"`
 }
@@ -67,7 +73,18 @@ type ForgotPasswordInput struct {
 // LoginInput defines model for LoginInput.
 type LoginInput struct {
 	Password string `json:"password"`
+
+	// Username 用户名, 或验证过的邮箱
 	Username string `json:"username"`
+}
+
+// PasswordProblem 新密码的一个问题
+type PasswordProblem struct {
+	// Params 给文案用的参数, 如 {"min": 8}
+	Params *map[string]int32 `json:"params,omitempty"`
+
+	// Problem too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached; 会出现没见过的值
+	Problem string `json:"problem"`
 }
 
 // RefreshInput defines model for RefreshInput.
@@ -91,8 +108,12 @@ type RegisterInput struct {
 	Code     string  `json:"code"`
 	Email    string  `json:"email"`
 	Nickname *string `json:"nickname,omitempty"`
-	Password string  `json:"password"`
-	Username string  `json:"username"`
+
+	// Password 8 到 128 位
+	Password string `json:"password"`
+
+	// Username 同 SendRegisterCodeInput
+	Username string `json:"username"`
 }
 
 // RegistrationResult 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
@@ -108,8 +129,10 @@ type RegistrationResult struct {
 // ResetPasswordInput defines model for ResetPasswordInput.
 type ResetPasswordInput struct {
 	// Code 6 位邮箱验证码
-	Code        string `json:"code"`
-	Email       string `json:"email"`
+	Code  string `json:"code"`
+	Email string `json:"email"`
+
+	// NewPassword 8 到 128 位
 	NewPassword string `json:"newPassword"`
 }
 
@@ -121,7 +144,9 @@ type RevokeResult struct {
 
 // SendRegisterCodeInput defines model for SendRegisterCodeInput.
 type SendRegisterCodeInput struct {
-	Email    string `json:"email"`
+	Email string `json:"email"`
+
+	// Username 3 到 32 位, 字母、数字与 _ . -; 存成小写
 	Username string `json:"username"`
 }
 
@@ -147,9 +172,6 @@ type SessionList struct {
 
 // PathID defines model for PathID.
 type PathID = int64
-
-// NotFound 统一错误响应 (非 2xx 时)
-type NotFound = Error
 
 // ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
 type ForgotPasswordJSONRequestBody = ForgotPasswordInput
@@ -189,7 +211,7 @@ type ServerInterface interface {
 	// 注册 (校验邮箱验证码)
 	// (POST /api/auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
-	// 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+	// 发注册验证码到邮箱
 	// (POST /api/auth/register/send-code)
 	SendRegisterCode(w http.ResponseWriter, r *http.Request)
 	// 凭验证码重置密码 (成功后踢所有 session)
@@ -501,8 +523,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	return m
 }
 
-type NotFoundJSONResponse Error
-
 type ForgotPasswordRequestObject struct {
 	Body *ForgotPasswordJSONRequestBody
 }
@@ -517,6 +537,47 @@ type ForgotPassword204Response struct {
 func (response ForgotPassword204Response) VisitForgotPasswordResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type ForgotPassword429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type ForgotPassword429JSONResponse struct {
+	Body    Error
+	Headers ForgotPassword429ResponseHeaders
+}
+
+func (response ForgotPassword429JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassworddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ForgotPassworddefaultJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type LoginRequestObject struct {
@@ -541,7 +602,7 @@ func (response Login200JSONResponse) VisitLoginResponse(w http.ResponseWriter) e
 	return err
 }
 
-type Login401JSONResponse struct{ NotFoundJSONResponse }
+type Login401JSONResponse Error
 
 func (response Login401JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
 
@@ -551,6 +612,61 @@ func (response Login401JSONResponse) VisitLoginResponse(w http.ResponseWriter) e
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login403JSONResponse Error
+
+func (response Login403JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type Login429JSONResponse struct {
+	Body    Error
+	Headers Login429ResponseHeaders
+}
+
+func (response Login429JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogindefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LogindefaultJSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -646,6 +762,89 @@ func (response Register200JSONResponse) VisitRegisterResponse(w http.ResponseWri
 	return err
 }
 
+type Register400JSONResponse Error
+
+func (response Register400JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register403JSONResponse Error
+
+func (response Register403JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register409JSONResponse Error
+
+func (response Register409JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type Register429JSONResponse struct {
+	Body    Error
+	Headers Register429ResponseHeaders
+}
+
+func (response Register429JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RegisterdefaultJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SendRegisterCodeRequestObject struct {
 	Body *SendRegisterCodeJSONRequestBody
 }
@@ -662,6 +861,89 @@ func (response SendRegisterCode204Response) VisitSendRegisterCodeResponse(w http
 	return nil
 }
 
+type SendRegisterCode400JSONResponse Error
+
+func (response SendRegisterCode400JSONResponse) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendRegisterCode403JSONResponse Error
+
+func (response SendRegisterCode403JSONResponse) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendRegisterCode409JSONResponse Error
+
+func (response SendRegisterCode409JSONResponse) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendRegisterCode429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type SendRegisterCode429JSONResponse struct {
+	Body    Error
+	Headers SendRegisterCode429ResponseHeaders
+}
+
+func (response SendRegisterCode429JSONResponse) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendRegisterCodedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SendRegisterCodedefaultJSONResponse) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResetPasswordRequestObject struct {
 	Body *ResetPasswordJSONRequestBody
 }
@@ -676,6 +958,75 @@ type ResetPassword204Response struct {
 func (response ResetPassword204Response) VisitResetPasswordResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type ResetPassword400JSONResponse Error
+
+func (response ResetPassword400JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword403JSONResponse Error
+
+func (response ResetPassword403JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type ResetPassword429JSONResponse struct {
+	Body    Error
+	Headers ResetPassword429ResponseHeaders
+}
+
+func (response ResetPassword429JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassworddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ResetPassworddefaultJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type RevokeOtherSessionsRequestObject struct {
@@ -753,7 +1104,7 @@ type StrictServerInterface interface {
 	// 注册 (校验邮箱验证码)
 	// (POST /api/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
-	// 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+	// 发注册验证码到邮箱
 	// (POST /api/auth/register/send-code)
 	SendRegisterCode(ctx context.Context, request SendRegisterCodeRequestObject) (SendRegisterCodeResponseObject, error)
 	// 凭验证码重置密码 (成功后踢所有 session)

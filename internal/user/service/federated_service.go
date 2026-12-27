@@ -10,13 +10,13 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass/pkg/binuuid"
-
 	"github.com/bukahou/geass/internal/user/model"
-
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/geass/internal/user/repository"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // FederatedLoginInput 第三方登录的入参。
@@ -59,10 +59,9 @@ type FederatedLoginInput struct {
 // 所以同一个人可能在 geass 有两个互不相通的账号 (密码的 + 第三方的),
 // 这是刻意的: 自动按邮箱认亲等于把安全责任委托给上游。
 func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error) {
-	logInput := LoginInput{
-		ClientIP:   input.ClientIP,
-		DeviceInfo: input.DeviceInfo,
-		UserAgent:  input.UserAgent,
+	ctx = WithRequestOrigin(ctx, RequestOrigin{Address: input.ClientIP, UserAgent: input.UserAgent, DeviceInfo: input.DeviceInfo})
+	signIn := func(user *model.User) (*LoginResult, error) {
+		return s.issueSession(ctx, account.UserID(user.ID.String()), repository.SessionOrigin{})
 	}
 
 	// ① 老门客: 身份已关联
@@ -75,8 +74,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 		if err != nil {
 			return nil, err
 		}
-		logInput.Username = user.Username
-		return s.issueSession(ctx, user, logInput)
+		return signIn(user)
 	}
 
 	// ② 新面孔一律建号 (不查已有账号, 不认亲)
@@ -88,7 +86,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 	// ⚠️ 用 UpstreamEmail 的来源 input.Email 判定, 而它是【上游的说法】,
 	// 不是用户向 geass 证明过的。所以基于邮箱域名的白名单在这条路径上
 	// 只与上游同样可信 —— 换句话说它信任的是 provider, 不是邮箱。
-	if err := s.admission.Admit(ctx, localauth.AdmitRequest{
+	if err := s.admission.Admit(ctx, localaccount.AdmitRequest{
 		Email:    input.Email,
 		Provider: input.Provider,
 		Subject:  input.Subject,
@@ -144,15 +142,13 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 			if lerr != nil {
 				return nil, lerr
 			}
-			logInput.Username = u.Username
-			return s.issueSession(ctx, u, logInput)
+			return signIn(u)
 		}
 		return nil, fmt.Errorf("创建第三方账号失败: %w", err)
 	}
 	slog.InfoContext(ctx, "第三方建号", "provider", input.Provider, "user_id", user.ID, "username", username)
 
-	logInput.Username = username
-	return s.issueSession(ctx, user, logInput)
+	return signIn(user)
 }
 
 // loadActiveUser 取用户并校验可用性。

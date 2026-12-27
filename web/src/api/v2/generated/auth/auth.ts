@@ -29,6 +29,9 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
   /**
+ * username 可以是用户名, 也可以是验证过的邮箱。
+ * 没有这个用户、密码不对、账号没有密码 (用第三方登录的) 都是同一个回答。
+ * 连着输错太多次会暂时锁住, 锁着时密码对了也登不上。
  * @summary 登录
  */
 export const login = (
@@ -42,7 +45,9 @@ export const login = (
       options);
     }
   /**
- * @summary 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+ * 用户名被占用当场就说; 邮箱已经有账号时照样回 204 (不说出谁注册过), 改为给那个邮箱发一封通知。
+ * 信的语言按 Accept-Language (中 / 日 / 英)。
+ * @summary 发注册验证码到邮箱
  */
 export const sendRegisterCode = (
     sendRegisterCodeInput: SendRegisterCodeInput,

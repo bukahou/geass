@@ -9,8 +9,10 @@
  */
 
 export interface AdminAddressLockout {
+  /** IPv6 是这一段 (/64) 的起始地址 */
   ip: string;
   failures: number;
+  /** 最近一次输错。最多早几分钟 */
   lastFailedAt: string;
   releasedAt?: string;
 }

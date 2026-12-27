@@ -8,17 +8,16 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
-	"github.com/bukahou/gokit/localauth"
 )
 
-// Admission 准入: 谁能建号。自助注册 (gokit) 与第三方首次登录 (身份内核) 各认各的接口, 但配置只在 ParseAdmission
-// 解析一次, 两边用的是同一个判定 —— 不会出现「注册关了, 用第三方登录还能建号」。
+// Admission 准入: 谁能建号。自助注册与第三方首次登录认的接口不同, 但配置只在 ParseAdmission 解析一次,
+// 两边用的是同一个判定 —— 不会出现「注册关了, 用第三方登录还能建号」。
 //
 // 零值 = 没给准入: 两边拿到的都是 nil, 由它们拒绝装配。
 type Admission struct {
 	policy localaccount.Admission
-	// denied 注册被拒时给用户看的说法
-	denied string
+	// closed 一个都不准自助建号
+	closed bool
 }
 
 // ParseAdmission 把配置串解析成准入判定。
@@ -32,7 +31,7 @@ func ParseAdmission(spec string) (Admission, error) {
 	case spec == "all":
 		return Admission{policy: localaccount.AdmitAll()}, nil
 	case spec == "none":
-		return Admission{policy: localaccount.AdmitNone(), denied: "自助注册未开启"}, nil
+		return Admission{policy: localaccount.AdmitNone(), closed: true}, nil
 	case strings.HasPrefix(spec, "domains:"):
 		var domains []string
 		for _, d := range strings.Split(strings.TrimPrefix(spec, "domains:"), ",") {
@@ -47,23 +46,21 @@ func ParseAdmission(spec string) (Admission, error) {
 		if err != nil {
 			return Admission{}, err
 		}
-		return Admission{policy: policy, denied: "邮箱域名不在允许列表内"}, nil
+		return Admission{policy: policy}, nil
 	default:
 		return Admission{}, fmt.Errorf("无法识别的准入策略 %q (可选: all / none / domains:a.com,b.com)", spec)
 	}
 }
 
-// ForLocalauth 给 gokit 的注册与旧的第三方登录用的形状。
-func (a Admission) ForLocalauth() localauth.Admission {
-	if a.policy == nil {
-		return nil
+// Policy 判定本身: 本地注册与旧的第三方登录直接用它。没给准入时是 nil。
+func (a Admission) Policy() localaccount.Admission { return a.policy }
+
+// registration 本地账号能不能自助注册。一个都不准建时仍留着「只能由管理员建号」, ⛔ 不用内核的「关闭」: 那样后台也建不了号。
+func (a Admission) registration() localaccount.RegistrationMode {
+	if a.closed {
+		return localaccount.RegistrationAdminOnly
 	}
-	return localauth.AdmissionFunc(func(ctx context.Context, req localauth.AdmitRequest) error {
-		if err := a.policy.Admit(ctx, localaccount.AdmitRequest{Email: req.Email, Provider: req.Provider, Subject: req.Subject}); err != nil {
-			return localauth.NewError(localauth.CodeAdmissionDenied, a.denied)
-		}
-		return nil
-	})
+	return localaccount.RegistrationOpen
 }
 
 // forKernel 给身份内核第三方登录用的形状: 新的上游身份准不准建号。上游没说邮箱验证过的, 不把邮箱交给准入判断。

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 )
 
 // ⭐ TestParseAdmission_无法识别的取值必须报错
@@ -30,14 +30,14 @@ func TestParseAdmission_无法识别的取值必须报错(t *testing.T) {
 				t.Fatalf("取值 %q 被接受了 (得到 %T) —— 拼错必须在启动时可见, "+
 					"⛔ 不得回退到任何默认策略", spec, got)
 			}
-			if got.ForLocalauth() != nil {
+			if got.Policy() != nil {
 				t.Errorf("报错时不应当同时返回一个可用的策略, 得到 %+v", got)
 			}
 		})
 	}
 }
 
-// 注册 (gokit) 与第三方首次登录 (身份内核) 用的是同一份准入: 同一个邮箱在两边必须是同一个答案。
+// 本地注册与第三方首次登录用的是同一份准入: 同一个邮箱在两边必须是同一个答案。
 func TestParseAdmission_两种建号同一个答案(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
@@ -59,14 +59,10 @@ func TestParseAdmission_两种建号同一个答案(t *testing.T) {
 			if err != nil {
 				t.Fatalf("取值 %q 应当被接受: %v", c.spec, err)
 			}
-			register, upstream := admission.ForLocalauth(), admission.forKernel()
+			register, upstream := admission.Policy(), admission.forKernel()
 			for email, want := range map[string]bool{"a@bukahou.com": c.wantInside, "a@example.com": c.wantOutside} {
-				err := register.Admit(ctx, localauth.AdmitRequest{Email: email})
-				if (err == nil) != want {
+				if err := register.Admit(ctx, localaccount.AdmitRequest{Email: email}); (err == nil) != want {
 					t.Errorf("%s 注册: 放行=%v, 期望 %v", email, err == nil, want)
-				}
-				if err != nil && localauth.CodeOf(err) != localauth.CodeAdmissionDenied {
-					t.Errorf("%s 注册被拒的错误码 = %v, 期望 admission_denied (对外要按它给说法)", email, localauth.CodeOf(err))
 				}
 				if got := upstream(ctx, account.UpstreamIdentity{Provider: "google", Subject: "1", Email: email, EmailVerified: true}); got != want {
 					t.Errorf("%s 第三方首次登录: 放行=%v, 期望 %v", email, got, want)
@@ -76,9 +72,21 @@ func TestParseAdmission_两种建号同一个答案(t *testing.T) {
 	}
 }
 
+// 一个都不准建时仍能由管理员建号; 其余的开放自助注册 (谁能注册由准入判断)。
+func TestAdmission_注册方式(t *testing.T) {
+	for spec, want := range map[string]localaccount.RegistrationMode{
+		"all": localaccount.RegistrationOpen, "domains:a.com": localaccount.RegistrationOpen, "none": localaccount.RegistrationAdminOnly,
+	} {
+		admission, err := ParseAdmission(spec)
+		if err != nil || admission.registration() != want {
+			t.Errorf("%s: 得到 %q (%v), 期望 %q", spec, admission.registration(), err, want)
+		}
+	}
+}
+
 // 没给准入时不能悄悄变成「谁都能注册」。
 func TestAdmission_没给准入仍是没给(t *testing.T) {
-	if (Admission{}).ForLocalauth() != nil || (Admission{}).forKernel() != nil {
+	if (Admission{}).Policy() != nil || (Admission{}).forKernel() != nil {
 		t.Error("没给准入却得到了一个能用的判定")
 	}
 }
@@ -95,8 +103,7 @@ func TestParseAdmission_默认值必须等于当前实际行为(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.ForLocalauth().Admit(context.Background(),
-		localauth.AdmitRequest{Email: "anyone@anywhere.invalid"}); err != nil {
+	if err := a.Policy().Admit(context.Background(), localaccount.AdmitRequest{Email: "anyone@anywhere.invalid"}); err != nil {
 		t.Fatalf("默认策略拒绝了注册 —— 这会让一次重构悄悄关掉线上的注册功能: %v", err)
 	}
 }

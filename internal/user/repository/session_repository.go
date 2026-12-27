@@ -2,11 +2,14 @@ package repository
 
 import (
 	"context"
-	"github.com/bukahou/geass/pkg/binuuid"
+	"errors"
+	"fmt"
+	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // SessionRepository 封装 user_sessions 表的数据访问。
@@ -34,6 +37,9 @@ type SessionRepository interface {
 
 	// FillDeviceInfoIfEmpty 仅当 device_info 为空时写入 (老会话补设备名; 已有的不覆盖)。
 	FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error
+
+	// FindOrigin 这个人的这条会话是怎么登录来的; 没有这条、已失效、或没记过认证时刻时 found 为 false。
+	FindOrigin(ctx context.Context, userID binuuid.ID, sessionID string) (origin SessionOrigin, found bool, err error)
 }
 
 type sessionRepository struct {
@@ -70,6 +76,25 @@ func (r *sessionRepository) Revoke(ctx context.Context, sessionID int64) (int64,
 		return 0, res.Error
 	}
 	return res.RowsAffected, nil
+}
+
+func (r *sessionRepository) FindOrigin(ctx context.Context, userID binuuid.ID, sessionID string) (SessionOrigin, bool, error) {
+	var row model.Session
+	err := r.db.WithContext(ctx).Where("id = ? AND user_id = ? AND "+liveSession, sessionID, userID, time.Now()).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return SessionOrigin{}, false, nil
+	}
+	if err != nil {
+		return SessionOrigin{}, false, fmt.Errorf("读会话的来历: %w", err)
+	}
+	if row.AuthenticatedAt == nil {
+		return SessionOrigin{}, false, nil
+	}
+	origin := SessionOrigin{AuthenticatedAt: *row.AuthenticatedAt}
+	if row.Upstream != nil {
+		origin.Upstream = *row.Upstream
+	}
+	return origin, true, nil
 }
 
 func (r *sessionRepository) FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error {

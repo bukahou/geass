@@ -23,16 +23,16 @@ type userNotFound struct{}
 func (userNotFound) Error() string { return "用户不存在" }
 func (userNotFound) Unwrap() error { return gorm.ErrRecordNotFound }
 
-// UserRepository 封装 users 表的数据访问。GetBy* 没有这个用户时返回 ErrUserNotFound。
+// UserRepository 封装 users 表里两种账号共有的数据访问。GetByID 没有这个用户时返回 ErrUserNotFound。
+// 只属于一种账号的 (口令、标识、上游身份) 在 LocalAccountStore 与 NewSocialAccountStore。
 type UserRepository interface {
 	GetByID(ctx context.Context, id binuuid.ID) (*model.User, error)
-	GetByUsername(ctx context.Context, username string) (*model.User, error)
+	// ExistsByUsername 两种账号都算, 软删的也算 (它们都占着唯一约束)。
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 
 	Insert(ctx context.Context, u *model.User) error
 	// UpdateInfo 改显示名。⛔ 不碰 email: 改邮箱只走验证流程; 而且没有邮箱的账号是 NULL, 写成空串会撞唯一键。
 	UpdateInfo(ctx context.Context, id binuuid.ID, name string) error
-	UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error
 	UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error
 	UpdateLastLogin(ctx context.Context, id binuuid.ID) error // 同时 login_count +1
 
@@ -53,18 +53,6 @@ func NewUserRepository(db *gorm.DB) UserRepository {
 func (r *userRepository) GetByID(ctx context.Context, id binuuid.ID) (*model.User, error) {
 	var u model.User
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&u).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrUserNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
-}
-
-func (r *userRepository) GetByUsername(ctx context.Context, username string) (*model.User, error) {
-	var u model.User
-	err := r.db.WithContext(ctx).Where("username = ?", username).Take(&u).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrUserNotFound
 	}
@@ -97,13 +85,6 @@ func (r *userRepository) UpdateInfo(ctx context.Context, id binuuid.ID, name str
 		// 就是 DisplayName (见 internal/user/api/mapper.go)。
 		// ⛔ 这里曾经硬写 "name", 而表里没有那一列 → PUT /api/user 生产 500。
 		Update(model.ColUserDisplayName, name).Error
-}
-
-func (r *userRepository) UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error {
-	return r.db.WithContext(ctx).
-		Model(&model.User{}).
-		Where("id = ?", id).
-		Update(model.ColUserPasswordHash, hashedPassword).Error
 }
 
 func (r *userRepository) UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error {

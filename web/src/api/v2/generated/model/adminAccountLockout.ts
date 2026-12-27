@@ -13,7 +13,8 @@ export interface AdminAccountLockout {
   account: AdminAccountBrief;
   /** 连续输错几次 */
   failures: number;
+  /** 最近一次输错。最多早几分钟 */
   lastFailedAt: string;
-  /** 没有新的失败的话, 大约这时自动解开。没有这个字段 = 不会自己解开 */
+  /** 没有新的失败的话, 大约这时自动解开 */
   releasedAt?: string;
 }

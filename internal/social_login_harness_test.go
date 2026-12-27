@@ -19,6 +19,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
+	"github.com/bukahou/geass/internal/gateway/authlimit"
 	gatewayclient "github.com/bukahou/geass/internal/gateway/client"
 	gatewayconfig "github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
@@ -58,6 +60,8 @@ type socialEnv struct {
 	tag        string // 本用例独有; 上游编号与邮箱 (⇒ 用户名) 都以它开头
 	logs       *lockedBuffer
 	spans      *tracetest.SpanRecorder
+	background *user.Background
+	userURL    string
 }
 
 type socialOptions struct {
@@ -67,6 +71,14 @@ type socialOptions struct {
 	upstreamDown bool
 	// kernelOff user 服务没配上游
 	kernelOff bool
+
+	// 以下给本地账号的往返测试用 (local_account_harness_test.go); 不给时用替身, 或与没配相同
+	signer     userclient.AuthClient      // 签令牌; 不给 = stubSigner
+	verifier   gatewayclient.AuthClient   // 网关验令牌; 不给 = 没有要登录的请求
+	epochs     localaccount.EpochStore    // 吊销纪元, 两个服务共用
+	messages   localaccount.MessageSender // 发信; 不给 = 不发
+	reuseGrace time.Duration              // 续期的重用宽限
+	userDB     *gorm.DB                   // user 服务单独用的连接; 不给 = 与测试同一个
 }
 
 func newSocialEnv(t *testing.T, opts socialOptions) *socialEnv {
@@ -84,7 +96,7 @@ func newSocialEnv(t *testing.T, opts socialOptions) *socialEnv {
 	t.Cleanup(e.deleteRows)
 	e.captureTelemetry()
 	userURL, gatewayURL := freeAddr(t), freeAddr(t)
-	e.gatewayURL = "http://" + gatewayURL
+	e.gatewayURL, e.userURL = "http://"+gatewayURL, "http://"+userURL
 	e.startUser(userURL, opts)
 	e.startGateway(gatewayURL, "http://"+userURL, opts)
 	return e
@@ -101,7 +113,7 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 		upstream.IssuerURL = "http://" + freeAddr(e.t)
 	}
 	deps := user.Deps{
-		DB: e.db, AuthClient: stubSigner{}, Mailer: mailer.NewNoopMailer(nil),
+		DB: e.db, AuthClient: stubSigner{}, Messages: mailer.NewNoopMailer(), Epochs: opts.epochs, RefreshReuseGrace: opts.reuseGrace,
 		VerificationPepper: []byte("roundtrip-pepper-0123456789"),
 		AccessTokenTTL:     15 * time.Minute,
 		RefreshTokenTTL:    time.Hour, LoginsKeptFor: 24 * time.Hour,
@@ -113,14 +125,23 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 	if opts.kernelOff {
 		deps.SocialLogin = nil
 	}
-	mux := http.NewServeMux()
-	start, err := user.Register(mux, deps)
-	if err != nil {
-		e.t.Fatalf("装配 user 服务: %v", err)
+	if opts.signer != nil {
+		deps.AuthClient = opts.signer
+	}
+	if opts.messages != nil {
+		deps.Messages = opts.messages
+	}
+	if opts.userDB != nil {
+		deps.DB = opts.userDB
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	e.t.Cleanup(cancel)
-	start(ctx)
+	mux := http.NewServeMux()
+	if e.background, err = user.Register(ctx, mux, deps); err != nil {
+		e.t.Fatalf("装配 user 服务: %v", err)
+	}
+	e.background.Start(ctx)
+	e.t.Cleanup(e.drain) // 在途的信与登录记录写完了再删行
 	e.serve(addr, mux)
 }
 
@@ -149,10 +170,12 @@ func (e *socialEnv) startGateway(addr, userURL string, opts socialOptions) {
 		}, users, slog.Default())
 	}
 	bff := gateway.NewBFFHandler(users, social, slog.Default())
-	auth := middleware.NewRESTAuth(nil, nil, cfg.RESTPublicPathList(), cfg.RESTPublicPrefixList(),
-		cfg.RESTRolePrefixList(), cfg.RESTAdminPrefixList(), slog.Default())
+	auth := middleware.NewRESTAuth(opts.verifier, nil, cfg.RESTPublicPathList(), cfg.RESTPublicPrefixList(),
+		cfg.RESTRolePrefixList(), cfg.RESTAdminPrefixList(), slog.Default(),
+		middleware.WithRevocationChecker(localaccount.NewRevocationChecker(opts.epochs)))
+	limit := authlimit.Middleware(cfg.AuthQuotas(), gateway.ErrorWriters().WriteError)
 	mux := http.NewServeMux()
-	mux.Handle("/api/", server.RecordRoute(bff)(middleware.NewCORS(cfg.CORSOrigins())(auth.Handler(bff))))
+	mux.Handle("/api/", server.RecordRoute(bff)(middleware.NewCORS(cfg.CORSOrigins())(limit(auth.Handler(bff)))))
 	limits := middleware.NewRequestLimits(middleware.BodyLimits{Ordinary: cfg.MaxRequestBody, Admin: cfg.MaxAdminRequestBody}, cfg.RequestTimeout)
 	e.serve(addr, middleware.SecurityHeaders(limits(mux)), server.WithRouteNames())
 }
@@ -178,6 +201,13 @@ func (e *socialEnv) serve(addr string, h http.Handler, opts ...server.Option) {
 			e.t.Fatalf("服务 %s 5 秒内没起来: %v", addr, err)
 		}
 	}
+}
+
+// drain 等在途的信与登录记录做完。
+func (e *socialEnv) drain() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e.background.Drain(ctx)
 }
 
 // captureTelemetry 收下两个服务的全部日志与 span。

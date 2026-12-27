@@ -9,6 +9,7 @@
  */
 
 export interface SendRegisterCodeInput {
+  /** 3 到 32 位, 字母、数字与 _ . -; 存成小写 */
   username: string;
   email: string;
 }

@@ -237,10 +237,20 @@ func deviceChanges(row operationRow) []OperationChange {
 	return []OperationChange{{"设备", text, "已退出"}}
 }
 
-func lockoutSentence(operationRow, []string) (string, string) { return "解开了", "的登录锁定" }
+// 解锁先记后做: 没解成的另有一条, 改后仍是锁着的。
+func lockoutSentence(first operationRow, _ []string) (string, string) {
+	if decodeState[operationlog.LockoutState](first.AfterState).Locked {
+		return "没能解开", "的登录锁定 (出错了)"
+	}
+	return "解开了", "的登录锁定"
+}
 
 func lockoutChanges(row operationRow) []OperationChange {
-	return []OperationChange{{"登录锁定", fmt.Sprintf("锁着 (输错 %d 次)", decodeState[operationlog.LockoutState](row.BeforeState).Failures), "已解开"}}
+	after := "已解开"
+	if decodeState[operationlog.LockoutState](row.AfterState).Locked {
+		after = "没有解开"
+	}
+	return []OperationChange{{"登录锁定", fmt.Sprintf("锁着 (输错 %d 次)", decodeState[operationlog.LockoutState](row.BeforeState).Failures), after}}
 }
 
 // ---- 运维 ----

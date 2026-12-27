@@ -41,17 +41,14 @@ func userToProto(u *model.User, perms []string) *userv1.User {
 		Permissions:   perms,
 		CreatedAt:     timestampOrNil(u.CreatedAt),
 		UpdatedAt:     timestampOrNil(u.UpdatedAt),
-		// ⚠️ auth_type 列已不存在 —— 从「有没有口令哈希」推导。
-		// 契约保留这个字段是因为管理台要据此决定显不显示密码相关操作,
-		// 而那是个真实需求; 变的只是数据源 (一个事实一个来源)。
 		AuthType:      authTypeOf(u),
 		UpstreamEmail: u.UpstreamEmail,
 	}
 }
 
-// authTypeOf 由 password_hash 是否为 NULL 推导账号类型。
+// authTypeOf 用什么登录, 看账号种类。⛔ 不看有没有口令: 还没设过口令的本地账号也没有。
 func authTypeOf(u *model.User) string {
-	if u.IsOIDCOnly() {
+	if u.Kind == model.KindThirdParty {
 		return "federated"
 	}
 	return "password"

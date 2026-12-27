@@ -195,7 +195,6 @@ func (u tracedUsers) GetByID(_ context.Context, id binuuid.ID) (*model.User, err
 	u.line.mark("读账号")
 	return out, nil
 }
-func (tracedUsers) UpdateLastLogin(context.Context, binuuid.ID) error { return nil }
 
 type tracedSigner struct {
 	recordingSigner
@@ -209,7 +208,7 @@ func (s *tracedSigner) Sign(ctx context.Context, in client.SignInput) (*client.S
 
 // ⭐ 恰好在登录收尾的途中封禁 (按真的次序: 改状态 → 踢会话 → 推纪元), 不管落在哪两步之间, 都拿不到能用的令牌:
 // 要么登录被拒、刚写的会话也收回了, 要么会话被踢掉、令牌早于封禁推出来的纪元。
-func Test登录收尾_途中封禁拿不到能用的令牌(t *testing.T) {
+func TestDeviceSessions_途中封禁拿不到能用的令牌(t *testing.T) {
 	for _, after := range []string{"读纪元", "写会话", "读账号", "签令牌"} {
 		t.Run("封在「"+after+"」之后", func(t *testing.T) {
 			line, epochs, state := &timeline{after: after}, &sync.Map{}, &sync.Map{}
@@ -222,10 +221,7 @@ func Test登录收尾_途中封禁拿不到能用的令牌(t *testing.T) {
 			}
 			user := &model.User{ID: binuuid.MustNew(), Username: "tester", Status: model.StatusActive}
 			signer := &tracedSigner{line: line}
-			svc := &authService{
-				tokens: newTestTokens(t, signer, tracedEpochs{line, epochs}), userRepo: users,
-				sessions: guard, loginRepo: nopLoginRepo{}, permRepo: nopPermRepo{},
-			}
+			devices := testDevices(t, guard, users, newTestTokens(t, signer, tracedEpochs{line, epochs}))
 			var bannedAt time.Time
 			line.inject = func() {
 				state.Store("status", model.StatusBanned)
@@ -236,7 +232,7 @@ func Test登录收尾_途中封禁拿不到能用的令牌(t *testing.T) {
 				epochs.Store(user.ID.String(), bannedAt)
 			}
 
-			res, err := svc.issueSession(context.Background(), user, LoginInput{})
+			res, err := devices.Start(context.Background(), user.ID, repository.SessionOrigin{}, time.Time{})
 			if bannedAt.IsZero() {
 				t.Fatalf("没有走到「%s」, 实际经过 %v", after, line.steps)
 			}
@@ -258,7 +254,7 @@ func Test登录收尾_途中封禁拿不到能用的令牌(t *testing.T) {
 }
 
 // 签不出令牌时, 刚写的会话不留着 (没有人拿到过它)。
-func Test登录收尾_签不出令牌就收回会话(t *testing.T) {
+func TestDeviceSessions_签不出令牌就收回会话(t *testing.T) {
 	signRetryDelays = []time.Duration{time.Millisecond}
 	t.Cleanup(func() { signRetryDelays = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond} })
 	state := &sync.Map{}
@@ -269,11 +265,8 @@ func Test登录收尾_签不出令牌就收回会话(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := &model.User{ID: binuuid.MustNew(), Status: model.StatusActive}
-	svc := &authService{
-		tokens: newTestTokens(t, &flakyAuth{failures: 99}, nil), userRepo: users,
-		sessions: guard, loginRepo: nopLoginRepo{}, permRepo: nopPermRepo{},
-	}
-	if res, err := svc.issueSession(context.Background(), user, LoginInput{}); err == nil || errors.Is(err, ErrUserBanned) || res != nil {
+	devices := testDevices(t, guard, users, newTestTokens(t, &flakyAuth{failures: 99}, nil))
+	if res, err := devices.Start(context.Background(), user.ID, repository.SessionOrigin{}, time.Time{}); err == nil || errors.Is(err, ErrUserBanned) || res != nil {
 		t.Fatalf("应是内部错误, 实际 %+v %v", res, err)
 	}
 	if live, _ := guard.List(context.Background(), user.ID.String()); len(live) != 0 {

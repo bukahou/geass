@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/sourcelimit"
 	"github.com/bukahou/geass/pkg/clientsource"
 )
@@ -28,8 +29,14 @@ type Quotas struct {
 	SocialStart sourcelimit.Quota
 }
 
-// errTooFrequent 交给网关统一的错误出口, 对外是 429。
-var errTooFrequent = connect.NewError(connect.CodeResourceExhausted, errors.New("操作太频繁, 稍等一会儿再试"))
+// errTooFrequent 交给网关统一的错误出口, 对外是 429; reason 与下游锁定、限量时的相同, 客户端一套处理。
+var errTooFrequent = func() error {
+	err := connect.NewError(connect.CodeResourceExhausted, errors.New("操作太频繁, 稍等一会儿再试"))
+	if detail, derr := connect.NewErrorDetail(&userv1.AccountFailure{Reason: "throttled"}); derr == nil {
+		err.AddDetail(detail)
+	}
+	return err
+}()
 
 // Middleware 返回限频率的中间件; 被拦的由 writeError (网关统一的错误出口) 回 429, 另带 Retry-After。
 //

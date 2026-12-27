@@ -9,7 +9,9 @@
  */
 
 export interface RegisterInput {
+  /** 同 SendRegisterCodeInput */
   username: string;
+  /** 8 到 128 位 */
   password: string;
   nickname?: string;
   email: string;

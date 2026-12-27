@@ -3,37 +3,21 @@ package mailer
 import (
 	"context"
 	"log/slog"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 )
 
-// NoopMailer 不真发邮件, 把邮件内容打印到 slog (含 token)。
+// NoopMailer 不真发, 只记一条日志。给没配发信的环境用。
 //
-// 开发期 / CI 用. 让本地开发者从日志里 copy token 测试邮件验证流程。
-//
-// 生产**严禁**用 NoopMailer (验证 token 会进日志)。
-type NoopMailer struct {
-	Logger *slog.Logger
-}
+// ⛔ 日志里没有验证码, 连主题与正文都不记: 日志会送去别处, 看得到日志的人就能替别人完成找回。
+// 开发时要收信就配一个测试收件箱 (GEASS_USER_MAILER=smtp)。
+type NoopMailer struct{}
 
-// NewNoopMailer 构造。logger 为 nil 时使用 slog.Default()。
-func NewNoopMailer(logger *slog.Logger) *NoopMailer {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &NoopMailer{Logger: logger}
-}
+// NewNoopMailer 构造。
+func NewNoopMailer() *NoopMailer { return &NoopMailer{} }
 
-func (m *NoopMailer) Send(ctx context.Context, to, subject, htmlBody string) error {
-	preview := htmlBody
-	const maxPreview = 2000 // 够显示完整短邮件 (验证码/链接都在其中), dev 读日志取码用
-	if len(preview) > maxPreview {
-		preview = preview[:maxPreview] + "...(truncated)"
-	}
-
-	// 带 ctx: 开发期从这条日志能跳到触发它的完整调用链 (注册 / 找回密码等)
-	m.Logger.InfoContext(ctx, "📧 邮件 (NoopMailer, 未真发送)",
-		"to", to,
-		"subject", subject,
-		"body_preview", preview,
-	)
+// SendMessage 实现 localaccount.MessageSender。
+func (*NoopMailer) SendMessage(ctx context.Context, m messages.Message) error {
+	slog.InfoContext(ctx, "有一封信, 这个环境不发信", "event", "mail.not_sent", "kind", kindOf(m), "locale", m.Locale)
 	return nil
 }

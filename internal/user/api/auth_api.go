@@ -13,6 +13,7 @@ import (
 )
 
 // AuthAPI 实现 user.v1.AuthServiceHandler (Login / Register / Logout / Refresh)。
+// 登录与注册没成功时的错误见 account_failure.go。
 type AuthAPI struct {
 	svc service.AuthService
 }
@@ -26,31 +27,25 @@ var _ userv1connect.AuthServiceHandler = (*AuthAPI)(nil)
 // ============ Login ============
 
 func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRequest]) (*connect.Response[userv1.LoginResponse], error) {
-	result, err := a.svc.Login(ctx, service.LoginInput{
-		Username:   req.Msg.GetUsername(),
-		Password:   req.Msg.GetPassword(),
-		ClientIP:   req.Msg.GetClientIp(),
-		DeviceInfo: req.Msg.GetDeviceInfo(),
-		UserAgent:  req.Msg.GetUserAgent(),
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
+		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), DeviceInfo: req.Msg.GetDeviceInfo(),
 	})
-	if errors.Is(err, service.ErrInvalidCredentials) {
-		return nil, unauthenticated(err)
-	}
-	if errors.Is(err, service.ErrUserBanned) {
-		return nil, permissionDenied(err)
-	}
+	result, err := a.svc.Login(ctx, service.LoginInput{Identifier: req.Msg.GetUsername(), Password: req.Msg.GetPassword()})
 	if err != nil {
-		return nil, internalErr(ctx, err)
+		return nil, accountFailure(ctx, err, flowSignIn)
 	}
+	return connect.NewResponse(loginToProto(result)), nil
+}
 
-	resp := connect.NewResponse(&userv1.LoginResponse{
+// loginToProto 口令登录与第三方登录返回同一个形状 —— 出口只有一个, 上层不必分辨来路。
+func loginToProto(result *service.LoginResult) *userv1.LoginResponse {
+	return &userv1.LoginResponse{
 		AccessToken:      result.AccessToken,
 		RefreshToken:     result.RefreshToken,
 		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
 		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
 		User:             userToProto(result.User, result.Permissions),
-	})
-	return resp, nil
+	}
 }
 
 // ============ SendRegisterCode ============
@@ -86,24 +81,13 @@ func (a *AuthAPI) LoginWithIdentity(ctx context.Context, req *connect.Request[us
 		return nil, internalErr(ctx, err)
 	}
 
-	// 与密码登录返回同一个 LoginResponse —— 出口只有一个, 上层不必分辨来路
-	return connect.NewResponse(&userv1.LoginResponse{
-		AccessToken:      result.AccessToken,
-		RefreshToken:     result.RefreshToken,
-		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
-		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
-		User:             userToProto(result.User, result.Permissions),
-	}), nil
+	return connect.NewResponse(loginToProto(result)), nil
 }
 
 func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[userv1.SendRegisterCodeRequest]) (*connect.Response[userv1.SendRegisterCodeResponse], error) {
-	err := a.svc.SendRegisterCode(ctx, service.SendRegisterCodeInput{
-		Username: req.Msg.GetUsername(),
-		Email:    req.Msg.GetEmail(),
-		ClientIP: req.Msg.GetClientIp(),
-	})
-	if err != nil {
-		return nil, mapVerificationError(ctx, err)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	if err := a.svc.SendRegisterCode(ctx, req.Msg.GetUsername(), req.Msg.GetEmail()); err != nil {
+		return nil, accountFailure(ctx, err, flowRegistration)
 	}
 	return connect.NewResponse(&userv1.SendRegisterCodeResponse{}), nil
 }
@@ -111,6 +95,7 @@ func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[use
 // ============ Register ============
 
 func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.RegisterRequest]) (*connect.Response[userv1.RegisterResponse], error) {
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp()})
 	user, advice, err := a.svc.Register(ctx, service.RegisterInput{
 		Username: req.Msg.GetUsername(),
 		Password: req.Msg.GetPassword(),
@@ -119,15 +104,14 @@ func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.Regi
 		Code:     req.Msg.GetCode(),
 	})
 	if err != nil {
-		return nil, mapVerificationError(ctx, err)
+		return nil, accountFailure(ctx, err, flowRegistration)
 	}
-	return connect.NewResponse(&userv1.RegisterResponse{
-		User: userToProto(user, nil), // ⭐ 新注册用户权限集为空, 这是正确的
-		// ⭐ 泄露评估必须带出去 —— 警告放行的前提是前端能提示。
-		PasswordBreached: advice.Breached,
-		BreachCount:      int64(advice.BreachCount),
-		BreachChecked:    advice.Checked,
-	}), nil
+	out := &userv1.RegisterResponse{User: userToProto(user, nil)} // ⭐ 新注册用户权限集为空, 这是正确的
+	// ⭐ 泄露评估必须带出去 —— 警告放行的前提是前端能提示。没查过时三项都是零值 (checked = false)
+	if advice != nil {
+		out.PasswordBreached, out.BreachCount, out.BreachChecked = advice.Breached, int64(advice.BreachCount), advice.Checked
+	}
+	return connect.NewResponse(out), nil
 }
 
 // ============ Logout ============

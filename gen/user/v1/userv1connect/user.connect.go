@@ -137,8 +137,7 @@ const (
 
 // AuthServiceClient is a client for the user.v1.AuthService service.
 type AuthServiceClient interface {
-	// Login 登录: 验密码 + 调 auth.Sign + 写 user_logins + 创建 user_sessions。
-	// user_id 从请求体推断 (此时未登录)。
+	// Login 口令登录。没成功时附 AccountFailure。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// LoginWithIdentity 第三方身份登录 (akasha 中枢)。
 	//
@@ -149,10 +148,10 @@ type AuthServiceClient interface {
 	// aud/iss/exp 校验。本 RPC 不做任何密码学验证, 它只回答"这个 subject 是谁"。
 	// 换言之: 能调到这个端点就等于已经证明了身份 —— 它【绝不可】暴露到公网。
 	LoginWithIdentity(context.Context, *connect.Request[v1.LoginWithIdentityRequest]) (*connect.Response[v1.LoginResponse], error)
-	// SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
-	// 用户还未创建 (无登录态), 走公开端点。
+	// SendRegisterCode 注册第一步: 往邮箱发 6 位验证码 (10 分钟有效)。用户还未创建 (无登录态), 走公开端点。
+	// 没成功时附 AccountFailure。
 	SendRegisterCode(context.Context, *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error)
-	// Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
+	// Register 注册第二步: 验码 → 建号。没成功时附 AccountFailure。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
 	// Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
@@ -252,8 +251,7 @@ func (c *authServiceClient) Refresh(ctx context.Context, req *connect.Request[v1
 
 // AuthServiceHandler is an implementation of the user.v1.AuthService service.
 type AuthServiceHandler interface {
-	// Login 登录: 验密码 + 调 auth.Sign + 写 user_logins + 创建 user_sessions。
-	// user_id 从请求体推断 (此时未登录)。
+	// Login 口令登录。没成功时附 AccountFailure。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// LoginWithIdentity 第三方身份登录 (akasha 中枢)。
 	//
@@ -264,10 +262,10 @@ type AuthServiceHandler interface {
 	// aud/iss/exp 校验。本 RPC 不做任何密码学验证, 它只回答"这个 subject 是谁"。
 	// 换言之: 能调到这个端点就等于已经证明了身份 —— 它【绝不可】暴露到公网。
 	LoginWithIdentity(context.Context, *connect.Request[v1.LoginWithIdentityRequest]) (*connect.Response[v1.LoginResponse], error)
-	// SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
-	// 用户还未创建 (无登录态), 走公开端点。
+	// SendRegisterCode 注册第一步: 往邮箱发 6 位验证码 (10 分钟有效)。用户还未创建 (无登录态), 走公开端点。
+	// 没成功时附 AccountFailure。
 	SendRegisterCode(context.Context, *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error)
-	// Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
+	// Register 注册第二步: 验码 → 建号。没成功时附 AccountFailure。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
 	// Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
