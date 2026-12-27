@@ -141,7 +141,11 @@ func (s *SocialLogin) afterSignIn(w http.ResponseWriter, r *http.Request, in fed
 		return
 	}
 	if err != nil {
-		slog.ErrorContext(r.Context(), "第三方登录建会话失败", "provider", in.Upstream, "err", err)
+		level := slog.LevelError
+		if errors.Is(r.Context().Err(), context.Canceled) {
+			level = slog.LevelInfo // 用户自己关掉了页面, 不是故障
+		}
+		slog.Log(r.Context(), level, "第三方登录建会话失败", "provider", in.Upstream, "err", err)
 		s.redirectFailure(w, r, loginreturn.ReasonApplication, in.Next)
 		return
 	}
