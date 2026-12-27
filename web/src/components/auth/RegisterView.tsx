@@ -3,6 +3,7 @@
 /**
  * 注册, 两步: 用户名与邮箱 → 邮箱收到的验证码与密码; 做完直接登录。
  *
+ * ⭐ 已经登录的人直接送走 (useLeaveSignedIn); 在这里注册好的照常走完, 密码泄露过的提醒看得到。
  * ⭐ 用户名、邮箱在第二步才发现不能用的 (这中间被别人占了), 回到第一步说在那一格下面。
  * ⭐ 邮箱已经有账号时后端照样说「发了」(不透露谁注册过), 改为写信告诉那个邮箱的主人 —— 这里分不出来, 也不去猜。
  */
@@ -24,6 +25,7 @@ import { emailCodeProblem, readEmailCode } from "./emailCode";
 import { explainFailure } from "./failure";
 import { useAccountForm } from "./useAccountForm";
 import { useAccountRules, usernameTipKey } from "./useAccountRules";
+import { useLeaveSignedIn } from "./useLeaveSignedIn";
 import { usePasswordDone } from "./usePasswordDone";
 import { useResendWait } from "./useResendWait";
 
@@ -35,6 +37,7 @@ export function RegisterView() {
   const { form, submit, run, fail, busy, failure, alert, errorsOf } = useAccountForm("register");
   const { left, send } = useResendWait();
   const { outcome, finish } = usePasswordDone(next);
+  const leaving = useLeaveSignedIn(next, busy || outcome !== null);
   const [step, setStep] = useState<"identity" | "code">("identity");
   // 验证码发给了谁; 回到第一步时照样填着
   const [account, setAccount] = useState({ username: "", email: "" });
@@ -69,7 +72,7 @@ export function RegisterView() {
   });
 
   const page = (headline: string, hint: string, panel: ReactNode, announce = false) => (
-    <GatePage crumb={t("register.title")} headline={headline} hint={hint} announce={announce}>
+    <GatePage guestsOnly leaving={leaving} crumb={t("register.title")} headline={headline} hint={hint} announce={announce}>
       {panel}
     </GatePage>
   );
