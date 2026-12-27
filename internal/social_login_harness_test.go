@@ -121,6 +121,7 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 	deps := user.Deps{
 		DB: e.db, AuthClient: stubSigner{}, Messages: mailer.NewNoopMailer(), Epochs: opts.epochs, RefreshReuseGrace: opts.reuseGrace,
 		VerificationPepper: []byte("roundtrip-pepper-0123456789"),
+		MailHourlyLimit:    1_000_000, // 全站合计只有一个键, 几个包的测试在同一个库里一起计
 		AccessTokenTTL:     15 * time.Minute,
 		RefreshTokenTTL:    time.Hour, LoginsKeptFor: 24 * time.Hour,
 		Admission: admission, FrontendBaseURL: webOrigin, AuthRootSecret: rootSecret,

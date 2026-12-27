@@ -339,7 +339,7 @@ func TestMySignIn_两种账号(t *testing.T) {
 	user := e.account("user")
 	d := e.device(1).mustLogin(user.Username, goodPassword)
 	got := d.mySignIn()
-	if got.AuthType != apiv2.AuthTypePassword || got.Provider != nil || got.Email == nil || *got.Email != *user.Email || !got.CanChangePassword ||
+	if got.AuthType != apiv2.AuthTypePassword || got.Provider != nil || got.Email == nil || *got.Email != *user.Email || got.EmailVerified == nil || !*got.EmailVerified || !got.CanChangePassword ||
 		!got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodPassword || !got.ReauthValid || got.ReauthValidUntil == nil || got.ReauthWindowSeconds != 600 {
 		t.Errorf("本站账号: %+v", got)
 	}
@@ -358,7 +358,7 @@ func TestMySignIn_两种账号(t *testing.T) {
 	}
 	third := &device{e: e, address: e.device(2).address, signedInTokens: signedInTokens{fragment.Get("access_token"), fragment.Get("refresh_token")}}
 	got = third.mySignIn()
-	if got.AuthType != apiv2.AuthTypeFederated || got.Provider == nil || *got.Provider != "google" || *got.ProviderName != "Google" || *got.Email != who.Email ||
+	if got.AuthType != apiv2.AuthTypeFederated || got.Provider == nil || *got.Provider != "google" || *got.ProviderName != "Google" || *got.Email != who.Email || got.EmailVerified != nil ||
 		got.CanChangePassword || got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodThirdParty || !got.ReauthValid {
 		t.Errorf("第三方账号: %+v", got)
 	}

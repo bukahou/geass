@@ -4996,8 +4996,11 @@ type MySignIn struct {
 	CanChangeEmail    bool     `json:"canChangeEmail"`
 	CanChangePassword bool     `json:"canChangePassword"`
 
-	// Email 本站账号是验证过的邮箱, 第三方账号是上游给的。没有邮箱时没有这个字段
+	// Email 本站账号是自己的邮箱 (验证过没有见 emailVerified), 第三方账号是上游给的。没有邮箱时没有这个字段
 	Email *string `json:"email,omitempty"`
+
+	// EmailVerified 本站账号的邮箱验证过没有, 有 email 时才有。false = 还不能用它登录、找回密码; 把它当新邮箱走一遍换邮箱的两步就验证好了。第三方账号没有这个字段
+	EmailVerified *bool `json:"emailVerified,omitempty"`
 
 	// Provider 第三方账号经哪个上游 (google); 本站账号没有这个字段
 	Provider *string `json:"provider,omitempty"`

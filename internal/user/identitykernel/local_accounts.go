@@ -52,6 +52,8 @@ type LocalConfig struct {
 	// Messages 发信; MailContact 信里「不是你做的请联系」的邮箱, 空 = 不写具体地址
 	Messages    localaccount.MessageSender
 	MailContact string
+	// MailHourlyLimit 每小时全站最多寄几封 (找回另算一份, 见 mailQuota), 必须大于 0。被拒的人看到「太频繁, 稍后再试」
+	MailHourlyLimit int
 	// Admission 谁能注册, 与第三方首次登录是同一份
 	Admission Admission
 	// CodeKey 验证码的 HMAC 密钥, 至少 16 字节
@@ -78,6 +80,9 @@ func NewLocalAccounts(cfg LocalConfig) (*LocalAccounts, error) {
 	if cfg.Store == nil || cfg.Revoker == nil || cfg.Messages == nil || cfg.Admission.policy == nil {
 		return nil, errors.New("本地账号缺少用户表、踢会话的、发信的或准入")
 	}
+	if cfg.MailHourlyLimit <= 0 { // ⛔ 0 与负数在内核里是「用它的缺省」与「不限」
+		return nil, fmt.Errorf("每小时全站最多寄几封 (%d) 必须大于 0", cfg.MailHourlyLimit)
+	}
 	store, err := sqlstore.NewStore(cfg.DB, sqlstore.MySQL)
 	if err != nil {
 		return nil, fmt.Errorf("装配本地账号的短期状态: %w", err)
@@ -101,10 +106,10 @@ func NewLocalAccounts(cfg LocalConfig) (*LocalAccounts, error) {
 	accounts, err := localaccount.NewAccounts(localaccount.Config{
 		Users: cfg.Store, Identifiers: cfg.Store, Creator: cfg.Store, Passwords: cfg.Store,
 		// 都放数据库: 放 Redis 的话它会淘汰数据, 锁定与验证码会无声无息地消失
-		Flows: store, LoginCounters: store, SendCounters: store, Codes: store, LongCodes: store,
+		Flows: store, LoginCounters: store, SendCounters: mailQuota{store}, Codes: store, LongCodes: store,
 		Revoker: cfg.Revoker, Epochs: cfg.Epochs,
 		Messages: cfg.Messages, Templates: templates, DefaultLocale: defaultLocale,
-		Policy:    localPolicy(cfg.Admission.registration(), cfg.Breach),
+		Policy:    localPolicy(cfg.Admission.registration(), cfg.Breach, cfg.MailHourlyLimit),
 		Admission: cfg.Admission.policy, Keys: keys, RecoveryLink: recoveryLink(cfg.FrontendBaseURL),
 		SourceKey: func(ctx context.Context) string { return service.RequestOriginFrom(ctx).SourceKey() },
 		Locale: func(ctx context.Context) string {
@@ -129,12 +134,14 @@ func recoveryLink(frontendBaseURL string) func(localaccount.RecoveryLinkToken) s
 }
 
 // localPolicy 没写的都用内核的缺省 (账号连错 10 次、来源合计 50 次之后锁住, 口令对了也不放行; 口令 8–128 位)。
-func localPolicy(registration localaccount.RegistrationMode, breach localaccount.BreachChecker) localaccount.Policy {
+// 发信: 每个地址、每个来源的上限也是缺省的, 只收紧全站合计 —— 换着地址与来源发时, 只有它拦得住。
+func localPolicy(registration localaccount.RegistrationMode, breach localaccount.BreachChecker, mailHourlyLimit int) localaccount.Policy {
 	return localaccount.Policy{
 		Identifiers:      []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
 		UsernameRequired: true,
 		Registration:     registration,
 		Password:         localaccount.PasswordPolicy{Breach: breach, HashConcurrency: hashConcurrency}, // 命中泄露库只警告, 不拒绝
+		Send:             localaccount.SendPolicy{Global: localaccount.SendWindow{Limit: mailHourlyLimit, Window: time.Hour}},
 		ReauthWindow:     reauthWindow,
 	}
 }

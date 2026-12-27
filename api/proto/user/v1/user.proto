@@ -512,12 +512,13 @@ message GetSignInResponse {
   bool local = 1;             // true = 本站账号 (用户名与密码); false = 第三方账号
   string provider = 2;        // 第三方账号经哪个上游 (google); 本站账号为空
   string provider_name = 3;   // 上游的名字, 可直接显示 (Google)
-  string email = 4;           // 本站账号: 验证过的邮箱; 第三方账号: 上游给的。没有时为空
+  string email = 4;           // 本站账号: 自己的邮箱; 第三方账号: 上游给的。没有时为空
   bool can_change_password = 5;
   bool can_change_email = 6;
   ReauthMethod reauth_method = 7;
   google.protobuf.Timestamp reauth_valid_until = 8;  // 没有 = 现在要先再认证一次
   int64 reauth_window_seconds = 9;  // 认证一次管多久
+  bool email_verified = 10;   // 本站账号的 email 验证过没有; false = 不能用它登录、找回。第三方账号恒为 false, 不看它
 }
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)

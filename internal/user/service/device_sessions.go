@@ -7,6 +7,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/bukahou/akasha/pkg/idp/audit"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -43,12 +46,13 @@ type StartedSession struct {
 // Start 给 userID 建一条会话。origin 是这次认证的来历, 记在会话行里; reissueAt 只有改口令、改邮箱之后才给 (内核返回的重签时刻),
 // 别处给零值。来源地址与设备名从 ctx 里取 (RequestOrigin)。
 //
-// 调用前必须已经确认: 用户存在、身份可信。账号现在能不能登录在这里再看一次, 不能的返回 ErrUserBanned。
+// 调用前必须已经确认: 用户存在、身份可信。账号现在能不能登录在这里再看一次, 不能的返回 ErrUserBanned; 口令登录的 (origin.Password)
+// 口令已经不是核对过的那一份时, 返回 invalid_credentials。
 //
-// # 次序: 读吊销纪元 → 写会话 → 再读一次账号能不能用 → 签令牌
+// # 次序: 读吊销纪元 → 写会话 → 再读一次账号能不能用、口令还是不是登录时的那一份 → 签令牌
 //
-// ⛔ 不能换。封禁的次序是「改状态 → 踢掉已有的会话 → 推纪元」, 与它并行时:
-//   - 封禁在再读账号之前改了状态 → 这里读得到, 收回刚写的会话, 不签;
+// ⛔ 不能换。封禁的次序是「改状态 → 踢掉已有的会话 → 推纪元」, 改口令是「写新口令 → 踢掉已有的会话 → 推纪元」, 与它们并行时:
+//   - 对方在再读账号之前改了 → 这里读得到, 收回刚写的会话, 不签;
 //   - 在那之后才改 → 会话已经写进去了, 会被它踢掉; 令牌按写会话之前读的纪元签, 早于它推出来的, 同样失效。
 func (d *DeviceSessions) Start(ctx context.Context, userID binuuid.ID, origin repository.SessionOrigin, reissueAt time.Time) (*StartedSession, error) {
 	epochs := d.tokens.LoadEpochs(ctx, userID)
@@ -61,7 +65,7 @@ func (d *DeviceSessions) Start(ctx context.Context, userID binuuid.ID, origin re
 		return nil, fmt.Errorf("创建 session 失败: %w", err)
 	}
 
-	user, signed, err := d.sign(ctx, userID, session.ID, epochs, reissueAt)
+	user, signed, err := d.sign(ctx, userID, session.ID, origin.Password, epochs, reissueAt)
 	if err != nil {
 		d.Discard(ctx, refreshToken, session.ID) // 没有人拿到过这条会话的令牌, 不留着
 		return nil, err
@@ -72,7 +76,7 @@ func (d *DeviceSessions) Start(ctx context.Context, userID binuuid.ID, origin re
 	}, nil
 }
 
-func (d *DeviceSessions) sign(ctx context.Context, userID binuuid.ID, sessionID string, epochs SigningEpochs, reissueAt time.Time) (*model.User, *client.SignResult, error) {
+func (d *DeviceSessions) sign(ctx context.Context, userID binuuid.ID, sessionID string, checked *repository.CheckedPassword, epochs SigningEpochs, reissueAt time.Time) (*model.User, *client.SignResult, error) {
 	user, err := d.users.GetByID(ctx, userID)
 	if errors.Is(err, ErrUserNotFound) {
 		return nil, nil, ErrUserBanned // 刚好在这之间被删掉: 对本人与停用是一回事
@@ -82,6 +86,10 @@ func (d *DeviceSessions) sign(ctx context.Context, userID binuuid.ID, sessionID 
 	}
 	if !user.CanSignIn() {
 		return nil, nil, ErrUserBanned
+	}
+	if checked != nil && !checked.IsCurrent(user) {
+		slog.InfoContext(ctx, "口令对过之后换掉了, 这次登录不算", "event", string(audit.PasswordStaleCredentialRejected), "reason", "session_start", "user_id", userID.String())
+		return nil, nil, localaccount.NewError(localaccount.CodeInvalidCredentials, "凭据无效") // 与口令不对同一个回答
 	}
 	signed, err := d.tokens.Sign(ctx, user, sessionID, epochs, reissueAt)
 	return user, signed, err

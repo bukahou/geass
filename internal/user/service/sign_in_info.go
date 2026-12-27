@@ -18,8 +18,9 @@ type SignInInfo struct {
 	Local bool // 本站账号 (用户名与密码); false = 第三方账号
 	// Provider 第三方账号经哪个上游, ProviderName 是它的名字; 本站账号为空
 	Provider, ProviderName string
-	// Email 本站账号: 验证过的邮箱; 第三方账号: 上游给的
+	// Email 本站账号: 自己的邮箱, EmailVerified 说它验证过没有 (没验证的不能用来登录与找回); 第三方账号: 上游给的, 不说验证过没有
 	Email                             string
+	EmailVerified                     bool
 	CanChangePassword, CanChangeEmail bool
 	ReauthMethod                      ReauthMethod
 	// ReauthValidUntil 这条会话的近期认证到什么时候; 零值 = 现在要先再认证一次
@@ -63,7 +64,7 @@ func (s *userService) GetSignIn(ctx context.Context, userID binuuid.ID, sessionI
 	}
 	// 改邮箱要先用密码再认证, 所以没有密码的两样都改不了
 	hasPassword := slices.ContainsFunc(methods, func(m localaccount.SignInMethod) bool { return m.Kind == localaccount.MethodPassword })
-	out.Local, out.Email = true, user.EmailOrEmpty()
+	out.Local, out.Email, out.EmailVerified = true, user.EmailOrEmpty(), user.EmailVerified
 	out.CanChangePassword, out.CanChangeEmail = hasPassword, hasPassword
 	return out, nil
 }

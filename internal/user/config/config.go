@@ -110,6 +110,9 @@ type Config struct {
 	SMTPUsername string `env:"GEASS_SMTP_USERNAME"`
 	SMTPPassword string `env:"GEASS_SMTP_PASSWORD"`
 	SMTPFrom     string `env:"GEASS_SMTP_FROM"     envDefault:"Geass <noreply@bukahou.com>"`
+	// MailHourlyLimit 每小时全站最多寄几封验证码的信 (注册与换邮箱合计一份, 找回密码单独一份, 上限相同), 必须大于 0。
+	// 到了上限, 这一小时里再要验证码的人都会看到「太频繁, 稍后再试」。
+	MailHourlyLimit int `env:"GEASS_USER_MAIL_HOURLY_LIMIT" envDefault:"60"`
 	// MailContact 信里「请联系管理员」后面写的邮箱; 不给就只写「请联系管理员」
 	MailContact string `env:"GEASS_USER_MAIL_CONTACT"`
 	// MailHeaderImage 信头背景图的完整地址 (收信的人从公网取, 只能是 https); 不给就是纯深色
@@ -183,6 +186,9 @@ func LoadConfig() (Config, error) {
 		if keep < minRetention {
 			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
 		}
+	}
+	if cfg.MailHourlyLimit <= 0 {
+		return cfg, fmt.Errorf("GEASS_USER_MAIL_HOURLY_LIMIT (%d) 必须大于 0", cfg.MailHourlyLimit)
 	}
 	if cfg.MailContact != "" {
 		if addr, err := mail.ParseAddress(cfg.MailContact); err != nil || addr.Address != cfg.MailContact {

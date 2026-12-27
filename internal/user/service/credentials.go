@@ -145,7 +145,7 @@ func (s *userService) Reauthenticate(ctx context.Context, input ReauthInput) (ti
 
 // ForgotPassword 申请找回。地址有没有账号都成功, 出错的只有与账号无关的几种 (被限、发信没配)。
 func (s *userService) ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error {
-	return s.local.Recovery.Start(ctx, localaccount.RecoveryStart{Address: email, Device: device})
+	return s.local.Recovery.Start(WithRecoveryMail(ctx), localaccount.RecoveryStart{Address: email, Device: device})
 }
 
 // ResetPassword 凭验证码或链接设新口令; 之前的会话全部踢掉, 接着登录这台设备。

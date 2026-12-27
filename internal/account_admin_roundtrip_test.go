@@ -77,6 +77,44 @@ func TestAdmin_建号到登录(t *testing.T) {
 	d.createAccount(map[string]any{"username": e.name("x"), "emailVerified": false}).expect(t, "不是管理员", http.StatusForbidden, "")
 }
 
+// ⭐ 管理员填了邮箱、没确认属于本人: 「账号与安全」要说清还没验证, 这时不能用它登录与找回; 本人往同一个地址收一次码就都能用了。
+func TestAdmin_没确认过的邮箱本人来验证(t *testing.T) {
+	e := newLocalEnv(t, socialOptions{})
+	boss, d := e.admin(), e.device(1)
+	name, email := e.name("quiet"), e.email("quiet")
+	a := boss.createAccount(map[string]any{"username": name, "email": email, "emailVerified": false})
+	a.expect(t, "建号", http.StatusCreated, "")
+	var created apiv2.AdminCreatedAccount
+	a.into(t, &created)
+	done := setupPassword(d, name, created.SetupCode.Code, goodPassword)
+	done.expect(t, "设密码", http.StatusOK, "")
+	d.passwordSet(done)
+
+	check := func(step string, verified bool) {
+		t.Helper()
+		if got := d.mySignIn(); got.Email == nil || *got.Email != email || got.EmailVerified == nil || *got.EmailVerified != verified {
+			t.Errorf("%s: 我的登录方式里的邮箱不对: %s", step, d.call(http.MethodGet, "/api/v2/me/sign-in", nil).body)
+		}
+		e.drain()
+		mails := e.inbox.count()
+		forgot(e.device(3), email).expect(t, step+": 申请找回", http.StatusNoContent, "")
+		e.drain()
+		if sent := e.inbox.count() - mails; (sent == 1) != verified {
+			t.Errorf("%s: 找回寄了 %d 封", step, sent)
+		}
+		if status := e.device(4).login(email, goodPassword).status; (status == http.StatusOK) != verified {
+			t.Errorf("%s: 用邮箱登录得到 %d", step, status)
+		}
+	}
+	check("验证之前", false)
+	waitPastSecond()
+	d.startEmailChange(email).expect(t, "往原来的地址发码", http.StatusNoContent, "")
+	d.call(http.MethodPost, "/api/v2/me/email/confirm", fields{"code": e.inbox.next().code(t)}).expect(t, "验证", http.StatusOK, "")
+	d.mustLogin(name, goodPassword)
+	e.db.Exec("DELETE FROM idp_local_counters WHERE counter_key = ?", "send:recover_password:"+email) // 同一个地址 60 秒里只能申请一次
+	check("验证之后", true)
+}
+
 // ageSessions 让这次测试里登录着的都变成 11 分钟前认证的。
 func (e *localEnv) ageSessions() {
 	e.t.Helper()

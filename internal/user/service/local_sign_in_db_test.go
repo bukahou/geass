@@ -30,6 +30,22 @@ type localFixture struct {
 	kernel *localaccount.Accounts
 	recent *RecentAuth
 	tag    string
+	// beforeSession 下一条会话写进库之前插进来做的事, 只做一次
+	beforeSession func()
+}
+
+// sessionsWithGap 写会话之前先做 fixture 插进来的事: 造「内核交出结果之后、会话写进去之前」这一段里发生的事。
+type sessionsWithGap struct {
+	localauth.SessionStore
+	f *localFixture
+}
+
+func (s sessionsWithGap) Create(ctx context.Context, rec localauth.SessionRecord, hash []byte) (localauth.SessionRecord, error) {
+	if meanwhile := s.f.beforeSession; meanwhile != nil {
+		s.f.beforeSession = nil
+		meanwhile()
+	}
+	return s.SessionStore.Create(ctx, rec, hash)
 }
 
 func newLocalFixture(t *testing.T) *localFixture {
@@ -39,7 +55,8 @@ func newLocalFixture(t *testing.T) *localFixture {
 func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *AccessTokens, clock ...func() time.Time) *localFixture {
 	t.Helper()
 	db := testdb.Open(t)
-	users, sessions, perms := repository.NewUserRepository(db), repository.NewSessionStore(db), repository.NewPermissionRepository(db)
+	f := &localFixture{t: t, db: db, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
+	users, sessions, perms := repository.NewUserRepository(db), sessionsWithGap{repository.NewSessionStore(db), f}, repository.NewPermissionRepository(db)
 	guard, err := localauth.NewSessionGuard(sessions, NewAccountStatusFunc(users), time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +85,7 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &localFixture{t: t, db: db, users: users, auth: auth, svc: svc, kernel: kernel, recent: recent, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
+	f.users, f.auth, f.svc, f.kernel, f.recent = users, auth, svc, kernel, recent
 	t.Cleanup(func() {
 		records.Wait(context.Background())
 		like := f.tag + "%"

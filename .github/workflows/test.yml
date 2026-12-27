@@ -114,6 +114,10 @@ jobs:
       - name: Test all
         run: go test ./...
 
+      # 账号相关的包并发多 (续期、封禁与登录撞上、在后台发信与记登录), 另带竞争检测跑一遍
+      - name: Test account packages with race detector
+        run: go test -race ./internal ./internal/auth/... ./internal/user/... ./internal/gateway/...
+
   # 生成代码与契约一致: proto / OpenAPI 改了没重新生成, 或手改了 gen/, 都在这里失败; 顺带跑 buf lint。
   # ⚠️ 生成器版本钉死且与 go.mod 对齐 (protoc-gen-go = google.golang.org/protobuf, protoc-gen-connect-go = connectrpc.com/connect),
   #    版本一漂, 生成物头部的版本号就会变, 这一步会报「不一致」—— 那正是要升级时一起重新生成的提醒。

@@ -105,6 +105,9 @@ func toMySignIn(m *userv1.GetSignInResponse) api.MySignIn {
 	}
 	if m.GetLocal() {
 		out.AuthType = api.AuthTypePassword
+		if out.Email != nil {
+			out.EmailVerified = new(m.GetEmailVerified())
+		}
 	}
 	return out
 }

@@ -73,15 +73,14 @@ func (s *SignIns) Start(ctx context.Context, userID account.UserID, origin repos
 	return s.resultOf(ctx, uid, started), nil
 }
 
-// Finish 本地账号的流程走完之后登录这台设备。
-//
-// ⚠️ 拿到流程的结果就调它, 中间不隔别的步骤: 内核交出结果之前比对过一次口令, 之后换掉的口令挡不住这次登录。
-func (s *SignIns) Finish(ctx context.Context, step *localaccount.Step) (*LoginResult, error) {
+// Finish 本地账号的流程走完之后登录这台设备。checked 是口令登录比对的那一份口令: 从那之后口令换过的不算登录;
+// nil = 口令就是这个人刚刚设的, 不比。
+func (s *SignIns) Finish(ctx context.Context, step *localaccount.Step, checked *repository.CheckedPassword) (*LoginResult, error) {
 	auth, err := finished(ctx, step)
 	if err != nil {
 		return nil, err
 	}
-	login, err := s.Start(ctx, auth.UserID, repository.SessionOrigin{AuthenticatedAt: auth.At})
+	login, err := s.Start(ctx, auth.UserID, repository.SessionOrigin{AuthenticatedAt: auth.At, Password: checked})
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +95,7 @@ func (s *SignIns) FinishAfterPassword(ctx context.Context, step *localaccount.St
 	loginCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), credentialSettleTime)
 	defer cancel()
 	out := PasswordSet{Advice: step.Advice}
-	login, err := s.Finish(loginCtx, step)
+	login, err := s.Finish(loginCtx, step, nil)
 	if err != nil {
 		slog.WarnContext(ctx, "口令已经设好, 但这台设备没登录上, 要用新口令登录", "err", err)
 		return out

@@ -44,12 +44,14 @@ type sessionStore struct {
 	reuseGrace time.Duration
 }
 
-// SessionOrigin 一条会话是怎么登录来的, 建会话时一起写进那一行。
+// SessionOrigin 一条会话是怎么登录来的。前两项建会话时一起写进那一行。
 type SessionOrigin struct {
 	// AuthenticatedAt 认证完成的时刻; 零值 = 不知道 (存 NULL)
 	AuthenticatedAt time.Time
 	// Upstream 经哪个上游; 空 = 不是第三方登录 (存 NULL)
 	Upstream string
+	// Password 口令登录比对的是哪一份口令, 写完会话还要再比一次; nil = 不比 (不是凭口令登录, 或口令是这个人刚刚设的)
+	Password *CheckedPassword
 }
 
 type sessionOriginKey struct{}

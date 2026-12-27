@@ -607,6 +607,24 @@ func TestLocal_信的语言(t *testing.T) {
 	}
 }
 
+// 找回密码的全站名额单独一份 (上限本身见 identitykernel 的 TestMailQuota): 注册计不到它头上, 它也计不到注册头上。
+func TestLocal_找回的全站名额单独算(t *testing.T) {
+	e := newLocalEnv(t, socialOptions{})
+	user, d := e.account("user"), e.device(1)
+	ownShare := func() (n int) {
+		return e.count("SELECT COALESCE(SUM(fail_count), 0) FROM idp_local_counters WHERE dimension = 'send_global' AND counter_key = 'recovery:send:global'")
+	}
+	before := ownShare()
+	d.call(http.MethodPost, "/api/auth/register/send-code", fields{"username": e.name("new"), "email": e.email("new")}).expect(t, "注册发码", http.StatusNoContent, "")
+	if got := ownShare(); got != before {
+		t.Errorf("注册计进了找回那一份: %d → %d", before, got)
+	}
+	forgot(d, *user.Email).expect(t, "申请找回", http.StatusNoContent, "")
+	if got := ownShare(); got != before+1 {
+		t.Errorf("找回应单独计一次: %d → %d", before, got)
+	}
+}
+
 // 信发不出去: 对外照样成功 (不能让人看出这个邮箱有没有账号), 日志里有一条。
 func TestLocal_信发不出去要留痕(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})

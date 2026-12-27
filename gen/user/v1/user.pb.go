@@ -3190,12 +3190,13 @@ type GetSignInResponse struct {
 	Local               bool                   `protobuf:"varint,1,opt,name=local,proto3" json:"local,omitempty"`                                  // true = 本站账号 (用户名与密码); false = 第三方账号
 	Provider            string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`                             // 第三方账号经哪个上游 (google); 本站账号为空
 	ProviderName        string                 `protobuf:"bytes,3,opt,name=provider_name,json=providerName,proto3" json:"provider_name,omitempty"` // 上游的名字, 可直接显示 (Google)
-	Email               string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`                                   // 本站账号: 验证过的邮箱; 第三方账号: 上游给的。没有时为空
+	Email               string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`                                   // 本站账号: 自己的邮箱; 第三方账号: 上游给的。没有时为空
 	CanChangePassword   bool                   `protobuf:"varint,5,opt,name=can_change_password,json=canChangePassword,proto3" json:"can_change_password,omitempty"`
 	CanChangeEmail      bool                   `protobuf:"varint,6,opt,name=can_change_email,json=canChangeEmail,proto3" json:"can_change_email,omitempty"`
 	ReauthMethod        ReauthMethod           `protobuf:"varint,7,opt,name=reauth_method,json=reauthMethod,proto3,enum=user.v1.ReauthMethod" json:"reauth_method,omitempty"`
 	ReauthValidUntil    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=reauth_valid_until,json=reauthValidUntil,proto3" json:"reauth_valid_until,omitempty"`           // 没有 = 现在要先再认证一次
 	ReauthWindowSeconds int64                  `protobuf:"varint,9,opt,name=reauth_window_seconds,json=reauthWindowSeconds,proto3" json:"reauth_window_seconds,omitempty"` // 认证一次管多久
+	EmailVerified       bool                   `protobuf:"varint,10,opt,name=email_verified,json=emailVerified,proto3" json:"email_verified,omitempty"`                    // 本站账号的 email 验证过没有; false = 不能用它登录、找回。第三方账号恒为 false, 不看它
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -3291,6 +3292,13 @@ func (x *GetSignInResponse) GetReauthWindowSeconds() int64 {
 		return x.ReauthWindowSeconds
 	}
 	return 0
+}
+
+func (x *GetSignInResponse) GetEmailVerified() bool {
+	if x != nil {
+		return x.EmailVerified
+	}
+	return false
 }
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)
@@ -6034,7 +6042,7 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x16ReauthenticateResponse\x12;\n" +
 	"\vvalid_until\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"validUntil\"\x12\n" +
-	"\x10GetSignInRequest\"\x94\x03\n" +
+	"\x10GetSignInRequest\"\xbb\x03\n" +
 	"\x11GetSignInResponse\x12\x14\n" +
 	"\x05local\x18\x01 \x01(\bR\x05local\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12#\n" +
@@ -6044,7 +6052,9 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x10can_change_email\x18\x06 \x01(\bR\x0ecanChangeEmail\x12:\n" +
 	"\rreauth_method\x18\a \x01(\x0e2\x15.user.v1.ReauthMethodR\freauthMethod\x12H\n" +
 	"\x12reauth_valid_until\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x10reauthValidUntil\x122\n" +
-	"\x15reauth_window_seconds\x18\t \x01(\x03R\x13reauthWindowSeconds\"\xa2\x01\n" +
+	"\x15reauth_window_seconds\x18\t \x01(\x03R\x13reauthWindowSeconds\x12%\n" +
+	"\x0eemail_verified\x18\n" +
+	" \x01(\bR\remailVerified\"\xa2\x01\n" +
 	"\x15ForgotPasswordRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1b\n" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\x12'\n" +

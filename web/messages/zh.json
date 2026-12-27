@@ -188,7 +188,8 @@
       "confirm": "确认",
       "google": "使用 Google 账号确认",
       "cancel": "取消",
-      "changeEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着换邮箱。"
+      "changeEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着换邮箱。",
+      "verifyEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着验证邮箱。"
     },
     "failures": {
       "generic": "没成功，稍后再试一次",
@@ -333,7 +334,12 @@
         "tip": "会往新邮箱发一个验证码。换好以后，这台不用重新登录。",
         "another": "换一个",
         "submit": "换成这个邮箱",
-        "changed": "邮箱换好了，其他设备都已退出登录"
+        "changed": "邮箱换好了，其他设备都已退出登录",
+        "unverifiedHint": "还没验证，验证以后才能用它登录和找回密码",
+        "verify": "去验证",
+        "verifyTip": "会往这个邮箱发一个验证码。验证好以后，这台不用重新登录。",
+        "verifySubmit": "验证这个邮箱",
+        "verified": "邮箱验证好了，其他设备都已退出登录"
       },
       "devices": { "hint": "看看哪些设备登着，不认识的可以退出", "view": "查看" },
       "provider": {

@@ -21,14 +21,14 @@ import s from "./Security.module.css";
 
 interface PasswordRowProps {
   username: string;
-  hasEmail: boolean;
+  signInByEmail: boolean;
   allowed: boolean;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
 }
 
-export function PasswordRow({ username, hasEmail, allowed, open, onOpen, onClose }: PasswordRowProps) {
+export function PasswordRow({ username, signInByEmail, allowed, open, onOpen, onClose }: PasswordRowProps) {
   const t = useTranslations("me.security");
   const auth = useTranslations("auth");
   const [breached, setBreached] = useState(false);
@@ -41,7 +41,7 @@ export function PasswordRow({ username, hasEmail, allowed, open, onOpen, onClose
     <SecurityRow
       icon={<Key />}
       title={t("password.title")}
-      hint={t(hasEmail ? "password.hint" : "password.hintNoEmail", { username })}
+      hint={t(signInByEmail ? "password.hint" : "password.hintNoEmail", { username })}
       action={
         allowed && (
           <Button size="sm" elementRef={opener} onClick={onOpen}>
