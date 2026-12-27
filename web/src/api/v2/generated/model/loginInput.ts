@@ -9,6 +9,7 @@
  */
 
 export interface LoginInput {
+  /** 用户名, 或验证过的邮箱 */
   username: string;
   password: string;
 }

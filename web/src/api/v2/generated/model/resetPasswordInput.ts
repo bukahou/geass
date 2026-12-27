@@ -12,5 +12,6 @@ export interface ResetPasswordInput {
   email: string;
   /** 6 位邮箱验证码 */
   code: string;
+  /** 8 到 128 位 */
   newPassword: string;
 }

@@ -18,7 +18,7 @@ func briefToProto(b repository.AccountBrief) *userv1.AccountBrief {
 func accountToProto(a service.Account) *userv1.Account {
 	return &userv1.Account{
 		Profile: briefToProto(a.AccountBrief), Self: a.Self, Permissions: a.Permissions,
-		HasPassword: a.HasPassword, HasThirdParty: a.HasThirdParty, Devices: a.Devices, Status: a.Status.String(),
+		HasPassword: a.Kind == model.KindLocal, HasThirdParty: a.Kind == model.KindThirdParty, Devices: a.Devices, Status: a.Status.String(),
 		LastLoginAt: timestampPtrOrNil(a.LastLoginAt), CreatedAt: timestampOrNil(a.CreatedAt),
 	}
 }
@@ -88,13 +88,13 @@ func lockoutsToProto(l service.Lockouts) *userv1.ListLockoutsResponse {
 	out := &userv1.ListLockoutsResponse{UnknownNames: l.UnknownNames}
 	for _, a := range l.Accounts {
 		out.Accounts = append(out.Accounts, &userv1.AccountLockout{
-			Account: briefToProto(a.Account), Failures: int32(a.State.Count),
-			LastFailedAt: timestampOrNil(a.State.LastFailAt), ReleasedAt: timestampPtrOrNil(a.ReleasedAt),
+			Account: briefToProto(a.Account), Failures: int32(a.Failures),
+			LastFailedAt: timestampOrNil(a.LastFailedAt), ReleasedAt: timestampOrNil(a.ReleasedAt),
 		})
 	}
 	for _, a := range l.Addresses {
 		out.Addresses = append(out.Addresses, &userv1.AddressLockout{
-			Ip: a.IP, Failures: int32(a.State.Count), LastFailedAt: timestampOrNil(a.State.LastFailAt), ReleasedAt: timestampPtrOrNil(a.ReleasedAt),
+			Ip: a.Address, Failures: int32(a.Failures), LastFailedAt: timestampOrNil(a.LastFailedAt), ReleasedAt: timestampOrNil(a.ReleasedAt),
 		})
 	}
 	return out

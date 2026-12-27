@@ -1457,10 +1457,12 @@ type AdminAccountLockout struct {
 	Account AdminAccountBrief `json:"account"`
 
 	// Failures 连续输错几次
-	Failures     int32     `json:"failures"`
+	Failures int32 `json:"failures"`
+
+	// LastFailedAt 最近一次输错。最多早几分钟
 	LastFailedAt time.Time `json:"lastFailedAt"`
 
-	// ReleasedAt 没有新的失败的话, 大约这时自动解开。没有这个字段 = 不会自己解开
+	// ReleasedAt 没有新的失败的话, 大约这时自动解开
 	ReleasedAt *time.Time `json:"releasedAt,omitempty"`
 }
 
@@ -1550,8 +1552,12 @@ type AdminAddedWork struct {
 
 // AdminAddressLockout defines model for AdminAddressLockout.
 type AdminAddressLockout struct {
-	Failures     int32      `json:"failures"`
-	Ip           string     `json:"ip"`
+	Failures int32 `json:"failures"`
+
+	// Ip IPv6 是这一段 (/64) 的起始地址
+	Ip string `json:"ip"`
+
+	// LastFailedAt 最近一次输错。最多早几分钟
 	LastFailedAt time.Time  `json:"lastFailedAt"`
 	ReleasedAt   *time.Time `json:"releasedAt,omitempty"`
 }
@@ -3977,6 +3983,12 @@ type Error struct {
 	// Message 中文文案, 可直接展示
 	Message string `json:"message"`
 
+	// Problems 新密码不合要求时, 逐条说明 (reason = password_rejected)
+	Problems *[]PasswordProblem `json:"problems,omitempty"`
+
+	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。会出现没见过的值, 按 message 显示就行
+	Reason *string `json:"reason,omitempty"`
+
 	// TraceId 仅 5xx 带; 用户报障时给运维
 	TraceId *string `json:"traceId,omitempty"`
 }
@@ -4867,6 +4879,15 @@ type NameCount struct {
 
 	// Name 原样作为 by-facet 的 value (厂牌 → field=maker 等; 人 → 该类型的人名维度)
 	Name string `json:"name"`
+}
+
+// PasswordProblem 新密码的一个问题
+type PasswordProblem struct {
+	// Params 给文案用的参数, 如 {"min": 8}
+	Params *map[string]int32 `json:"params,omitempty"`
+
+	// Problem too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached; 会出现没见过的值
+	Problem string `json:"problem"`
 }
 
 // PermissionKey 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。

@@ -1,7 +1,7 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
 // 公开端点无需 metadata 透传, 直接 connect.NewRequest; 登录设备那三个用 client.NewMediaRequest 带上 x-user-id。
 //
-// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 pkg/clientsource 与 shared.WithUserAgent)。
+// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 pkg/clientsource 与 shared.WithClientHeaders)。
 // 来源地址另用于下游的登录防护与发信限量; user_agent 只进登录历史与登录设备展示。
 package account
 
@@ -47,6 +47,8 @@ func (s *Service) SendRegisterCode(ctx context.Context, username, email string) 
 		Username: username,
 		Email:    email,
 		ClientIp: clientsource.AddressFrom(ctx), // 发码限流的 IP 维度, 与 Login 同一来源
+
+		AcceptLanguage: shared.AcceptLanguageFrom(ctx),
 	}))
 	return err
 }
@@ -69,8 +71,9 @@ func (s *Service) Register(ctx context.Context, username, password, nickname, em
 
 func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	_, err := s.user.User.ForgotPassword(ctx, connect.NewRequest(&userv1.ForgotPasswordRequest{
-		Email:    email,
-		ClientIp: clientsource.AddressFrom(ctx),
+		Email:          email,
+		ClientIp:       clientsource.AddressFrom(ctx),
+		AcceptLanguage: shared.AcceptLanguageFrom(ctx),
 	}))
 	return err
 }
@@ -81,6 +84,8 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 		Code:        code,
 		NewPassword: newPassword,
 		ClientIp:    clientsource.AddressFrom(ctx),
+
+		AcceptLanguage: shared.AcceptLanguageFrom(ctx),
 	}))
 	return err
 }

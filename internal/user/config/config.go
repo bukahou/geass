@@ -8,7 +8,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -36,7 +38,7 @@ type Config struct {
 	// 要盖过客户端等回答的时限加上重试的间隔, ⛔ 也不要更长: 越长, 重放检测越迟钝。
 	RefreshReuseGrace time.Duration `env:"GEASS_USER_REFRESH_REUSE_GRACE" envDefault:"60s"`
 
-	// ========== 验证码 (批次四: 存 verification_tokens 表, 不再用 Redis) ==========
+	// ========== 验证码 (存身份内核的表 idp_local_codes) ==========
 	//
 	// VerificationPepper 6 位码的 HMAC-SHA256 密钥。⛔ 凭证: 无默认值, 必填。
 	// 10^6 的码在库泄漏时裸哈希秒破; pepper 在 K8s Secret 不在库里。
@@ -59,13 +61,10 @@ type Config struct {
 
 	// ========== 泄露口令检查 (§14) ==========
 	//
-	// ⚠️ 默认 "noop" —— 模块层面不该假设消费者愿意出网。
-	// ⭐ 但 geass 生产【开在线实现】(用户裁决 2026-09-05: 检测 + 警告放行),
-	// 由集群 ConfigMap 覆盖成 "pwned"。
+	// 命中泄露库只警告、照样放行。生产用在线实现 (pwned)。
 	//
-	// ⛔ 谁把生产改回 noop, 症状是"永远不再有泄露警告"——
-	// 与"所有人的口令都很好"完全无法区分。所以启动日志会打出
-	// 当前实现名(见 register.go 的 "口令策略已装配"), 那是唯一的可见性。
+	// ⛔ 改回 noop 的症状是"永远不再有泄露警告", 与"所有人的口令都很好"完全无法区分;
+	// 当前用的是哪一个看启动日志 (event=localaccount.breach_checker)。
 	//
 	//	"noop"   不检查
 	//	"pwned"  在线 HIBP Range API (k-anonymity, 只发 SHA-1 前 5 位)
@@ -110,6 +109,8 @@ type Config struct {
 	SMTPUsername string `env:"GEASS_SMTP_USERNAME"`
 	SMTPPassword string `env:"GEASS_SMTP_PASSWORD"`
 	SMTPFrom     string `env:"GEASS_SMTP_FROM"     envDefault:"Geass <noreply@bukahou.com>"`
+	// MailContact 信里「如果不是你做的, 请联系…」写的邮箱; 不给就写「联系这个服务的管理员」
+	MailContact string `env:"GEASS_USER_MAIL_CONTACT"`
 
 	// ========== 注册准入 ==========
 	// RegisterAdmission 决定【谁能建号】—— 自助注册与联邦 JIT 建号共用。
@@ -178,6 +179,11 @@ func LoadConfig() (Config, error) {
 	} {
 		if keep < minRetention {
 			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
+		}
+	}
+	if cfg.MailContact != "" {
+		if addr, err := mail.ParseAddress(cfg.MailContact); err != nil || addr.Address != cfg.MailContact {
+			return cfg, errors.New("GEASS_USER_MAIL_CONTACT 必须是一个邮箱地址 (不带名字)")
 		}
 	}
 	if err := cfg.validateSocialLogin(); err != nil {

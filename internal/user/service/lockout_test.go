@@ -2,124 +2,155 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
-	"github.com/bukahou/gokit/localauth"
 )
 
-// 解开的时刻从策略本身推: 差一秒之前还锁着, 到了就不锁。
-func TestReleasedAt_与策略一致(t *testing.T) {
-	now := time.Date(2031, 3, 10, 12, 0, 0, 0, time.UTC)
-	for name, p := range map[string]localauth.BackoffPolicy{
-		"默认": localauth.DefaultPolicy(),
-		"别的": {Threshold: 3, Ceiling: 7, DecayInterval: 41 * time.Second},
-	} {
-		for count := 1; count < 40; count++ {
-			for _, ago := range []time.Duration{0, time.Second, 4 * time.Minute, 7 * time.Minute, time.Hour} {
-				s := localauth.FailureState{Count: count, LastFailAt: now.Add(-ago)}
-				at, ok := releasedAt(p, s, now)
-				if !p.Blocked(s, now) {
-					if !ok || !at.Equal(now) {
-						t.Fatalf("%s: 没锁着应立刻可用, 实际 %v %v", name, at, ok)
-					}
-					continue
-				}
-				if !ok || p.Blocked(s, at) || !p.Blocked(s, at.Add(-time.Second)) {
-					t.Fatalf("%s: 次数 %d 过了 %v, 推出 %v 不对", name, count, ago, at.Sub(now))
-				}
-			}
-		}
-	}
-	if _, ok := releasedAt(alwaysBlocked{}, localauth.FailureState{Count: 1}, now); ok {
-		t.Fatal("永远不解开的策略不能编一个时刻出来")
-	}
+// counter 直接写一条失败计数。
+func (f *accountFixture) counter(dim localaccount.CounterDimension, key string, count int, decayFrom time.Time) {
+	f.t.Helper()
+	f.exec("INSERT INTO idp_local_counters (dimension, counter_key, fail_count, first_fail_at, decay_from) VALUES (?,?,?,?,?)",
+		string(dim), []byte(key), count, decayFrom.Add(-time.Minute).Unix(), decayFrom.Unix())
 }
 
-type alwaysBlocked struct{}
-
-func (alwaysBlocked) Blocked(localauth.FailureState, time.Time) bool { return true }
-
-// 真的守卫、真的表: 输错到锁住 → 列得出 → 解锁 → 不再锁着。
-func TestLockout_从输错到解锁(t *testing.T) {
+// 算不算锁着只看登录用的那一份规则: 次数够但早已衰减完的、没到次数的都不列; 同一个人的几条合成一条, 取最晚解开的。
+func TestListLockouts(t *testing.T) {
 	f, ctx := newAccountFixture(t, nil), context.Background()
-	admin, user := f.user("boss", model.StatusActive, managePerm), f.user("Alice", model.StatusActive)
-	hash, _ := bcrypt.GenerateFromPassword([]byte("right"), bcrypt.MinCost)
-	guard, err := localauth.New(localauth.TrustCloudflare(), localauth.AdmitAll(),
-		repository.NewFailureStore(f.db, repository.TableFailureIP), repository.NewFailureStore(f.db, repository.TableFailureAccount),
-		localauth.WithCost(bcrypt.MinCost), localauth.WithPolicy(f.svc.cfg.LockPolicy))
-	if err != nil {
-		t.Fatal(err)
-	}
-	login := func(ip, name, password string) bool {
-		out, err := guard.Login(ctx, ip, name, password, func(_ context.Context, n string) (string, bool, error) {
-			return string(hash), n == "alice" || n == "ALICE", nil
-		})
-		return err == nil && out.Allowed
-	}
-	secret := "myRealPassw0rd"
-	for i := range 12 {
-		login("203.0.113.9", map[bool]string{true: "alice", false: "ALICE"}[i%2 == 0], "wrong") // 大小写不同算同一个
-		login("203.0.113.10", secret, "wrong")                                                  // 把密码填进了用户名
-	}
-	f.exec("INSERT INTO login_failures_ip (`key`, count, first_fail_at, last_fail_at) VALUES ('send:ip:203.0.113.77', 19, NOW(), NOW())")
-	f.exec("INSERT INTO login_failures_account (`key`, count, first_fail_at, last_fail_at) VALUES ('send:register:a@example.com', 19, NOW(), NOW()), ('few', 3, NOW(), NOW()), ('longago', 50, '2020-01-01', '2020-01-01')")
+	admin, alice := f.user("boss", model.StatusActive, managePerm), f.user("Alice", model.StatusActive)
+	f.user("few", model.StatusActive)
+	f.user("longago", model.StatusActive)
+	now := time.Now().Truncate(time.Second)
+	f.svc.now = func() time.Time { return now }
+
+	f.counter(localaccount.CounterLoginAccount, "Alice", 10, now.Add(-3*time.Minute))
+	f.counter(localaccount.CounterLoginAccount, "ALICE", 12, now.Add(-time.Minute))
+	f.counter(localaccount.CounterLoginAccount, "\x00fold:alice", 11, now)
+	f.counter(localaccount.CounterLoginAccount, "few", 9, now)
+	f.counter(localaccount.CounterLoginAccount, "longago", 12, now.Add(-10*time.Hour))
+	f.counter(localaccount.CounterLoginAccount, "Hunter2!", 30, now)
+	f.counter(localaccount.CounterSendAddress, "alice", 30, now) // 发码的限量不是登录锁定
+	f.counter(localaccount.CounterLoginSource, "203.0.113.9", 50, now)
+	f.counter(localaccount.CounterLoginSource, "203.0.113.10", 49, now)
 
 	got, err := f.svc.ListLockouts(ctx, admin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Accounts) != 1 || got.Accounts[0].Account.ID != user || got.Accounts[0].State.Count != 10 {
-		t.Fatalf("应只列出对得上的那个账号, 实际 %+v", got.Accounts)
+	if len(got.Accounts) != 1 || got.Accounts[0].Account.ID != alice || got.Accounts[0].Failures != 12 || !got.Accounts[0].LastFailedAt.Equal(now) {
+		t.Fatalf("应只列出锁着的那一个人, 实际 %+v", got.Accounts)
 	}
-	if got.UnknownNames != 1 {
-		t.Fatalf("对不上账号的用户名应有 1 个, 实际 %d", got.UnknownNames)
-	}
-	if len(got.Addresses) != 2 {
-		t.Fatalf("应有两个 IP (不含发码限制), 实际 %+v", got.Addresses)
-	}
-	at := got.Accounts[0].ReleasedAt
-	if at == nil || f.svc.cfg.LockPolicy.Blocked(got.Accounts[0].State, *at) || !f.svc.cfg.LockPolicy.Blocked(got.Accounts[0].State, at.Add(-2*time.Second)) {
-		t.Fatalf("自动解开的时刻不对: %v", at)
-	}
-	if login("203.0.113.9", "alice", "right") {
-		t.Fatal("这个 IP 锁着时密码对也不该登得上")
-	}
-
-	if released, err := f.svc.ReleaseAddressLockout(ctx, admin, "203.0.113.9"); err != nil || !released {
-		t.Fatalf("解锁 IP 失败: %v %v", released, err)
-	}
-	ops := f.operations()
-	if last := ops[len(ops)-1]; last.Action != "user.lockout_release" || last.TargetType != "address" || last.TargetID != "203.0.113.9" {
-		t.Fatalf("操作记录不对: %+v", last)
-	}
-	if released, err := f.svc.ReleaseAccountLockout(ctx, admin, user); err != nil || !released {
-		t.Fatalf("解锁账号失败: %v %v", released, err)
-	}
-	f.lastOperation(2, "user.lockout_release", user, map[string]any{"locked": false, "failures": 0.0})
-	if got, _ := f.svc.ListLockouts(ctx, admin); len(got.Accounts) != 0 || len(got.Addresses) != 1 {
-		t.Fatalf("解锁后不该还在, 实际 %+v", got)
-	}
-	if !login("203.0.113.9", "alice", "right") {
-		t.Fatal("解锁后应马上能登")
-	}
-	// 没锁着的再解: 说没有, 不记
-	for _, do := range []func() (bool, error){
-		func() (bool, error) { return f.svc.ReleaseAccountLockout(ctx, admin, user) },
-		func() (bool, error) { return f.svc.ReleaseAddressLockout(ctx, admin, "203.0.113.200") },
-	} {
-		if released, err := do(); err != nil || released {
-			t.Fatalf("没锁着应给 false, 实际 %v %v", released, err)
+	rules := f.svc.cfg.LockRules
+	latest := time.Time{}
+	for count, from := range map[int]time.Time{10: now.Add(-3 * time.Minute), 12: now.Add(-time.Minute), 11: now} {
+		until := rules.Hold(localaccount.CounterLoginAccount, localaccount.CounterState{Count: count, FirstFailAt: from.Add(-time.Minute), DecayFrom: from}, now).LockedUntil
+		if until.After(latest) {
+			latest = until
 		}
 	}
-	f.lastOperation(2, "user.lockout_release", user, nil)
-	if _, err := f.svc.ReleaseAccountLockout(ctx, admin, binuuid.MustNew()); err != ErrUserNotFound {
-		t.Fatalf("不存在的账号, 实际 %v", err)
+	if at := got.Accounts[0].ReleasedAt; !at.Equal(latest) || !at.After(now) {
+		t.Errorf("要等最晚的那条解开: 得到 %v, 期望 %v", at, latest)
+	}
+	if got.UnknownNames != 1 {
+		t.Errorf("对不上账号的应有 1 个, 实际 %d", got.UnknownNames)
+	}
+	if len(got.Addresses) != 1 || got.Addresses[0].Address != "203.0.113.9" || got.Addresses[0].Failures != 50 {
+		t.Errorf("锁着的来源不对: %+v", got.Addresses)
+	}
+	if _, err := f.svc.ListLockouts(ctx, alice); !errors.Is(err, ErrNotAdmin) {
+		t.Errorf("不是管理员应拒绝, 实际 %v", err)
+	}
+}
+
+func TestReleaseLockout(t *testing.T) {
+	f, ctx := newAccountFixture(t, nil), context.Background()
+	admin, alice, bob := f.user("boss", model.StatusActive, managePerm), f.user("Alice", model.StatusActive), f.user("bob", model.StatusActive)
+	now := time.Now()
+	for _, key := range []string{"Alice", "ALICE", "alice", "\x00fold:alice", "bob"} {
+		f.counter(localaccount.CounterLoginAccount, key, 12, now)
+	}
+	f.counter(localaccount.CounterLoginSource, "203.0.113.9", 60, now)
+	f.counter(localaccount.CounterLoginSource, "2001:db8:1:2::", 60, now)
+
+	if released, err := f.svc.ReleaseAccountLockout(ctx, admin, alice); err != nil || !released {
+		t.Fatalf("解锁账号: %v %v", released, err)
+	}
+	f.lastOperation(1, "user.lockout_release", alice, map[string]any{"locked": false, "failures": 0.0})
+	left, err := f.svc.ListLockouts(ctx, admin)
+	if err != nil || len(left.Accounts) != 1 || left.Accounts[0].Account.ID != bob {
+		t.Fatalf("只该解开那一个人的 (换着大小写提交的也一起): %+v %v", left.Accounts, err)
+	}
+	// 来源: 列表里的键原样交回来, 或给一个完整的 IPv6 地址, 都认
+	for i, address := range []string{"203.0.113.9", "2001:db8:1:2:aaaa::1"} {
+		if released, err := f.svc.ReleaseAddressLockout(ctx, admin, address); err != nil || !released {
+			t.Fatalf("解锁来源 %s: %v %v", address, released, err)
+		}
+		if ops := f.operations(); len(ops) != i+2 || ops[i+1].TargetType != "address" || !strings.HasPrefix(address, strings.TrimSuffix(ops[i+1].TargetID, "::")) {
+			t.Fatalf("操作记录不对: %+v", ops)
+		}
+	}
+	if left, _ := f.svc.ListLockouts(ctx, admin); len(left.Addresses) != 0 {
+		t.Errorf("来源还锁着: %+v", left.Addresses)
+	}
+
+	// 没锁着的再解: 说没有, 不记
+	for name, do := range map[string]func() (bool, error){
+		"账号":    func() (bool, error) { return f.svc.ReleaseAccountLockout(ctx, admin, alice) },
+		"来源":    func() (bool, error) { return f.svc.ReleaseAddressLockout(ctx, admin, "203.0.113.9") },
+		"不是地址的": func() (bool, error) { return f.svc.ReleaseAddressLockout(ctx, admin, "nonsense") },
+	} {
+		if released, err := do(); err != nil || released {
+			t.Errorf("%s没锁着应给 false, 实际 %v %v", name, released, err)
+		}
+	}
+	if n := len(f.operations()); n != 3 {
+		t.Errorf("没锁着的不该记, 实际 %d 条", n)
+	}
+	if _, err := f.svc.ReleaseAccountLockout(ctx, admin, binuuid.MustNew()); !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("不存在的账号, 实际 %v", err)
+	}
+}
+
+type brokenCounters struct{ localaccount.CounterStore }
+
+func (brokenCounters) ResetCounter(context.Context, localaccount.CounterDimension, string) error {
+	return errors.New("数据库断开了")
+}
+
+// 先写操作记录再解锁, 两件事不在同一个事务里: 没解成时要再记一条「还锁着」, 不能留下一条说解开了的假记录。
+func TestReleaseLockout_没解成也要记上(t *testing.T) {
+	f, ctx := newAccountFixture(t, nil), context.Background()
+	admin, alice := f.user("boss", model.StatusActive, managePerm), f.user("alice", model.StatusActive)
+	f.counter(localaccount.CounterLoginAccount, "alice", 12, time.Now())
+	f.counter(localaccount.CounterLoginSource, "203.0.113.9", 60, time.Now())
+	f.svc.cfg.Counters = brokenCounters{f.svc.cfg.Counters}
+	for i, do := range []func() (bool, error){
+		func() (bool, error) { return f.svc.ReleaseAccountLockout(ctx, admin, alice) },
+		func() (bool, error) { return f.svc.ReleaseAddressLockout(ctx, admin, "203.0.113.9") },
+	} {
+		if _, err := do(); err == nil {
+			t.Fatal("没解成应报错")
+		}
+		ops := f.operations()
+		if len(ops) != 2*(i+1) {
+			t.Fatalf("应记两条, 实际 %+v", ops)
+		}
+		for j, locked := range []bool{false, true} {
+			var after struct {
+				Locked bool `json:"locked"`
+			}
+			if err := json.Unmarshal([]byte(ops[2*i+j].AfterState), &after); err != nil || after.Locked != locked {
+				t.Errorf("第 %d 条的改后应是 locked=%v, 实际 %s", j+1, locked, ops[2*i+j].AfterState)
+			}
+		}
 	}
 }
 

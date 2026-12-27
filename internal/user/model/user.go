@@ -20,7 +20,7 @@ import (
 // # 账号种类看 kind
 //
 // 本地还是第三方是建号时就定下的事实 (见 AccountKind); password_hash 只说有没有口令, 两者不是一回事:
-// 本地账号也可能还没设口令。⚠️ 管理页显示的 auth_type 目前仍由有没有口令推出 (见 api.authTypeOf)。
+// 本地账号也可能还没设口令。用什么登录一律看 kind。
 type User struct {
 	ID       binuuid.ID `gorm:"column:id;primaryKey"`
 	Username string     `gorm:"column:username"`
@@ -41,6 +41,8 @@ type User struct {
 	// 依赖的正是「读出来是什么」。别让存储层制造一个假的空口令。
 	PasswordHash      *string    `gorm:"column:password_hash"`
 	PasswordChangedAt *time.Time `gorm:"column:password_changed_at"`
+	// MustChange 下次登录必须先改口令。
+	MustChange bool `gorm:"column:must_change"`
 
 	// Email 用户【向 geass 证明过】的联系方式（注册时验过码）。
 	//
@@ -95,17 +97,7 @@ func (u *User) BeforeCreate(*gorm.DB) error {
 // CanSignIn 这个账号现在能不能登录: 状态正常, 且没有软删。
 func (u *User) CanSignIn() bool { return u.Status.CanLogin() && u.DeletedAt == nil }
 
-// IsOIDCOnly 报告这是不是一个纯第三方账号。
-//
-// 它【不可】做任何口令相关操作：不能设置密码、不能找回密码。
-// （用户 2026-09-05：「oidc登录不需要找回，修改密码等功能」）
-func (u *User) IsOIDCOnly() bool { return u.PasswordHash == nil }
-
-// HashOrEmpty 返回口令哈希，OIDC 账号返回空串。
-//
-// ⚠️ 空串交给 localauth.Verifier 是【安全的且是刻意的】：
-// 它对非法 hash 会代换 dummy 跑满等量运算并返回 false，
-// 所以 OIDC 账号走密码登录既不会 500，也不会因为返回得快而被识别出来。
+// HashOrEmpty 返回口令哈希，没有口令返回空串 (身份内核按「没有口令」处理)。
 func (u *User) HashOrEmpty() string {
 	if u.PasswordHash == nil {
 		return ""

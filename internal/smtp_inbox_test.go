@@ -1,0 +1,210 @@
+package internal
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
+	"io"
+	"mime"
+	"mime/quotedprintable"
+	"net"
+	"net/http/httptest"
+	"net/mail"
+	"net/textproto"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/bukahou/geass/internal/user/mailer"
+)
+
+// smtpInbox 一个真的收信服务器 (要 STARTTLS 与登录, 与线上的发信服务同一套握手): 测试里的信都经 SMTP 往返一次。
+type smtpInbox struct {
+	t        *testing.T
+	listener net.Listener
+	tls      *tls.Config
+	client   *tls.Config
+
+	mu       sync.Mutex
+	received []receivedMail
+	arrived  chan struct{}
+	refuse   bool // 收件时一律拒绝
+}
+
+// receivedMail 收到的一封信 (主题与正文已解码)。
+type receivedMail struct {
+	To, From, Subject, Text, ContentType string
+}
+
+var sixDigits = regexp.MustCompile(`(?m)^\s+(\d{6})\s*$`)
+
+// code 信里的 6 位验证码。
+func (m receivedMail) code(t *testing.T) string {
+	t.Helper()
+	found := sixDigits.FindStringSubmatch(m.Text)
+	if found == nil {
+		t.Fatalf("信里没有验证码:\n%s", m.Text)
+	}
+	return found[1]
+}
+
+func newSMTPInbox(t *testing.T) *smtpInbox {
+	t.Helper()
+	certs := httptest.NewUnstartedServer(nil) // 只借它的自签证书 (认 127.0.0.1)
+	certs.StartTLS()
+	t.Cleanup(certs.Close)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	roots := x509.NewCertPool()
+	roots.AddCert(certs.Certificate())
+	inbox := &smtpInbox{
+		t: t, listener: listener, arrived: make(chan struct{}, 1000),
+		tls:    &tls.Config{Certificates: certs.TLS.Certificates},
+		client: &tls.Config{RootCAs: roots, ServerName: "127.0.0.1", MinVersion: tls.VersionTLS12},
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go inbox.serve(conn)
+		}
+	}()
+	return inbox
+}
+
+func (s *smtpInbox) mailer() *mailer.SMTPMailer {
+	host, port, _ := net.SplitHostPort(s.listener.Addr().String())
+	n, _ := strconv.Atoi(port)
+	return mailer.NewSMTPMailer(mailer.SMTPConfig{
+		Host: host, Port: n, Username: "sender", Password: "smtp-password-for-tests", From: "Geass <noreply@example.test>", TLS: s.client,
+	})
+}
+
+func (s *smtpInbox) serve(conn net.Conn) {
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
+	text := textproto.NewReader(bufio.NewReader(conn))
+	reply := func(line string) { _, _ = io.WriteString(conn, line+"\r\n") }
+	secured, loggedIn := false, false
+	var to string
+	reply("220 inbox ESMTP")
+	for {
+		line, err := text.ReadLine()
+		if err != nil {
+			return
+		}
+		verb, _, _ := strings.Cut(strings.ToUpper(line), " ")
+		switch {
+		case verb == "EHLO" && !secured:
+			reply("250-inbox")
+			reply("250 STARTTLS")
+		case verb == "EHLO":
+			reply("250-inbox")
+			reply("250 AUTH PLAIN")
+		case verb == "STARTTLS":
+			reply("220 go")
+			upgraded := tls.Server(conn, s.tls)
+			if upgraded.Handshake() != nil {
+				return
+			}
+			conn, text, secured = upgraded, textproto.NewReader(bufio.NewReader(upgraded)), true
+		case verb == "AUTH" && secured:
+			loggedIn = true
+			reply("235 ok")
+		case !loggedIn && (verb == "MAIL" || verb == "RCPT" || verb == "DATA"):
+			reply("530 authentication required")
+		case verb == "MAIL":
+			reply("250 ok")
+		case verb == "RCPT":
+			s.mu.Lock()
+			refuse := s.refuse
+			s.mu.Unlock()
+			if refuse {
+				reply("550 no such mailbox")
+				continue
+			}
+			to = strings.Trim(line[strings.Index(line, "<"):], "<> ")
+			reply("250 ok")
+		case verb == "DATA":
+			reply("354 go")
+			body, err := text.ReadDotBytes()
+			if err != nil {
+				return
+			}
+			s.store(to, body)
+			reply("250 queued")
+		case verb == "QUIT":
+			reply("221 bye")
+			return
+		default: // NOOP、RSET
+			reply("250 ok")
+		}
+	}
+}
+
+func (s *smtpInbox) store(to string, raw []byte) {
+	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		s.t.Errorf("收到的不是一封合法的信: %v", err)
+		return
+	}
+	var body io.Reader = msg.Body
+	if strings.EqualFold(msg.Header.Get("Content-Transfer-Encoding"), "quoted-printable") {
+		body = quotedprintable.NewReader(body)
+	}
+	text, err := io.ReadAll(body)
+	if err != nil {
+		s.t.Errorf("信的正文解不开: %v", err)
+	}
+	subject, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
+	if err != nil {
+		s.t.Errorf("信的主题解不开: %v", err)
+	}
+	s.mu.Lock()
+	s.received = append(s.received, receivedMail{
+		To: to, From: msg.Header.Get("From"), Subject: subject, Text: strings.ReplaceAll(string(text), "\r\n", "\n"), ContentType: msg.Header.Get("Content-Type"),
+	})
+	s.mu.Unlock()
+	s.arrived <- struct{}{}
+}
+
+// next 等下一封信 (按到的先后取走)。
+func (s *smtpInbox) next() receivedMail {
+	s.t.Helper()
+	select {
+	case <-s.arrived:
+	case <-time.After(10 * time.Second):
+		s.t.Fatal("10 秒内没有收到信")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.received[0]
+	s.received = s.received[1:]
+	return m
+}
+
+// empty 断言没有别的信 (先等在途的发完)。
+func (s *smtpInbox) empty(drain func()) {
+	s.t.Helper()
+	drain()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.received) != 0 {
+		s.t.Errorf("不该有信, 却收到了: %+v", s.received)
+	}
+}
+
+func (s *smtpInbox) refuseAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuse = true
+}

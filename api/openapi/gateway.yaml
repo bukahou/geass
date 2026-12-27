@@ -52,6 +52,10 @@ paths:
       operationId: login
       tags: [auth]
       summary: 登录
+      description: |
+        username 可以是用户名, 也可以是验证过的邮箱。
+        没有这个用户、密码不对、账号没有密码 (用第三方登录的) 都是同一个回答。
+        连着输错太多次会暂时锁住, 锁着时密码对了也登不上。
       requestBody:
         required: true
         content:
@@ -66,13 +70,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResult'
         '401':
-          $ref: '#/components/responses/NotFound'
+          description: 用户名或密码不对 (reason = invalid_credentials)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 账号已停用 (reason = account_disabled)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: |
+            试得太多, 或发得太快 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/register/send-code:
     post:
       operationId: sendRegisterCode
       tags: [auth]
-      summary: 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+      summary: 发注册验证码到邮箱
+      description: |
+        用户名被占用当场就说; 邮箱已经有账号时照样回 204 (不说出谁注册过), 改为给那个邮箱发一封通知。
+        信的语言按 Accept-Language (中 / 日 / 英)。
       requestBody:
         required: true
         content:
@@ -82,6 +116,41 @@ paths:
       responses:
         '204':
           description: 已发送 (无响应体)
+        '400':
+          description: 用户名或邮箱不合规则 (reason = invalid_username / invalid_email)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 现在不开放注册 (reason = method_not_allowed / admission_denied)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 用户名已被使用 (reason = username_taken)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: |
+            发得太多 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/register:
     post:
@@ -101,6 +170,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RegistrationResult'
+        '400':
+          description: 验证码不对或过期 (reason = invalid_code); 新密码不合要求 (reason = password_rejected, 逐条见 problems, 验证码还能用); 用户名、邮箱不合规则
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 现在不开放注册 (reason = method_not_allowed / admission_denied)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 用户名或邮箱已被使用 (reason = username_taken / email_taken)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: |
+            试得太多, 或发得太快 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/forgot-password:
     post:
@@ -116,6 +220,23 @@ paths:
       responses:
         '204':
           description: 已处理 (无响应体; 不暴露邮箱是否存在)
+        '429':
+          description: |
+            发得太多 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败。现在发不出邮件时是 503, reason = delivery_unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/reset-password:
     post:
@@ -131,6 +252,35 @@ paths:
       responses:
         '204':
           description: 已重置 (无响应体)
+        '400':
+          description: 验证码不对或过期 (reason = invalid_code); 新密码不合要求 (reason = password_rejected, 逐条见 problems, 验证码还能用)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 账号已停用 (reason = account_disabled)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: |
+            试得太多, 或发得太快 (reason = throttled)。过 Retry-After 秒再试, ⛔ 不自动连着重试。
+          headers:
+            Retry-After:
+              description: 过几秒可以再试
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: 其它失败 (请求体格式不对、服务端故障等)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/refresh:
     post:
@@ -279,13 +429,6 @@ components:
       required: true
       description: 资源 ID
       schema: { type: integer, format: int64 }
-  responses:
-    NotFound:
-      description: 资源不存在
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
   schemas:
     Error:
       type: object
@@ -310,6 +453,32 @@ components:
             用户报障时提供它即可在 APM 里直接定位到这一次调用链,
             所以 message 不必、也不应该泄漏内部实现细节。
           example: 4bf92f3577b34da6a3ce929d0e0e4736
+        reason:
+          type: string
+          description: >-
+            更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。
+            会出现没见过的值, 按 message 显示就行。
+          example: invalid_code
+        problems:
+          type: array
+          description: 新密码不合要求时, 逐条说明 (reason = password_rejected)
+          items: { $ref: '#/components/schemas/PasswordProblem' }
+
+    PasswordProblem:
+      type: object
+      description: 新密码的一个问题
+      required: [problem]
+      properties:
+        problem:
+          type: string
+          description: >-
+            too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached;
+            会出现没见过的值
+          example: too_short
+        params:
+          type: object
+          description: '给文案用的参数, 如 {"min": 8}'
+          additionalProperties: { type: integer, format: int32 }
 
     AuthUser:
       type: object
@@ -340,22 +509,22 @@ components:
       type: object
       required: [username, password]
       properties:
-        username: { type: string }
+        username: { type: string, description: '用户名, 或验证过的邮箱' }
         password: { type: string }
 
     SendRegisterCodeInput:
       type: object
       required: [username, email]
       properties:
-        username: { type: string }
+        username: { type: string, description: '3 到 32 位, 字母、数字与 _ . -; 存成小写' }
         email:    { type: string }
 
     RegisterInput:
       type: object
       required: [username, password, email, code]
       properties:
-        username: { type: string }
-        password: { type: string }
+        username: { type: string, description: '同 SendRegisterCodeInput' }
+        password: { type: string, description: '8 到 128 位' }
         nickname: { type: string }
         email:    { type: string }
         code:     { type: string, description: 6 位邮箱验证码 }
@@ -372,7 +541,7 @@ components:
       properties:
         email:       { type: string }
         code:        { type: string, description: 6 位邮箱验证码 }
-        newPassword: { type: string }
+        newPassword: { type: string, description: '8 到 128 位' }
 
     RefreshInput:
       type: object

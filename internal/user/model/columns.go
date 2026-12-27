@@ -36,6 +36,7 @@ const (
 	ColUserStatus            = "status"
 	ColUserPasswordHash      = "password_hash"
 	ColUserPasswordChangedAt = "password_changed_at"
+	ColUserMustChange        = "must_change"
 	ColUserEmail             = "email"
 	ColUserEmailVerified     = "email_verified"
 	ColUserDisplayName       = "display_name"
@@ -57,7 +58,7 @@ const (
 func UserColumns() []string {
 	return []string{
 		ColUserID, ColUserUsername, ColUserStatus,
-		ColUserPasswordHash, ColUserPasswordChangedAt,
+		ColUserPasswordHash, ColUserPasswordChangedAt, ColUserMustChange,
 		ColUserEmail, ColUserEmailVerified, ColUserDisplayName,
 		ColUserLastLoginAt, ColUserLastLoginIP,
 		ColUserKind, ColUserInternalID,

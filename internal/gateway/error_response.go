@@ -31,6 +31,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -38,6 +40,7 @@ import (
 
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	apiv2 "github.com/bukahou/geass/gen/openapi/v2"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 )
 
 // serverErrorMessage 是所有 5xx 对外的统一文案。
@@ -58,6 +61,46 @@ func userMessage(status int, err error) string {
 		return ce.Message()
 	}
 	return err.Error()
+}
+
+// explainAccountFailure 登录、注册、找回、改密这些接口没成功时, 下游在错误上附了结构化说明: 写成 reason、problems 与
+// Retry-After。没有附的不动。⭐ 5xx 也照写 reason: 它是固定的几个词 (如 delivery_unavailable), 不含内部细节。
+func explainAccountFailure(h http.Header, body *gatewayapi.Error, err error) {
+	failure := accountFailureOf(err)
+	if failure == nil {
+		return
+	}
+	reason := failure.GetReason()
+	body.Reason = &reason
+	if wait := failure.GetRetryAfterSeconds(); wait > 0 && h.Get("Retry-After") == "" {
+		h.Set("Retry-After", strconv.Itoa(int(wait)))
+	}
+	if len(failure.GetProblems()) == 0 {
+		return
+	}
+	problems := make([]gatewayapi.PasswordProblem, len(failure.GetProblems()))
+	for i, p := range failure.GetProblems() {
+		problems[i].Problem = p.GetProblem()
+		if params := p.GetParams(); len(params) > 0 {
+			problems[i].Params = &params
+		}
+	}
+	body.Problems = &problems
+}
+
+func accountFailureOf(err error) *userv1.AccountFailure {
+	var e *connect.Error
+	if !errors.As(err, &e) {
+		return nil
+	}
+	for _, detail := range e.Details() {
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if failure, ok := value.(*userv1.AccountFailure); ok {
+				return failure
+			}
+		}
+	}
+	return nil
 }
 
 // bindErrorMessage 把参数绑定失败翻译成用户能看懂、且不含内部细节的文案。

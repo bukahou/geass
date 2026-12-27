@@ -7,11 +7,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/account"
 
 	"github.com/bukahou/geass/internal/user/model"
-	"github.com/bukahou/geass/internal/user/repository"
-	"github.com/bukahou/gokit/localauth"
 )
 
 type warnRecorder struct {
@@ -38,10 +37,10 @@ func recordWarnings(t *testing.T) *warnRecorder {
 	return rec
 }
 
-// failingRevoke 会话吊销一律失败的存储。
-type failingRevoke struct{ localauth.SessionStore }
+// failingKernel 踢会话一律失败。
+type failingKernel struct{ KernelAdmin }
 
-func (failingRevoke) RevokeAllByUser(context.Context, string) (int, error) {
+func (failingKernel) RevokeSessions(context.Context, account.UserID, string) (int, error) {
 	return 0, errors.New("db 挂了")
 }
 
@@ -57,11 +56,7 @@ func Test封禁_吊销会话失败要留痕(t *testing.T) {
 	if len(rec.msgs) != 0 {
 		t.Fatalf("吊销成功时不该记 WARN, 实际 %v", rec.msgs)
 	}
-	broken, err := localauth.NewSessionGuard(failingRevoke{repository.NewSessionStore(f.db)}, NewAccountStatusFunc(f.svc.cfg.Users), time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.svc.cfg.Sessions = broken
+	f.svc.cfg.Kernel = failingKernel{f.svc.cfg.Kernel}
 	if err := f.svc.SetStatus(ctx, admin, two, "banned"); err != nil {
 		t.Fatalf("吊销失败不该让封禁失败: %v", err)
 	}

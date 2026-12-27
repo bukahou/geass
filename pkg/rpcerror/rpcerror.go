@@ -65,7 +65,7 @@ var helpers sync.Map
 var ownFrames map[string]bool
 
 func init() {
-	ownFrames = funcNames(Internal, InternalMasked, recordOnSpan, callStack, currentFrames, RecordPanic, panicStack)
+	ownFrames = funcNames(Internal, InternalMasked, UnavailableMasked, recordOnSpan, callStack, currentFrames, RecordPanic, panicStack)
 }
 
 func funcNames(fns ...any) map[string]bool {
@@ -114,6 +114,19 @@ func InternalMasked(ctx context.Context, err error, public string) error {
 		err = errNilCause
 	}
 	return connect.NewError(recordOnSpan(ctx, err), errors.New(public))
+}
+
+// UnavailableMasked 与 InternalMasked 相同, 但其余的错误给 CodeUnavailable (503): 用于「现在查不了, 稍后再试」的故障 ——
+// 客户端据此保留原来的状态, 不会当成一个确定的结果。
+func UnavailableMasked(ctx context.Context, err error, public string) error {
+	if err == nil {
+		err = errNilCause
+	}
+	code := recordOnSpan(ctx, err)
+	if code == connect.CodeInternal {
+		code = connect.CodeUnavailable
+	}
+	return connect.NewError(code, errors.New(public))
 }
 
 // recordOnSpan 按请求状态定错误码; 需要时把异常记到 ctx 里的当前 span 上。

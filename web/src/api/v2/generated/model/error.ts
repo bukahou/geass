@@ -7,6 +7,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { PasswordProblem } from './passwordProblem';
 
 export interface Error {
   /** 稳定机器标识, 与 gateway.yaml 同一套 */
@@ -15,4 +16,8 @@ export interface Error {
   message: string;
   /** 仅 5xx 带; 用户报障时给运维 */
   traceId?: string;
+  /** 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回这些接口有。会出现没见过的值, 按 message 显示就行 */
+  reason?: string;
+  /** 新密码不合要求时, 逐条说明 (reason = password_rejected) */
+  problems?: PasswordProblem[];
 }

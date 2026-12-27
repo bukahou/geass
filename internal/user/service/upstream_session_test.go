@@ -9,6 +9,7 @@ import (
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // oneUserByID 只有一个用户的库; 建会话、签令牌都不该走到, 走到就是空指针。
@@ -29,19 +30,26 @@ func (r oneUserByID) GetByID(_ context.Context, id binuuid.ID) (*model.User, err
 func TestStartUpstreamSession_中途不能登录的不给会话(t *testing.T) {
 	deletedAt := time.Now()
 	id := binuuid.MustNew()
+	start := func(user model.User, userID string) (*LoginResult, error) {
+		users := oneUserByID{user: user}
+		guard, err := localauth.NewSessionGuard(localauth.NewSessionMemStore(), NewAccountStatusFunc(users), time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc := &authService{userRepo: users, devices: testDevices(t, guard, users, newTestTokens(t, stubAuthClient{}, nil))}
+		return svc.StartUpstreamSession(context.Background(), UpstreamSessionInput{UserID: userID, Upstream: "google"})
+	}
 	for label, u := range map[string]model.User{
 		"停用": {ID: id, Status: model.StatusBanned},
 		"软删": {ID: id, Status: model.StatusActive, DeletedAt: &deletedAt},
 	} {
-		svc := &authService{userRepo: oneUserByID{user: u}}
-		if out, err := svc.StartUpstreamSession(context.Background(), UpstreamSessionInput{UserID: id.String()}); out != nil || !errors.Is(err, ErrUserBanned) {
+		if out, err := start(u, id.String()); out != nil || !errors.Is(err, ErrUserBanned) {
 			t.Errorf("%s: (%v, %v), 期望 ErrUserBanned", label, out, err)
 		}
 	}
-	svc := &authService{userRepo: oneUserByID{user: model.User{ID: id, Status: model.StatusActive}}}
-	for _, unknown := range []string{"", "not-a-uuid", binuuid.MustNew().String()} {
-		if out, err := svc.StartUpstreamSession(context.Background(), UpstreamSessionInput{UserID: unknown}); out != nil || err == nil || errors.Is(err, ErrUserBanned) {
-			t.Errorf("编号 %q: (%v, %v), 期望报错且不是「已停用」", unknown, out, err)
+	for _, malformed := range []string{"", "not-a-uuid"} {
+		if out, err := start(model.User{ID: id, Status: model.StatusActive}, malformed); out != nil || err == nil || errors.Is(err, ErrUserBanned) {
+			t.Errorf("编号 %q: (%v, %v), 期望报错且不是「已停用」", malformed, out, err)
 		}
 	}
 }

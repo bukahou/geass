@@ -44,11 +44,11 @@ type sessionStore struct {
 	reuseGrace time.Duration
 }
 
-// SessionOrigin 一条会话是怎么登录来的 (经上游登录时才有), 建会话时一起写进那一行。
+// SessionOrigin 一条会话是怎么登录来的, 建会话时一起写进那一行。
 type SessionOrigin struct {
-	// AuthenticatedAt 认证完成的时刻
+	// AuthenticatedAt 认证完成的时刻; 零值 = 不知道 (存 NULL)
 	AuthenticatedAt time.Time
-	// Upstream 经哪个上游
+	// Upstream 经哪个上游; 空 = 不是第三方登录 (存 NULL)
 	Upstream string
 }
 
@@ -101,7 +101,8 @@ func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, 
 		IsValid:      true,
 	}
 	if origin, ok := ctx.Value(sessionOriginKey{}).(SessionOrigin); ok {
-		row.AuthenticatedAt, row.Upstream = &origin.AuthenticatedAt, &origin.Upstream
+		// 往下取整: 四舍五入的话, 认证时刻会跑到将来去
+		row.AuthenticatedAt, row.Upstream = wholeSecond(origin.AuthenticatedAt), nilIfEmpty(origin.Upstream)
 	}
 	if err := s.db.WithContext(ctx).Create(row).Error; err != nil {
 		return localauth.SessionRecord{}, fmt.Errorf("建会话失败: %w", err)

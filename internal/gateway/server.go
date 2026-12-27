@@ -44,17 +44,19 @@ func NewBFFHandler(user *client.UserClients, socialLogin RouteRegistrar, logger 
 	// 对内把原始错误完整记进日志, 两者用 traceId 关联。
 	respErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		status, code := mapConnectCode(connect.CodeOf(err))
-		traceID := traceIDFromContext(r.Context())
+		body := gatewayapi.Error{Code: code, Message: userMessage(status, err)}
+		explainAccountFailure(w.Header(), &body, err)
 		if status >= http.StatusInternalServerError {
-			// 原始错误【只到这里为止】: 下面写给客户端的是固定文案。
+			// 原始错误【只到这里为止】: 写给客户端的是固定文案。
 			logger.ErrorContext(r.Context(), "BFF 下游调用失败",
 				"path", r.URL.Path, "code", code, "err", err)
-			writeErrorJSON(w, status, code, userMessage(status, err), traceID)
-			return
+			// 4xx 不带 traceId: 客户端问题 (参数错/未登录/资源不存在) 不需要运维介入, 给了反而是噪声。
+			// 空串不给 (本地没启用 OTel 时), 不留一个空字段
+			if traceID := traceIDFromContext(r.Context()); traceID != "" {
+				body.TraceId = &traceID
+			}
 		}
-		// 4xx 不带 traceId: 客户端问题 (参数错/未登录/资源不存在) 不需要运维介入,
-		// 给了反而是噪声。
-		writeErrorJSON(w, status, code, userMessage(status, err), "")
+		writeErrorJSON(w, status, body)
 	}
 	// 参数绑定失败 (query/path/body 解析): 一律 400。
 	//
@@ -64,7 +66,7 @@ func NewBFFHandler(user *client.UserClients, socialLogin RouteRegistrar, logger 
 	// 而前端是 setError(e.message) 原样显示给用户的。
 	bindErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.DebugContext(r.Context(), "请求参数绑定失败", "path", r.URL.Path, "err", err)
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", bindErrorMessage(err), "")
+		writeErrorJSON(w, http.StatusBadRequest, gatewayapi.Error{Code: "invalid_argument", Message: bindErrorMessage(err)})
 	}
 
 	// ⭐ v2 复用同一对错误处理器 —— 两版的错误形状必须一致,
@@ -105,8 +107,8 @@ func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.Strict
 		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
 		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
 		ctx = clientsource.WithAddress(ctx, clientsource.Resolve(ctx, r))
-		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
-		ctx = shared.WithUserAgent(ctx, r)
+		// User-Agent (给登录设备起名) 与 Accept-Language (信用哪种语言) 同理, 不做安全判断
+		ctx = shared.WithClientHeaders(ctx, r)
 		return f(ctx, w, r, request)
 	}
 }
@@ -128,6 +130,9 @@ func mapConnectCode(code connect.Code) (int, string) {
 		return http.StatusForbidden, "permission_denied"
 	case connect.CodeAlreadyExists:
 		return http.StatusConflict, "already_exists"
+	case connect.CodeAborted:
+		// 409: 做到一半停下了 (如登录之后还有待办, 而现在没有做待办的地方)
+		return http.StatusConflict, "aborted"
 	case connect.CodeResourceExhausted:
 		// 429: 发码限流 (地址 3/10min + 60s 冷却, IP 20/h) 与搜索太频繁 (见 keywordguard)。前端据此提示"稍后再试"。
 		return http.StatusTooManyRequests, "too_many_requests"
@@ -146,14 +151,8 @@ func mapConnectCode(code connect.Code) (int, string) {
 	}
 }
 
-// writeErrorJSON 写统一错误响应 Error{code,message,traceId?}。
-//
-// traceID 为空时字段被 omitempty 略去 —— 本地开发未启用 OTel 时不会出现空字段。
-func writeErrorJSON(w http.ResponseWriter, status int, code, message, traceID string) {
-	body := gatewayapi.Error{Code: code, Message: message}
-	if traceID != "" {
-		body.TraceId = &traceID
-	}
+// writeErrorJSON 写统一错误响应 Error{code,message,…}。
+func writeErrorJSON(w http.ResponseWriter, status int, body gatewayapi.Error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
