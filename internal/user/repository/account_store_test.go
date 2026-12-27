@@ -26,7 +26,7 @@ func TestAccountStore_恢复地址只认email列(t *testing.T) {
 	tag := strconv.FormatInt(time.Now().UnixNano(), 36)
 	mk := func(name string, email *string, verified bool, upstream string) binuuid.ID {
 		id := binuuid.MustNew()
-		if err := users.Insert(ctx, &model.User{ID: id, Username: name + tag, Email: email,
+		if err := users.Insert(ctx, &model.User{Kind: model.KindLocal, ID: id, Username: name + tag, Email: email,
 			EmailVerified: verified, UpstreamEmail: upstream, Status: model.StatusActive}); err != nil {
 			t.Fatal(err)
 		}
@@ -78,6 +78,9 @@ func TestAccountStore_建号(t *testing.T) {
 	u, _ := NewUserRepository(db).GetByID(ctx, mustParseID(t, id))
 	if u.Status != model.StatusActive {
 		t.Error("⛔ Status 没显式设成 Active —— 零值是 Inactive(刻意的), 漏设 = 新用户登不进去")
+	}
+	if u.Kind != model.KindLocal {
+		t.Errorf("账号种类 = %d, 期望本地 (%d)", u.Kind, model.KindLocal)
 	}
 	if !u.EmailVerified {
 		t.Error("验证码已证明邮箱归属, email_verified 应为 1")

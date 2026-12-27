@@ -8,8 +8,8 @@ import "time"
 //
 // # subject 是什么
 //
-// akasha 签给 geass 的 pairwise sub。"pairwise"意味着它【只对 geass 有效】——
-// 同一个人在 atlhyper / atlantis 拿到的是完全不同的值。所以:
+// 上游给这个人的编号, 按 provider 分: google 是 Google 账号的编号; akasha 是它签给 geass 的 pairwise sub,
+// 【只对 geass 有效】(同一个人在别的应用拿到的是完全不同的值)。所以:
 //
 //   - 可以写进本表, 作为唯一的身份键
 //   - 绝不可外传, 也绝不可拿去跟其他应用的标识比对 (比不出任何东西)
@@ -25,7 +25,7 @@ import "time"
 type Identity struct {
 	ID     int64      `gorm:"column:id;primaryKey"`
 	UserID binuuid.ID `gorm:"column:user_id"`
-	// Provider 固定 akasha; 预留将来直连其他 IdP 的可能。
+	// Provider 上游名: akasha (ProviderAkasha) 或 google (identitykernel.GoogleUpstream 的名字)。
 	Provider  string    `gorm:"column:provider"`
 	Subject   string    `gorm:"column:subject"`
 	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime"`
@@ -33,7 +33,7 @@ type Identity struct {
 
 func (Identity) TableName() string { return "identities" }
 
-// ProviderAkasha 当前唯一的上游。
+// ProviderAkasha 经外部的 akasha 登录时的上游名。
 //
 // 这个值会写进 identities.provider 并参与唯一索引 —— 改它等于把所有已建立的
 // 身份关联作废 (老用户下次登录会被当成新人, 建出第二个账号)。

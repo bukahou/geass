@@ -90,6 +90,8 @@ type AuthService interface {
 	// LoginWithIdentity 第三方身份登录 (见 federated_service.go)。
 	// 与 Login 并列而非嵌套: 它们是两条平等的认证路径, 共用同一个出口。
 	LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error)
+	// StartUpstreamSession 身份内核已经核对完上游、找到或建好账号之后的收尾 (见 upstream_session.go)。
+	StartUpstreamSession(ctx context.Context, input UpstreamSessionInput) (*LoginResult, error)
 	SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error
 	// Register 返回新用户 + 注册口令的泄露评估 (警告放行, 必须带给前端)。
 	Register(ctx context.Context, input RegisterInput) (*model.User, localauth.PasswordAdvice, error)

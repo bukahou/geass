@@ -41,13 +41,16 @@ CARD_RULES = ["internal/cardmeta/*", "internal/mediatitle/*", "internal/namelist
 # 作品类型的登记 (有哪几类、哪些私密): 各服务的白名单与网关的门禁都引用它, 加一类时要一起重建。
 MEDIA_TYPES = "internal/mediatype/*"
 
+# 第三方登录结束后把浏览器送回哪里: 网关与 user 都会送, 形状必须一样, 改了要一起重建。
+LOGIN_RETURN = "internal/loginreturn/*"
+
 # 服务 → (是否吃 SHARED, 自己的路径)。fnmatch 的 * 跨目录匹配, 所以 "cmd/auth/*" 覆盖整棵子树。
 # ⭐ 以 `go list -deps ./cmd/<服务>` 为准: test_plan_release.py 逐个服务核对 (依赖到的包都在规则里、
 #    自己的规则都对应实际依赖), 新增 import 后规则没跟上, 测试会红。
 FILTERS: dict[str, tuple[bool, list[str]]] = {
     "auth": (True, ["cmd/auth/*", "internal/auth/*", "gen/auth/*"]),
     # user 登录时调 auth 签 token, 编译期依赖 gen/auth
-    "user": (True, ["cmd/user/*", "internal/user/*", "gen/user/*", "gen/auth/*"]),
+    "user": (True, ["cmd/user/*", "internal/user/*", "gen/user/*", "gen/auth/*", LOGIN_RETURN]),
     "media": (True, ["cmd/media/*", "internal/media/*", "gen/media/*", "internal/namelist/*", "internal/mediaurl/*"]),
     # mediaclient 是 history / favorite 共用的拼作品信息门面 (经它依赖 gen/media), 改它两个服务都要重建;
     # 漏了的后果是只有一个服务拿到新版本, 两者行为不一致时很难想到是这里。
@@ -63,7 +66,7 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
     # 契约原文 (api/openapi) 编进网关, 运行时按它校验请求: 只改了约束、生成代码没变时也要重建。
     "gateway": (True, [
         "cmd/gateway/*", "internal/gateway/*", "api/openapi/*", "gen/openapi/*", "gen/admin/*", "gen/auth/*",
-        "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", MEDIA_TYPES, *CARD_RULES,
+        "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", MEDIA_TYPES, LOGIN_RETURN, *CARD_RULES,
     ]),
     # 前端 SSR 镜像走自己的 job, 不吃 Go 侧的 SHARED。
     "web": (False, ["web/*"]),

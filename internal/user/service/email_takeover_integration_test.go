@@ -63,7 +63,7 @@ func seedUser(t *testing.T, repo repository.UserRepository, verified bool) *mode
 	name := "takeover_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	mail := name + "@example.invalid"
 	hash := "$2a$04$abcdefghijklmnopqrstuu"
-	u := &model.User{ID: id, Username: name, Email: &mail, PasswordHash: &hash,
+	u := &model.User{Kind: model.KindLocal, ID: id, Username: name, Email: &mail, PasswordHash: &hash,
 		EmailVerified: verified, Status: model.StatusActive}
 	if err := repo.Insert(context.Background(), u); err != nil {
 		t.Fatal(err)

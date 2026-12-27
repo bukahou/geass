@@ -41,6 +41,12 @@ const (
 	ColUserDisplayName       = "display_name"
 	ColUserLastLoginAt       = "last_login_at"
 	ColUserLastLoginIP       = "last_login_ip"
+
+	ColUserKind                  = "kind"
+	ColUserInternalID            = "internal_id"
+	ColUserUpstreamEmail         = "upstream_email"
+	ColUserUpstreamEmailVerified = "upstream_email_verified"
+	ColUserAvatarURL             = "avatar_url"
 )
 
 // UserColumns 供一致性测试穷举。
@@ -54,5 +60,7 @@ func UserColumns() []string {
 		ColUserPasswordHash, ColUserPasswordChangedAt,
 		ColUserEmail, ColUserEmailVerified, ColUserDisplayName,
 		ColUserLastLoginAt, ColUserLastLoginIP,
+		ColUserKind, ColUserInternalID,
+		ColUserUpstreamEmail, ColUserUpstreamEmailVerified, ColUserAvatarURL,
 	}
 }

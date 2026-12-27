@@ -21,6 +21,9 @@ import (
 var nilNilAllowed = map[string]string{
 	"gateway/v2/library/endpoints.go containsMediaParam": "请求没带 mediaType / mediaId = 不问片单归属",
 	"gateway/v2/browse/voice_home.go optEnumFromProto":   "零值枚举 = 响应里省略这个可选字段",
+	// 身份内核的存储约定 (account.Store): 没有就是 nil 与 nil, 由它的契约测试核对; 调用方只有内核自己
+	"user/repository/social_account_store.go GetIdentity": "身份内核的约定: 没有这个上游身份",
+	"user/repository/social_account_store.go GetUserByID": "身份内核的约定: 没有这个第三方账号",
 }
 
 // nilNilSkipped 不在这条约定里的文件 (相对 internal/ 的前缀): 后台的查询另有自己的写法。

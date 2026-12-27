@@ -20,7 +20,7 @@ func Test改昵称_没有邮箱的账号互不影响(t *testing.T) {
 
 	newUser := func(email *string) *model.User {
 		id := binuuid.MustNew()
-		u := &model.User{ID: id, Username: "nick_" + id.String(), DisplayName: "原昵称", Email: email, Status: model.StatusActive}
+		u := &model.User{Kind: model.KindLocal, ID: id, Username: "nick_" + id.String(), DisplayName: "原昵称", Email: email, Status: model.StatusActive}
 		if err := repo.Insert(ctx, u); err != nil {
 			t.Fatal(err)
 		}

@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -199,5 +200,89 @@ func TestReuseGraceIsBounded(t *testing.T) {
 		if _, err := LoadConfig(); err == nil {
 			t.Errorf("%q 应启动失败", value)
 		}
+	}
+}
+
+// socialLoginEnv 第三方登录的五项, 值都是合法的。
+func socialLoginEnv() map[string]string {
+	return map[string]string{
+		"GEASS_USER_PUBLIC_URL":           "https://api.example.test",
+		"GEASS_USER_FRONTEND_BASE_URL":    "https://web.example.test",
+		"GEASS_USER_GOOGLE_CLIENT_ID":     "test-client-id",
+		"GEASS_USER_GOOGLE_CLIENT_SECRET": "test-client-secret-value",
+		"GEASS_USER_AUTH_ROOT_SECRET":     "test-root-secret-0123456789abcdef",
+	}
+}
+
+func setSocialLoginEnv(t *testing.T, values map[string]string) {
+	t.Helper()
+	setRequiredEnv(t)
+	for name := range socialLoginEnv() {
+		t.Setenv(name, values[name])
+	}
+}
+
+// 五项都不配、都配齐都能启动; 没配 Google 客户端时, 其余几项先放着也不算配了一半。
+func TestSocialLogin_不配与配齐都能启动(t *testing.T) {
+	setSocialLoginEnv(t, nil)
+	if cfg, err := LoadConfig(); err != nil || cfg.SocialLoginConfigured() {
+		t.Errorf("都不配: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+	setSocialLoginEnv(t, socialLoginEnv())
+	if cfg, err := LoadConfig(); err != nil || !cfg.SocialLoginConfigured() {
+		t.Errorf("配齐: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+	early := socialLoginEnv()
+	delete(early, "GEASS_USER_GOOGLE_CLIENT_ID")
+	delete(early, "GEASS_USER_GOOGLE_CLIENT_SECRET")
+	setSocialLoginEnv(t, early)
+	if cfg, err := LoadConfig(); err != nil || cfg.SocialLoginConfigured() {
+		t.Errorf("只差 Google 客户端: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+}
+
+// 配了一半拒绝启动, 并说清缺哪个; 报错里不能带出已经配了的密钥。
+func TestSocialLogin_缺一项就起不来(t *testing.T) {
+	for missing := range socialLoginEnv() {
+		t.Run(missing, func(t *testing.T) {
+			values := socialLoginEnv()
+			delete(values, missing)
+			setSocialLoginEnv(t, values)
+			_, err := LoadConfig()
+			if err == nil {
+				t.Fatalf("缺 %s 却启动了", missing)
+			}
+			if !strings.Contains(err.Error(), missing) {
+				t.Errorf("报错没说缺哪个: %v", err)
+			}
+			for name, value := range values {
+				if strings.Contains(name, "SECRET") && strings.Contains(err.Error(), value) {
+					t.Errorf("报错里带出了 %s 的值", name)
+				}
+				if strings.Contains(err.Error(), name) {
+					t.Errorf("%s 配了, 报错却说它缺", name)
+				}
+			}
+		})
+	}
+}
+
+// 给了但写错的也起不来。
+func TestSocialLogin_写错就起不来(t *testing.T) {
+	for label, override := range map[string][2]string{
+		"根密钥太短":     {"GEASS_USER_AUTH_ROOT_SECRET", "only-thirty-one-bytes-0123456789"[:31]},
+		"接口地址带路径":   {"GEASS_USER_PUBLIC_URL", "https://api.example.test/api"},
+		"接口地址没写协议":  {"GEASS_USER_PUBLIC_URL", "api.example.test"},
+		"前端地址带查询串":  {"GEASS_USER_FRONTEND_BASE_URL", "https://web.example.test?x=1"},
+		"前端地址是相对地址": {"GEASS_USER_FRONTEND_BASE_URL", "/"},
+	} {
+		t.Run(label, func(t *testing.T) {
+			values := socialLoginEnv()
+			values[override[0]] = override[1]
+			setSocialLoginEnv(t, values)
+			if _, err := LoadConfig(); err == nil {
+				t.Errorf("%s=%q 被接受了", override[0], override[1])
+			}
+		})
 	}
 }

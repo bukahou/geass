@@ -9,8 +9,10 @@ package config
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/bukahou/akasha/pkg/idp/federation"
 	"github.com/caarlos0/env/v11"
 )
 
@@ -122,6 +124,22 @@ type Config struct {
 	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
 	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
 
+	// ========== 第三方登录 (身份内核, 直连 Google) ==========
+	//
+	// 都不是必填。配了 Google 客户端就开, 这时五项都要有, 缺哪个拒绝启动并说明 (见 validateSocialLogin);
+	// 没配 Google 客户端 = 不开, 其余几项可以先放着。
+	//
+	// PublicURL 浏览器看到的接口地址 (网关的对外地址, 不带路径), ⛔ 不是本服务自己的:
+	// 在 Google 登记的回调地址是 <它>/api/auth/federation/google/callback, 要逐字一致。
+	PublicURL string `env:"GEASS_USER_PUBLIC_URL"`
+	// FrontendBaseURL 登录结束后把浏览器送回哪个网站。⚠️ 必须与用户实际访问的站点同源: 令牌存在浏览器按源隔离的地方,
+	// 差一个子域, 登录完回到主站仍是没登录。
+	FrontendBaseURL    string `env:"GEASS_USER_FRONTEND_BASE_URL"`
+	GoogleClientID     string `env:"GEASS_USER_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret string `env:"GEASS_USER_GOOGLE_CLIENT_SECRET"`
+	// AuthRootSecret 登录相关密钥的根, 至少 32 字节的随机值; 各用途的密钥由它派生。每个环境一份, 多个副本相同。
+	AuthRootSecret string `env:"GEASS_USER_AUTH_ROOT_SECRET"`
+
 	// ========== 定期清理 (只增不减的表要有上限) ==========
 	//
 	// 由进程内的清理器按 RetentionInterval 跑 (见 internal/user/retention)。
@@ -168,5 +186,47 @@ func LoadConfig() (Config, error) {
 			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
 		}
 	}
+	if err := cfg.validateSocialLogin(); err != nil {
+		return cfg, err
+	}
 	return cfg, nil
+}
+
+// minRootSecretBytes 根密钥的最短长度: 派生出的密钥至少与 HMAC-SHA256 的输出等长才不被它削弱。
+const minRootSecretBytes = 32
+
+// SocialLoginConfigured 配没配第三方登录: 看 Google 客户端。LoadConfig 返回之后, 配了就是五项齐全的。
+func (c Config) SocialLoginConfigured() bool { return c.GoogleClientID != "" }
+
+// validateSocialLogin 第三方登录的配置: 不能只配一半, 给了的不能写错。⛔ 报错里不带值 (有密钥)。
+func (c Config) validateSocialLogin() error {
+	if c.GoogleClientID != "" || c.GoogleClientSecret != "" {
+		var missing []string
+		for _, item := range []struct{ name, value string }{
+			{"GEASS_USER_PUBLIC_URL", c.PublicURL},
+			{"GEASS_USER_FRONTEND_BASE_URL", c.FrontendBaseURL},
+			{"GEASS_USER_GOOGLE_CLIENT_ID", c.GoogleClientID},
+			{"GEASS_USER_GOOGLE_CLIENT_SECRET", c.GoogleClientSecret},
+			{"GEASS_USER_AUTH_ROOT_SECRET", c.AuthRootSecret},
+		} {
+			if item.value == "" {
+				missing = append(missing, item.name)
+			}
+		}
+		if len(missing) > 0 {
+			return fmt.Errorf("第三方登录只配了一半, 还缺: %s", strings.Join(missing, ", "))
+		}
+	}
+	for name, value := range map[string]string{"GEASS_USER_PUBLIC_URL": c.PublicURL, "GEASS_USER_FRONTEND_BASE_URL": c.FrontendBaseURL} {
+		if value == "" {
+			continue
+		}
+		if err := federation.CheckOrigin(value); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	if n := len(c.AuthRootSecret); n > 0 && n < minRootSecretBytes {
+		return fmt.Errorf("GEASS_USER_AUTH_ROOT_SECRET 只有 %d 字节, 至少要 %d 字节", n, minRootSecretBytes)
+	}
+	return nil
 }

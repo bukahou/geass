@@ -149,7 +149,7 @@ func TestWritePathsActuallyWrite(t *testing.T) {
 		name := "schematest_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 		mail := name + "@example.invalid"
 		hash := "$2a$04$originaloriginalorigin"
-		u := &model.User{ID: id, Username: name, Email: &mail,
+		u := &model.User{Kind: model.KindLocal, ID: id, Username: name, Email: &mail,
 			PasswordHash: &hash, DisplayName: "原昵称", Status: model.StatusActive}
 		if err := repo.Insert(ctx, u); err != nil {
 			t.Fatalf("建测试用户失败: %v", err)

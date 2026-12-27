@@ -55,7 +55,7 @@ func TestCreateFederatedUser(t *testing.T) {
 	username, subject := fixture(t, db)
 
 	u := &model.User{
-		ID: binuuid.MustNew(), Username: username, DisplayName: "Fed Test",
+		Kind: model.KindThirdParty, ID: binuuid.MustNew(), Username: username, DisplayName: "Fed Test",
 		UpstreamEmail: username + "@example.invalid",
 		// ⛔ PasswordHash 留 nil = 纯 OIDC 账号
 		Status: model.StatusActive,
@@ -97,7 +97,7 @@ func TestCreateFederatedUser_TwoAccountsNoEmail(t *testing.T) {
 
 	for i := range 2 {
 		u := &model.User{
-			Username: fmt.Sprintf("%s_%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive,
+			Kind: model.KindThirdParty, Username: fmt.Sprintf("%s_%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive,
 		}
 		id := &model.Identity{Provider: model.ProviderAkasha, Subject: fmt.Sprintf("%s-%d", subject, i)}
 		if err := repo.CreateFederatedUser(context.Background(), u, id); err != nil {
@@ -115,14 +115,14 @@ func TestCreateFederatedUser_NoOrphanOnConflict(t *testing.T) {
 	repo := NewIdentityRepository(db)
 	username, subject := fixture(t, db)
 
-	first := &model.User{Username: username + "_a", ID: binuuid.MustNew(), Status: model.StatusActive}
+	first := &model.User{Kind: model.KindThirdParty, Username: username + "_a", ID: binuuid.MustNew(), Status: model.StatusActive}
 	if err := repo.CreateFederatedUser(context.Background(),
 		first, &model.Identity{Provider: model.ProviderAkasha, Subject: subject}); err != nil {
 		t.Fatalf("首次建号失败: %v", err)
 	}
 
 	// 同一个 subject 再建一次 —— identities 唯一索引必然拒绝
-	second := &model.User{Username: username + "_b", ID: binuuid.MustNew(), Status: model.StatusActive}
+	second := &model.User{Kind: model.KindThirdParty, Username: username + "_b", ID: binuuid.MustNew(), Status: model.StatusActive}
 	if err := repo.CreateFederatedUser(context.Background(),
 		second, &model.Identity{Provider: model.ProviderAkasha, Subject: subject}); err == nil {
 		t.Fatal("重复的 (provider, subject) 竟然建成功了")
@@ -152,7 +152,7 @@ func TestCreateFederatedUser_Concurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			u := &model.User{Username: fmt.Sprintf("%s_c%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive}
+			u := &model.User{Kind: model.KindThirdParty, Username: fmt.Sprintf("%s_c%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive}
 			errs[i] = repo.CreateFederatedUser(context.Background(),
 				u, &model.Identity{Provider: model.ProviderAkasha, Subject: subject})
 		}()
