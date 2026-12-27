@@ -23,12 +23,12 @@ export const isAdminPath = (pathname: string): boolean => pathname === "/admin" 
 
 /**
  * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取。
- * ⭐ 先是作品 (观看历史 / 在追 / 收藏 / 片单 / 日记), 再是账号 (个人信息 / 登录设备)。
+ * ⭐ 先是作品 (观看历史 / 在追 / 收藏 / 片单 / 日记), 再是账号 (个人信息 / 账号与安全 / 登录设备)。
  * ⭐ /me 本身落到观看历史 (见 app/me/page.tsx)。
  * ⭐ 头像菜单: 宽屏只放账号一组 (作品一组在左边栏); 窄屏没有左边栏, 两组都放。
  */
 export interface MeLink {
-  key: "history" | "follows" | "favorites" | "collections" | "diary" | "profile" | "sessions";
+  key: "history" | "follows" | "favorites" | "collections" | "diary" | "profile" | "security" | "sessions";
   href: string;
   /** 分组: 作品 / 账号 */
   group: "works" | "account";
@@ -41,8 +41,12 @@ export const ME_LINKS: MeLink[] = [
   { key: "collections", href: "/me/collections", group: "works" },
   { key: "diary", href: "/me/diary", group: "works" },
   { key: "profile", href: "/me/profile", group: "account" },
+  { key: "security", href: "/me/security", group: "account" },
   { key: "sessions", href: "/me/sessions", group: "account" },
 ];
+
+/** 账号与安全, 打开就展开改密码的表单 */
+export const CHANGE_PASSWORD_HREF = "/me/security?open=password";
 
 /**
  * 某类作品属于哪个领域 —— ⭐ 直接取自领域配置 (browse/domains.ts), 前端只此一份类型清单。

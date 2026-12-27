@@ -34,6 +34,8 @@ export interface ApiErrorBody {
   reason?: string;
   /** 新密码不合要求时, 逐条说明 */
   problems?: PasswordProblem[];
+  /** 要先再认证一次才能做时 (reason = reauth_required): 怎么认证 */
+  reauthMethod?: string;
 }
 
 /** 携带业务错误码与 traceId 的错误。业务层用它替代裸 Error。 */

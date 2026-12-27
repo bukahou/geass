@@ -109,6 +109,7 @@
       "email": "邮箱",
       "code": "验证码",
       "choosePassword": "设一个密码",
+      "currentPassword": "现在的密码",
       "newPassword": "新密码",
       "loginName": "登录名",
       "setupCode": "设定码"
@@ -181,11 +182,19 @@
       "laterHome": "先不换，去首页",
       "laterBack": "先不换，回到刚才的页面"
     },
+    "reauth": {
+      "title": "先确认是你本人",
+      "confirm": "确认",
+      "cancel": "取消",
+      "changeEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着换邮箱。"
+    },
     "failures": {
       "generic": "没成功，稍后再试一次",
       "offline": "没连上，检查一下网络再试",
       "empty": "这一格还没填",
       "invalid_credentials": "用户名或密码不对",
+      "wrong_current_password": "原密码不对",
+      "wrong_password": "密码不对",
       "throttled": "试得太多了，稍后再试",
       "throttledMinutes": "试得太多了，过 {minutes} 分钟再试",
       "throttledHours": "试得太多了，过 {hours} 小时再试",
@@ -237,6 +246,7 @@
       "collections": "片单",
       "diary": "日记",
       "profile": "个人信息",
+      "security": "账号与安全",
       "sessions": "登录设备"
     },
     "filterAll": "全部",
@@ -298,6 +308,39 @@
       "deviceCount": "{n} 台",
       "manage": "管理 ›",
       "readonly": "资料目前只读：还没有修改资料或头像的功能。"
+    },
+    "security": {
+      "cancel": "取消",
+      "later": "先不换",
+      "signInAgain": "改好了，请重新登录",
+      "password": {
+        "title": "密码",
+        "hint": "用户名 {username}，或下面的邮箱，加上密码登录",
+        "hintNoEmail": "用户名 {username} 加上密码登录",
+        "change": "改密码",
+        "note": "改好以后，其他设备都会退出，这台不用重新登录。",
+        "changed": "密码改好了，其他设备都已退出登录"
+      },
+      "email": {
+        "hint": "能用它登录，也用来收验证码和找回密码",
+        "none": "还没有邮箱",
+        "noneHint": "加了以后能用它登录和找回密码",
+        "change": "换邮箱",
+        "add": "加邮箱",
+        "new": "新邮箱",
+        "tip": "会往新邮箱发一个验证码。换好以后，这台不用重新登录。",
+        "another": "换一个",
+        "submit": "换成这个邮箱",
+        "changed": "邮箱换好了，其他设备都已退出登录"
+      },
+      "devices": { "hint": "看看哪些设备登着，不认识的可以退出", "view": "查看" },
+      "provider": {
+        "title": "{name} 账号",
+        "hint": "{email}，用它登录",
+        "hintNoEmail": "用它登录",
+        "manage": "去 {name} 管理",
+        "note": "这个账号在 geass 没有密码。密码、邮箱和两步验证都在 {name} 那边改。"
+      }
     },
     "sessions": {
       "title": "登录设备",

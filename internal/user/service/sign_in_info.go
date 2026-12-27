@@ -24,6 +24,8 @@ type SignInInfo struct {
 	ReauthMethod                      ReauthMethod
 	// ReauthValidUntil 这条会话的近期认证到什么时候; 零值 = 现在要先再认证一次
 	ReauthValidUntil time.Time
+	// ReauthWindow 认证一次管多久
+	ReauthWindow time.Duration
 }
 
 // providerNames 上游的名字, 显示用。没列的原样给。
@@ -38,7 +40,7 @@ func (s *userService) GetSignIn(ctx context.Context, userID binuuid.ID, sessionI
 	if err != nil {
 		return SignInInfo{}, err
 	}
-	out := SignInInfo{ReauthMethod: reauthMethodOf(user.Kind), ReauthValidUntil: s.recent.validUntil(origin.AuthenticatedAt)}
+	out := SignInInfo{ReauthMethod: reauthMethodOf(user.Kind), ReauthValidUntil: s.recent.validUntil(origin.AuthenticatedAt), ReauthWindow: s.recent.window}
 	if user.Kind == model.KindThirdParty {
 		out.Email = user.UpstreamEmail
 		if out.Provider, err = s.identities.FindProvider(ctx, userID); err != nil {

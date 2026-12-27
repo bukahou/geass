@@ -1,5 +1,5 @@
 /**
- * 登录链路 (登录、注册、找回、设定密码、登出) —— 页面只从这里取, 不直接碰生成代码里的 auth 函数。
+ * 登录链路 (登录、注册、找回、设定密码、账号与安全、登出) —— 页面只从这里取, 不直接碰生成代码里的 auth 函数。
  *
  * ⭐ 为什么要这一层: 有几处特殊, 放任页面各写一遍一定会漏:
  *   ① 交密码、交验证码的请求要带凭据 (accountRequest), 否则「登录过的设备」存不下来。
@@ -9,8 +9,10 @@
  */
 import type { AxiosRequestConfig } from "axios";
 import * as authApi from "@/api/v2/generated/auth/auth";
-import type { AuthUser, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, SendRegisterCodeInput, SetupPasswordInput } from "@/api/v2/generated/model";
+import * as meApi from "@/api/v2/generated/me/me";
+import type { AuthUser, ChangePasswordInput, ConfirmEmailChangeInput, EmailChangeResult, ForgotPasswordInput, LoginInput, PasswordSetResult, ReauthInput, RegisterInput, ResetPasswordInput, SendRegisterCodeInput, SetupPasswordInput, StartEmailChangeInput } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
+import { withCrossTabLock } from "@/api/core/renewal";
 import type { Locale } from "@/i18n/config";
 
 /** 信与通知用页面现在的语言, 不用浏览器的 */
@@ -38,6 +40,20 @@ export const sendRecoveryMail = (input: ForgotPasswordInput, locale: Locale) => 
 export const completeRecovery = (input: ResetPasswordInput, locale: Locale) => authApi.resetPassword(input, accountRequest(locale));
 export const acceptSetupCode = (input: SetupPasswordInput, locale: Locale) => authApi.setupPassword(input, accountRequest(locale));
 export const loadAccountRules = () => authApi.getAccountRules();
+
+export const loadMySignIn = () => meApi.getMySignIn();
+export const reauthenticate = (input: ReauthInput, locale: Locale) => meApi.reauthenticate(input, accountRequest(locale));
+export const sendEmailChangeCode = (input: StartEmailChangeInput, locale: Locale) => meApi.startMyEmailChange(input, accountRequest(locale));
+
+/**
+ * 改密、换邮箱: 做成之后这个浏览器手里的令牌全部作废, 新的在回答里。
+ * keep 把新的存好; 到它做完为止, 别的标签页不续期 (见 withCrossTabLock), 之后跟着用新的。
+ */
+const replacingLogin = <T, R>(send: (options: AxiosRequestConfig) => Promise<T>, locale: Locale, keep: (result: T) => R): Promise<R> =>
+  withCrossTabLock(async () => keep(await send({ ...accountRequest(locale), holdsRenewalLock: true })));
+
+export const changePassword = <R>(input: ChangePasswordInput, locale: Locale, keep: (result: PasswordSetResult) => R) => replacingLogin((options) => meApi.changeMyPassword(input, options), locale, keep);
+export const confirmEmailChange = <R>(input: ConfirmEmailChangeInput, locale: Locale, keep: (result: EmailChangeResult) => R) => replacingLogin((options) => meApi.confirmMyEmailChange(input, options), locale, keep);
 
 /**
  * 用【显式传入的 token】取当前用户 (GET /api/v2/me/profile)。

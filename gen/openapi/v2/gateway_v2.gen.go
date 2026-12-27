@@ -5010,6 +5010,9 @@ type MySignIn struct {
 
 	// ReauthValidUntil reauthValid 为 true 时, 到什么时候
 	ReauthValidUntil *time.Time `json:"reauthValidUntil,omitempty"`
+
+	// ReauthWindowSeconds 认证一次管多久 (秒)
+	ReauthWindowSeconds int64 `json:"reauthWindowSeconds"`
 }
 
 // NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。

@@ -25,4 +25,6 @@ export interface MySignIn {
   reauthValid: boolean;
   /** reauthValid 为 true 时, 到什么时候 */
   reauthValidUntil?: string;
+  /** 认证一次管多久 (秒) */
+  reauthWindowSeconds: number;
 }

@@ -101,6 +101,7 @@ func toMySignIn(m *userv1.GetSignInResponse) api.MySignIn {
 		AuthType: api.AuthTypeFederated, Provider: optStr(m.GetProvider()), ProviderName: optStr(m.GetProviderName()), Email: optStr(m.GetEmail()),
 		CanChangePassword: m.GetCanChangePassword(), CanChangeEmail: m.GetCanChangeEmail(),
 		ReauthMethod: reauthMethods[m.GetReauthMethod()], ReauthValid: m.GetReauthValidUntil() != nil, ReauthValidUntil: timePtr(m.GetReauthValidUntil()),
+		ReauthWindowSeconds: m.GetReauthWindowSeconds(),
 	}
 	if m.GetLocal() {
 		out.AuthType = api.AuthTypePassword

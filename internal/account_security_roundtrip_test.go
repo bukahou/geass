@@ -340,7 +340,7 @@ func TestMySignIn_两种账号(t *testing.T) {
 	d := e.device(1).mustLogin(user.Username, goodPassword)
 	got := d.mySignIn()
 	if got.AuthType != apiv2.AuthTypePassword || got.Provider != nil || got.Email == nil || *got.Email != *user.Email || !got.CanChangePassword ||
-		!got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodPassword || !got.ReauthValid || got.ReauthValidUntil == nil {
+		!got.CanChangeEmail || got.ReauthMethod != apiv2.ReauthMethodPassword || !got.ReauthValid || got.ReauthValidUntil == nil || got.ReauthWindowSeconds != 600 {
 		t.Errorf("本站账号: %+v", got)
 	}
 	if err := e.db.Exec("UPDATE user_sessions SET authenticated_at = NOW() - INTERVAL 11 MINUTE WHERE user_id = ?", user.ID).Error; err != nil {
