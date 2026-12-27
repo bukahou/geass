@@ -62,7 +62,10 @@ func Resolve(ctx context.Context, r *http.Request) string {
 	return address
 }
 
-// KeyOf 计数与限流用的键: IPv4 按单个地址, IPv6 按 /64; 不是合法地址 (含空串) 返回空串。
+// KeyOf 计数与限流用的键: IPv4 按单个地址, IPv6 按 /64 (给这一段的起始地址, 如 2001:db8:1:2::);
+// 不是合法地址 (含空串) 返回空串。
+//
+// ⭐ 键本身也是一个合法地址, 再折叠一次不变: 后台列出锁着的来源、再拿着它来解锁, 用的是同一个串。
 func KeyOf(address string) string {
 	addr, err := netip.ParseAddr(strings.TrimSpace(address))
 	if err != nil {
@@ -76,7 +79,7 @@ func KeyOf(address string) string {
 	if err != nil {
 		return ""
 	}
-	return network.String()
+	return network.Addr().String()
 }
 
 type addressKey struct{}

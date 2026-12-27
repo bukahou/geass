@@ -43,15 +43,19 @@ func TestKeyOf_IPv6按64折叠(t *testing.T) {
 	for address, want := range map[string]string{
 		"203.0.113.7":               "203.0.113.7",
 		"::ffff:203.0.113.7":        "203.0.113.7",
-		"2001:db8:1:2:3:4:5:6":      "2001:db8:1:2::/64",
-		"2001:DB8:1:2::ffff":        "2001:db8:1:2::/64",
-		"2001:db8:1:3::1":           "2001:db8:1:3::/64",
+		"2001:db8:1:2:3:4:5:6":      "2001:db8:1:2::",
+		"2001:DB8:1:2::ffff":        "2001:db8:1:2::",
+		"2001:db8:1:3::1":           "2001:db8:1:3::",
 		"":                          "",
 		"unknown":                   "",
 		"203.0.113.7, 198.51.100.1": "",
 	} {
-		if got := KeyOf(address); got != want {
+		got := KeyOf(address)
+		if got != want {
 			t.Errorf("KeyOf(%q) = %q, 期望 %q", address, got, want)
+		}
+		if again := KeyOf(got); again != got {
+			t.Errorf("KeyOf(%q) 再折叠一次变成了 %q", got, again)
 		}
 	}
 }
