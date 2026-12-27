@@ -11,8 +11,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/internal/loginreturn"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/geass/pkg/identity"
 	otelx "github.com/bukahou/geass/pkg/otel"
 )
@@ -107,7 +107,7 @@ func headersToForward(in *http.Request) http.Header {
 			out[http.CanonicalHeaderKey(name)] = slices.Clone(values)
 		}
 	}
-	if ip := shared.ClientIPOfRequest(in.Context(), in); ip != "" {
+	if ip := clientsource.Resolve(in.Context(), in); ip != "" {
 		out.Set(identity.HeaderClientIP, ip)
 	}
 	return out

@@ -8,6 +8,7 @@ import (
 
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 )
 
 // 登录的处理函数从 ctx 里取三样: 验签注入的用户、来源 IP (登录防护)、User-Agent (登录设备的名字)。
@@ -18,7 +19,7 @@ func TestForwardMetadata_身份与来源都放进ctx(t *testing.T) {
 	r.Header.Set("User-Agent", "geass-test/1")
 	var got [3]string
 	handler := forwardMetadata(func(ctx context.Context, _ http.ResponseWriter, _ *http.Request, _ any) (any, error) {
-		got = [3]string{client.ForwardedUserID(ctx), shared.ClientIPFrom(ctx), shared.UserAgentFrom(ctx)}
+		got = [3]string{client.ForwardedUserID(ctx), clientsource.AddressFrom(ctx), shared.UserAgentFrom(ctx)}
 		return nil, nil
 	}, "ListSessions")
 	if _, err := handler(context.Background(), httptest.NewRecorder(), r, nil); err != nil {

@@ -1,8 +1,8 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
 // 公开端点无需 metadata 透传, 直接 connect.NewRequest; 登录设备那三个用 client.NewMediaRequest 带上 x-user-id。
 //
-// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 shared.WithClientIP / WithUserAgent),
-// 只进登录历史与登录设备展示, 不参与安全判断。
+// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 pkg/clientsource 与 shared.WithUserAgent)。
+// 来源地址另用于下游的登录防护与发信限量; user_agent 只进登录历史与登录设备展示。
 package account
 
 import (
@@ -13,6 +13,7 @@ import (
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 )
 
 type Service struct {
@@ -29,8 +30,8 @@ func (s *Service) Login(ctx context.Context, username, password string) (*userv1
 		Password: password,
 		// ⚠️ 来源 IP 在 gateway 中间件里已解析好 (只认 CF-Connecting-IP),
 		// 这里只是转交。空串表示解析不出来 —— user 服务据此把
-		// 登录防护的 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
-		ClientIp: shared.ClientIPFrom(ctx),
+		// 登录防护的 IP 维度降级, 账号维度照常。见 pkg/clientsource。
+		ClientIp: clientsource.AddressFrom(ctx),
 		// ⭐ 2026-10-10 补上: 此前密码登录不转交 UA, 登录设备页的设备名因此全为空。
 		// 可读名称由 user 服务解析 (那是领域规则), 这里只转交原始值。
 		UserAgent: shared.UserAgentFrom(ctx),
@@ -45,7 +46,7 @@ func (s *Service) SendRegisterCode(ctx context.Context, username, email string) 
 	_, err := s.user.Auth.SendRegisterCode(ctx, connect.NewRequest(&userv1.SendRegisterCodeRequest{
 		Username: username,
 		Email:    email,
-		ClientIp: shared.ClientIPFrom(ctx), // 发码限流的 IP 维度, 与 Login 同一来源
+		ClientIp: clientsource.AddressFrom(ctx), // 发码限流的 IP 维度, 与 Login 同一来源
 	}))
 	return err
 }
@@ -58,6 +59,7 @@ func (s *Service) Register(ctx context.Context, username, password, nickname, em
 		Nickname: nickname,
 		Email:    email,
 		Code:     code,
+		ClientIp: clientsource.AddressFrom(ctx),
 	}))
 	if err != nil {
 		return nil, err
@@ -68,7 +70,7 @@ func (s *Service) Register(ctx context.Context, username, password, nickname, em
 func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	_, err := s.user.User.ForgotPassword(ctx, connect.NewRequest(&userv1.ForgotPasswordRequest{
 		Email:    email,
-		ClientIp: shared.ClientIPFrom(ctx),
+		ClientIp: clientsource.AddressFrom(ctx),
 	}))
 	return err
 }
@@ -78,6 +80,7 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 		Email:       email,
 		Code:        code,
 		NewPassword: newPassword,
+		ClientIp:    clientsource.AddressFrom(ctx),
 	}))
 	return err
 }

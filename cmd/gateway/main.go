@@ -17,9 +17,13 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/bukahou/akasha/pkg/idp/audit"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	contract "github.com/bukahou/geass/api/openapi"
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
+	"github.com/bukahou/geass/internal/gateway/authlimit"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/contractcheck"
@@ -31,7 +35,6 @@ import (
 	"github.com/bukahou/geass/pkg/redistarget"
 	"github.com/bukahou/geass/pkg/revocationstore"
 	"github.com/bukahou/geass/pkg/server"
-	"github.com/bukahou/gokit/localauth"
 
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -106,29 +109,27 @@ func run() int {
 	// ---- 吊销纪元 (批次三 D1) ----
 	//
 	// Redis 可选 (见 pkg/revocationstore): 没配不启用; 配置写错拒绝启动;
-	// 配了但连不上 → 后台重连继续, 连上前判定放行并逐次留痕 (event=session.revocation_check_unavailable),
+	// 配了但连不上 → 照常启动, 连上前判定放行并逐次留痕 (event=session.revocation_check_unavailable),
 	// 改密 / 封禁 / 登出对已签发 access token 退回「最长一个 access TTL 后生效」, 连上后自动恢复。
 	backgroundCtx, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
-	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+	epochs, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
 		Kind: cfg.RevocationStore, URL: cfg.RevocationRedisURL,
 		MasterName: cfg.RevocationRedisMaster, SentinelAddrs: cfg.RevocationRedisSentinels, DB: cfg.RevocationRedisDB,
-	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	}, cfg.RevocationKeyPrefix)
 	if err != nil {
 		slog.Error("吊销纪元配置错误, 拒绝启动", "store", cfg.RevocationStore, "err", err)
 		return 1
 	}
-	revocationChecker := localauth.NewRevocationChecker(revocationStore,
-		localauth.WithRevocationAudit(revocationAuditToSlog))
-	slog.Info("吊销纪元已装配",
-		"store", cfg.RevocationStore,
-		"enabled", revocationChecker.Enabled(),
-		"prefix", cfg.RevocationKeyPrefix,
-		"ttl", cfg.RevocationTTL.String())
-	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
-	if !revocationChecker.Enabled() {
+	revocationOptions := []localaccount.RevocationOption{localaccount.WithRevocationEvents(logRevocationEvent)}
+	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动); 只在这里说一次, 不逐个请求报
+	if epochs == nil {
 		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效")
+		revocationOptions = nil
 	}
+	revocationChecker := localaccount.NewRevocationChecker(epochs, revocationOptions...)
+	slog.Info("吊销纪元已装配",
+		"store", cfg.RevocationStore, "enabled", epochs != nil, "prefix", cfg.RevocationKeyPrefix)
 	if cfg.SocialLogin == account.SocialLoginAkasha && !cfg.AkashaCookieSecure {
 		slog.Warn("第三方登录的 cookie 未设 Secure 标志: 只应出现在本地 http 开发")
 	}
@@ -180,7 +181,12 @@ func run() int {
 	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
-	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // 登录
+	// 登录: 先限频率再往下走 (放在 CORS 里面, 浏览器才读得到 429 与 Retry-After)
+	quotas := cfg.AuthQuotas()
+	slog.Info("登录相关接口的限流已装配", "login", quotas.Login.String(), "registration", quotas.Registration.String(),
+		"recovery", quotas.Recovery.String(), "social_start", quotas.SocialStart.String())
+	authLimit := authlimit.Middleware(quotas, gateway.ErrorWriters().WriteError)
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(authLimit(restAuthMW.Handler(bff)))))
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
 	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {
@@ -234,12 +240,12 @@ func newSocialLogin(cfg config.Config, userClients *client.UserClients) (gateway
 	return account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default()), nil
 }
 
-// revocationAuditToSlog 把降级事件记成【可计数】的结构化日志。
+// logRevocationEvent 把降级事件记成【可计数】的结构化日志。
 //
 // ⚠️ 全仓没有 metrics 设施, 所以"可计数"就落在 event 字段上 ——
 // 按分钟聚合 event=session.revocation_check_unavailable 即出曲线。
 // ⭐ 将来接 metrics 时在这里加一个 counter 即可, 调用方零改动。
-func revocationAuditToSlog(ctx context.Context, e localauth.AuditEvent) {
+func logRevocationEvent(ctx context.Context, e audit.Event) {
 	slog.WarnContext(ctx, "吊销纪元查询不可用, 已放行 (fail-open)",
-		"event", string(e.Kind), "user_id", e.UserID, "detail", e.Detail)
+		"event", string(e.Kind), "user_id", string(e.UserID), "detail", e.Detail)
 }

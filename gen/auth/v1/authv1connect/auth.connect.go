@@ -61,7 +61,7 @@ const (
 // AuthServiceClient is a client for the auth.v1.AuthService service.
 type AuthServiceClient interface {
 	// Sign 签发 JWT。
-	//   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
+	//   - access_claims 缺 user_id / session_id、ttl_seconds <= 0, 或 issued_at 离现在太远 → connect.CodeInvalidArgument
 	Sign(context.Context, *connect.Request[v1.SignRequest]) (*connect.Response[v1.SignResponse], error)
 	// Verify 验证 JWT。
 	//   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)
@@ -119,7 +119,7 @@ func (c *authServiceClient) Verify(ctx context.Context, req *connect.Request[v1.
 // AuthServiceHandler is an implementation of the auth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// Sign 签发 JWT。
-	//   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
+	//   - access_claims 缺 user_id / session_id、ttl_seconds <= 0, 或 issued_at 离现在太远 → connect.CodeInvalidArgument
 	Sign(context.Context, *connect.Request[v1.SignRequest]) (*connect.Response[v1.SignResponse], error)
 	// Verify 验证 JWT。
 	//   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)

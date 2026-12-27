@@ -8,14 +8,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"reflect"
-	"strconv"
-	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass/internal/gateway/middleware"
+	"github.com/bukahou/geass/internal/gateway/sourcelimit"
+	"github.com/bukahou/geass/pkg/clientsource"
 )
 
 // KeywordMaxLength 搜索关键词最多几个字 (按字符数, 与 OpenAPI 的 maxLength 同一算法)。
@@ -26,14 +27,28 @@ const KeywordMaxLength = 200
 
 // Guard 由 NewGuard 构造, 整个网关共用一个 (各入口的次数算在一起)。
 type Guard struct {
-	limiter *sourceLimiter
+	limiter *sourcelimit.Limiter
 }
 
 // NewGuard 每个来源平均每分钟最多 perMinute 次搜索, 允许一口气连着 burst 次。
-//
-// 次数记在本进程里: 网关有几个副本, 实际放行的上限就是几倍。它挡的是反复刷, 不是精确的配额。
-func NewGuard(perMinute, burst int) *Guard {
-	return &Guard{limiter: newSourceLimiter(perMinute, burst)}
+func NewGuard(perMinute, burst int, opts ...sourcelimit.Option) *Guard {
+	return &Guard{limiter: sourcelimit.NewLimiter(sourcelimit.Quota{PerMinute: perMinute, Burst: burst}, sourcelimit.Notes{
+		// ⛔ 不记关键词
+		Denied: "搜索过于频繁, 已拒绝", DeniedEvent: "search.rate_limited",
+		Unresolved: "取不到来源 IP, 没登录的搜索这段时间不限频率", UnresolvedEvent: "search.rate_limit_source_unresolved",
+	}, opts...)}
+}
+
+// sourceOf 这次请求算谁的: 登录的按用户编号 (网关验签后注入的), 没登录的按来源 IP。取不到返回空串。
+func sourceOf(r *http.Request) string {
+	if userID := r.Header.Get(middleware.MetadataKeyUserID); userID != "" {
+		return "user:" + userID
+	}
+	address, err := clientsource.Lookup(r)
+	if err != nil {
+		return ""
+	}
+	return "ip:" + clientsource.KeyOf(address)
 }
 
 // Check 请求带关键词时检查长度与频率; 返回的错误交给网关统一的错误出口 (400 / 429)。
@@ -46,13 +61,11 @@ func (g *Guard) Check(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	if utf8.RuneCountInString(keyword) > KeywordMaxLength {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("搜索词太长, 最多 %d 个字", KeywordMaxLength))
 	}
-	wait := g.limiter.admit(ctx, r)
+	wait := g.limiter.Admit(ctx, sourceOf(r))
 	if wait <= 0 {
 		return nil
 	}
-	// 先取整到毫秒再进一: 浮点误差不该把 10 秒说成 11 秒
-	seconds := max(1, int(math.Ceil(wait.Round(time.Millisecond).Seconds())))
-	w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	sourcelimit.SetRetryAfter(w.Header(), wait)
 	return connect.NewError(connect.CodeResourceExhausted, errors.New("搜得太快了, 过几秒再试"))
 }
 

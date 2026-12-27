@@ -20,7 +20,6 @@ import (
 	"github.com/bukahou/geass/internal/user/identitykernel"
 	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/retention"
-	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
@@ -107,27 +106,21 @@ func run() int {
 	}
 
 	// ---- 吊销纪元 (批次三 D1) ----
-	// Redis 可选: 没配不启用; 配了连不上带后台重连继续; 配置写错拒绝启动 (见 pkg/revocationstore)。
+	// Redis 可选: 没配不启用; 配了连不上照常启动、用到时再连; 配置写错拒绝启动 (见 pkg/revocationstore)。
 	// ⚠️ 与 gateway 必须选到同一个 Redis 与同一个 key 前缀 (GEASS_REVOCATION_KEY_PREFIX 两侧共用)。
 	backgroundCtx, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
-	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+	epochs, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
 		Kind: cfg.RevocationStore, URL: cfg.RedisURL,
 		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
-	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	}, cfg.RevocationKeyPrefix)
 	if err != nil {
 		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
 		return 1
 	}
-	revocation := localauth.NewRevocationChecker(revocationStore,
-		localauth.WithRevocationAudit(func(ctx context.Context, e localauth.AuditEvent) {
-			slog.WarnContext(ctx, "吊销纪元查询不可用",
-				"event", string(e.Kind), "user_id", e.UserID, "detail", e.Detail)
-		}))
-	slog.Info("吊销纪元已装配", "store", cfg.RevocationStore,
-		"enabled", revocation.Enabled(), "prefix", cfg.RevocationKeyPrefix)
+	slog.Info("吊销纪元已装配", "store", cfg.RevocationStore, "enabled", epochs != nil, "prefix", cfg.RevocationKeyPrefix)
 	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
-	if !revocation.Enabled() {
+	if epochs == nil {
 		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效",
 			"access_ttl_s", cfg.AccessTokenTTLSeconds)
 	}
@@ -159,18 +152,16 @@ func run() int {
 		// ⭐ 批次四: 验证码 pepper (凭证, 来自 K8s Secret / 本地 env)
 		VerificationPepper: []byte(cfg.VerificationPepper),
 		Mailer:             mailerSvc,
-		AuthSvcCfg: service.AuthServiceConfig{
-			AccessTokenTTL: time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
-		},
-		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
-		RefreshReuseGrace: cfg.RefreshReuseGrace,
-		Admission:         admission,
-		BreachChecker:     breachChecker,
-		Revocation:        revocation,
-		PermCache:         permCache,
-		LoginsKeptFor:     cfg.RetentionLogins,
-		SocialLogin:       socialLoginConfig(cfg, admission),
-		FrontendBaseURL:   cfg.FrontendBaseURL,
+		AccessTokenTTL:     time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
+		RefreshTokenTTL:    time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
+		RefreshReuseGrace:  cfg.RefreshReuseGrace,
+		Admission:          admission,
+		BreachChecker:      breachChecker,
+		Epochs:             epochs,
+		PermCache:          permCache,
+		LoginsKeptFor:      cfg.RetentionLogins,
+		SocialLogin:        socialLoginConfig(cfg, admission),
+		FrontendBaseURL:    cfg.FrontendBaseURL,
 	})
 	if err != nil {
 		slog.Error("业务装配失败", "err", err)

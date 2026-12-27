@@ -48,11 +48,19 @@ jobs:
         image: pingcap/tidb:v8.5.3
         ports:
           - 4000:4000
+      # 吊销纪元的读写是脚本, 只有真的 Redis 验得出新旧版本读写的是不是同一种格式
+      redis:
+        image: redis:7.4
+        ports:
+          - 6379:6379
     env:
       # DSN 参数与部署一致 (时区 +09:00 是必需的, 否则 timestamp 静默偏 9 小时)
       GEASS_TEST_DB_DSN: "root:@tcp(127.0.0.1:4000)/geass_test?charset=utf8mb4&parseTime=True&loc=Asia%2FTokyo&time_zone=%27%2B09%3A00%27"
       # ⛔ 落库测试在这里不许跳过: 没连上库就失败 (见 internal/testdb)
       GEASS_TEST_DB_REQUIRED: "1"
+      # 同样不许跳过 (见 internal/testredis)
+      GEASS_TEST_REDIS_URL: "redis://127.0.0.1:6379/0"
+      GEASS_TEST_REDIS_REQUIRED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -187,6 +187,7 @@ message RegisterRequest {
   string nickname = 3;        // 可选, 不填用 username
   string email = 4;           // 必填, 验证码绑定的邮箱
   string code = 5;            // 6 位邮箱验证码
+  string client_ip = 6;       // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
 }
 
 message RegisterResponse {
@@ -421,6 +422,7 @@ message ResetPasswordRequest {
   string email = 1;        // 重置目标邮箱 (验证码绑定的邮箱)
   string code = 2;         // 6 位邮箱验证码
   string new_password = 3; // 新密码 (≥6 字符)
+  string client_ip = 4;    // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
 }
 message ResetPasswordResponse {}
 

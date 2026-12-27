@@ -59,14 +59,23 @@ type Issued struct {
 //
 // 行为:
 //   - 删除 caller 传入的 iss / iat / exp / nbf (保留 claims 由本包接管)
-//   - 自动注入 iss = c.issuer / iat = now / exp = now + ttl
+//   - 自动注入 iss = c.issuer / iat = issuedAt / exp = now + ttl
 //   - ttl <= 0 报错 (有效期由签发方决定, 这里不兜底)
-func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error) {
+//
+// issuedAt 零值 = 现在; 离现在超过 maxIssuedAtOffset 时返回 ErrIssuedAtOutOfRange。
+// ⭐ 有效期从现在起算, ⛔ 不从 issuedAt 起算: 它会比现在早几秒, 从它起算的话令牌就短了这几秒。
+func (c *Codec) Encode(claims map[string]any, ttl time.Duration, issuedAt time.Time) (*Issued, error) {
 	if ttl <= 0 {
 		return nil, errors.New("签发 JWT 必须给出大于 0 的有效期")
 	}
 
 	now := time.Now()
+	if issuedAt.IsZero() {
+		issuedAt = now
+	}
+	if issuedAt.Before(now.Add(-maxIssuedAtOffset)) || issuedAt.After(now.Add(maxIssuedAtOffset)) {
+		return nil, ErrIssuedAtOutOfRange
+	}
 	expiresAt := now.Add(ttl)
 
 	// 合并 caller claims + 标准 claims (标准 claim 优先级最高)
@@ -79,7 +88,7 @@ func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error
 		merged[k] = v
 	}
 	merged["iss"] = c.issuer
-	merged["iat"] = now.Unix()
+	merged["iat"] = issuedAt.Unix()
 	merged["exp"] = expiresAt.Unix()
 
 	tok := gojwt.NewWithClaims(gojwt.SigningMethodHS256, gojwt.MapClaims(merged))
@@ -90,10 +99,14 @@ func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error
 
 	return &Issued{
 		Token:     signed,
-		IssuedAt:  now,
+		IssuedAt:  issuedAt,
 		ExpiresAt: expiresAt,
 	}, nil
 }
+
+// maxIssuedAtOffset 调用方给的签发时刻最多离现在多远。正常只差几秒 (往前放几秒容许几台机器的时钟差, 刚吊销过之后签的
+// 往后放一两秒); 差得多的是时钟坏了或传错了值: 太早的一出来就可能已吊销, 太晚的能躲过之后的吊销。
+const maxIssuedAtOffset = time.Minute
 
 // Decoded 是 Decode 返回的元信息。
 type Decoded struct {
@@ -101,6 +114,9 @@ type Decoded struct {
 	IssuedAt  time.Time
 	ExpiresAt time.Time
 }
+
+// ErrIssuedAtOutOfRange 要写进令牌的签发时刻离现在太远 (api 层映射到 connect.CodeInvalidArgument)。
+var ErrIssuedAtOutOfRange = fmt.Errorf("签发时刻必须在现在前后 %s 以内", maxIssuedAtOffset)
 
 // 业务错误 (api 层映射到 connect.CodeUnauthenticated)。
 var (

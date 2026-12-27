@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -18,7 +19,7 @@ func (s *userService) ForgotPassword(ctx context.Context, email, clientIP string
 	if s.recovery == nil {
 		return errors.New("找回守卫未装配")
 	}
-	return s.recovery.Request(ctx, email, clientIP)
+	return s.recovery.Request(ctx, email, clientsource.KeyOf(clientIP))
 }
 
 func (s *userService) ResetPassword(ctx context.Context, email, code, newPwd string) (localauth.PasswordAdvice, error) {
@@ -43,7 +44,7 @@ func (s *userService) RequestEmailChange(ctx context.Context, userID binuuid.ID,
 		return errors.New("改邮箱守卫未装配")
 	}
 	return s.emailChange.Request(ctx, localauth.EmailChangeRequest{
-		UserID: userID.String(), NewEmail: newEmail, ClientIP: clientIP,
+		UserID: userID.String(), NewEmail: newEmail, ClientIP: clientsource.KeyOf(clientIP),
 	})
 }
 

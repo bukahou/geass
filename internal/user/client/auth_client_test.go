@@ -43,7 +43,8 @@ func newRecordingAuth(t *testing.T) (*recordingAuth, AuthClient) {
 func TestSign_内容与有效期(t *testing.T) {
 	auth, client := newRecordingAuth(t)
 	claims := &authv1.AccessClaims{UserId: "u1", Username: "tester", SessionId: "42"}
-	if _, err := client.Sign(context.Background(), claims, 15*time.Minute); err != nil {
+	issuedAt := time.Unix(1_800_000_000, 0)
+	if _, err := client.Sign(context.Background(), SignInput{Claims: claims, TTL: 15 * time.Minute, IssuedAt: issuedAt}); err != nil {
 		t.Fatal(err)
 	}
 	if len(auth.requests) != 1 {
@@ -56,6 +57,17 @@ func TestSign_内容与有效期(t *testing.T) {
 	if req.GetTtlSeconds() != 900 {
 		t.Errorf("有效期应是 900 秒, 实际 %d", req.GetTtlSeconds())
 	}
+	if !req.GetIssuedAt().AsTime().Equal(issuedAt) {
+		t.Errorf("签发时刻应是 %v, 实际 %v", issuedAt, req.GetIssuedAt())
+	}
+
+	// 没给签发时刻: 不带这个字段 (= 现在), ⛔ 不能带成公元元年
+	if _, err := client.Sign(context.Background(), SignInput{Claims: claims, TTL: time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	if got := auth.requests[1].GetIssuedAt(); got != nil {
+		t.Errorf("没给签发时刻却带了 %v", got)
+	}
 }
 
 // 缺用户或会话时在本端就报错, 不发请求。
@@ -65,7 +77,7 @@ func TestSign_缺必填的不发请求(t *testing.T) {
 		"没有用户": {Username: "x", SessionId: "42"},
 		"没有会话": {UserId: "u1", Username: "x"},
 	} {
-		if _, err := client.Sign(context.Background(), claims, time.Minute); err == nil {
+		if _, err := client.Sign(context.Background(), SignInput{Claims: claims, TTL: time.Minute}); err == nil {
 			t.Errorf("%s: 应报错", name)
 		}
 	}

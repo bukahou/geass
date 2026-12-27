@@ -19,8 +19,8 @@ type flakyAuth struct {
 	claims   atomic.Pointer[authv1.AccessClaims]
 }
 
-func (f *flakyAuth) Sign(_ context.Context, claims *authv1.AccessClaims, _ time.Duration) (*client.SignResult, error) {
-	f.claims.Store(claims)
+func (f *flakyAuth) Sign(_ context.Context, in client.SignInput) (*client.SignResult, error) {
+	f.claims.Store(in.Claims)
 	if f.calls.Add(1) <= f.failures {
 		return nil, errors.New("unavailable: dial tcp: connection refused")
 	}

@@ -14,7 +14,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
-	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -39,7 +38,7 @@ func openGuardTestDB(t *testing.T) *gorm.DB {
 // stubAuthClient 只在登录成功那一条路径上被调到。
 type stubAuthClient struct{}
 
-func (stubAuthClient) Sign(context.Context, *authv1.AccessClaims, time.Duration) (*client.SignResult, error) {
+func (stubAuthClient) Sign(context.Context, client.SignInput) (*client.SignResult, error) {
 	return &client.SignResult{Token: "stub-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
@@ -51,6 +50,14 @@ type fakeUserRepo struct {
 
 func (f *fakeUserRepo) GetByUsername(_ context.Context, name string) (*model.User, error) {
 	if f.user != nil && f.user.Username == name {
+		return f.user, nil
+	}
+	return nil, repository.ErrUserNotFound
+}
+
+// GetByID 写完会话、签令牌之前重读一次账号。
+func (f *fakeUserRepo) GetByID(_ context.Context, id binuuid.ID) (*model.User, error) {
+	if f.user != nil && f.user.ID == id {
 		return f.user, nil
 	}
 	return nil, repository.ErrUserNotFound
@@ -94,9 +101,8 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewAuthService(AuthServiceConfig{AccessTokenTTL: time.Hour},
-		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db), repository.NewSessionStore(db))
+	svc, err := NewAuthService(newTestTokens(t, stubAuthClient{}, nil),
+		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db), repository.NewSessionStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}

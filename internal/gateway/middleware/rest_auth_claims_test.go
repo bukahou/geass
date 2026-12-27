@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
-	"github.com/bukahou/gokit/localauth"
 )
 
 const claimsTestUser = "01a06f96-1dd6-7702-80d3-b4df65d278bc"
@@ -26,7 +26,7 @@ func serveWithClaims(t *testing.T, result client.VerifyResult) (rec *httptest.Re
 	t.Helper()
 	epochs := stubRevocationStore{epochs: map[string]time.Time{claimsTestUser: time.Unix(1_700_000_000, 0)}}
 	mw := NewRESTAuth(fixedAuth(result), stubPerms{}, nil, nil, nil, nil, nil,
-		WithRevocationChecker(localauth.NewRevocationChecker(epochs)))
+		WithRevocationChecker(localaccount.NewRevocationChecker(epochs)))
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"any")
 	rec = httptest.NewRecorder()

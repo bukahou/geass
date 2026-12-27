@@ -11,6 +11,7 @@ import (
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
+	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -26,8 +27,8 @@ type captureAuth struct {
 	ttl    time.Duration
 }
 
-func (c *captureAuth) Sign(_ context.Context, claims *authv1.AccessClaims, ttl time.Duration) (*client.SignResult, error) {
-	c.claims, c.ttl = claims, ttl
+func (c *captureAuth) Sign(_ context.Context, in client.SignInput) (*client.SignResult, error) {
+	c.claims, c.ttl = in.Claims, in.TTL
 	return &client.SignResult{Token: "t"}, nil
 }
 
@@ -35,7 +36,11 @@ func (c *captureAuth) Sign(_ context.Context, claims *authv1.AccessClaims, ttl t
 func TestMakeAccessTokenIssuer_内容齐全(t *testing.T) {
 	user := model.User{ID: binuuid.MustNew(), Username: "tester"}
 	auth := &captureAuth{}
-	if _, _, err := makeAccessTokenIssuer(auth, oneUser{user: user}, 15*time.Minute)(context.Background(), user.ID.String(), "42"); err != nil {
+	tokens, err := service.NewAccessTokens(auth, nil, 15*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := makeAccessTokenIssuer(tokens, oneUser{user: user})(context.Background(), user.ID.String(), "42"); err != nil {
 		t.Fatal(err)
 	}
 	want := &authv1.AccessClaims{UserId: user.ID.String(), Username: "tester", SessionId: "42"}

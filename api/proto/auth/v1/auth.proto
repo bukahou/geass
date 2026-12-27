@@ -26,7 +26,7 @@ import "google/protobuf/timestamp.proto";
 
 service AuthService {
   // Sign 签发 JWT。
-  //   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
+  //   - access_claims 缺 user_id / session_id、ttl_seconds <= 0, 或 issued_at 离现在太远 → connect.CodeInvalidArgument
   rpc Sign(SignRequest) returns (SignResponse);
 
   // Verify 验证 JWT。
@@ -67,10 +67,17 @@ message SignRequest {
   int64 ttl_seconds = 2;
 
   AccessClaims access_claims = 3;
+
+  // 写进令牌的签发时刻 (iat)。不给 = 现在。只收现在前后 1 分钟以内的。
+  //
+  // 签发方要能定它: 吊销按「签发时刻早于某一刻」判, 刚吊销过之后签的令牌要定在那一刻上, 否则一出来就算已吊销。
+  // 有效期始终从现在起算, 与它无关。
+  google.protobuf.Timestamp issued_at = 4;
 }
 
 message SignResponse {
   string token = 1;
+  // 写进令牌的签发时刻 (SignRequest.issued_at, 没给时是现在)
   google.protobuf.Timestamp issued_at = 2;
   google.protobuf.Timestamp expires_at = 3;
   // 4 曾是无类型的令牌内容, 没有调用方读

@@ -111,9 +111,8 @@ func newRefreshEnv(t *testing.T, open func(*testing.T, binuuid.ID) localauth.Ses
 	}
 	env.guard = guard
 	env.svc = &authService{
-		cfg:           AuthServiceConfig{AccessTokenTTL: time.Hour},
+		tokens:        newTestTokens(t, auth, nil),
 		userRepo:      env.users,
-		authClient:    auth,
 		sessions:      guard,
 		sessionLookup: env.store,
 	}

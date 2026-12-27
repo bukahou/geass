@@ -20,7 +20,7 @@ import (
 // 错误映射:
 //   - jwt.ErrInvalidToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_INVALID}
 //   - jwt.ErrExpiredToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_EXPIRED}
-//   - 签发内容缺必填项 / 没给有效期 → CodeInvalidArgument (400)
+//   - 签发内容缺必填项 / 没给有效期 / 签发时刻离现在太远 → CodeInvalidArgument (400)
 //   - 其他 → CodeInternal (500; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
@@ -43,7 +43,15 @@ func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]
 		return nil, invalidArg(errors.New("必须给出 access token 的有效期 (ttl_seconds 大于 0)"))
 	}
 
-	result, err := a.svc.Sign(ctx, accessclaims.ToJWT(claims), ttl)
+	var issuedAt time.Time // 零值 = 现在
+	if req.Msg.GetIssuedAt() != nil {
+		issuedAt = req.Msg.GetIssuedAt().AsTime()
+	}
+
+	result, err := a.svc.Sign(ctx, accessclaims.ToJWT(claims), ttl, issuedAt)
+	if errors.Is(err, jwt.ErrIssuedAtOutOfRange) {
+		return nil, invalidArg(err)
+	}
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}

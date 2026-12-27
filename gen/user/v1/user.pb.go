@@ -984,11 +984,12 @@ func (*SendRegisterCodeResponse) Descriptor() ([]byte, []int) {
 
 type RegisterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"` // ≥3 字符
-	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"` // ≥6 字符
-	Nickname      string                 `protobuf:"bytes,3,opt,name=nickname,proto3" json:"nickname,omitempty"` // 可选, 不填用 username
-	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`       // 必填, 验证码绑定的邮箱
-	Code          string                 `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`         // 6 位邮箱验证码
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`                 // ≥3 字符
+	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`                 // ≥6 字符
+	Nickname      string                 `protobuf:"bytes,3,opt,name=nickname,proto3" json:"nickname,omitempty"`                 // 可选, 不填用 username
+	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`                       // 必填, 验证码绑定的邮箱
+	Code          string                 `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`                         // 6 位邮箱验证码
+	ClientIp      string                 `protobuf:"bytes,6,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"` // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1054,6 +1055,13 @@ func (x *RegisterRequest) GetEmail() string {
 func (x *RegisterRequest) GetCode() string {
 	if x != nil {
 		return x.Code
+	}
+	return ""
+}
+
+func (x *RegisterRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -2573,6 +2581,7 @@ type ResetPasswordRequest struct {
 	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`                                // 重置目标邮箱 (验证码绑定的邮箱)
 	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`                                  // 6 位邮箱验证码
 	NewPassword   string                 `protobuf:"bytes,3,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"` // 新密码 (≥6 字符)
+	ClientIp      string                 `protobuf:"bytes,4,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`          // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2624,6 +2633,13 @@ func (x *ResetPasswordRequest) GetCode() string {
 func (x *ResetPasswordRequest) GetNewPassword() string {
 	if x != nil {
 		return x.NewPassword
+	}
+	return ""
+}
+
+func (x *ResetPasswordRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -4693,13 +4709,14 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
 	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\x1a\n" +
-	"\x18SendRegisterCodeResponse\"\x8f\x01\n" +
+	"\x18SendRegisterCodeResponse\"\xac\x01\n" +
 	"\x0fRegisterRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1a\n" +
 	"\bnickname\x18\x03 \x01(\tR\bnickname\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12\x12\n" +
-	"\x04code\x18\x05 \x01(\tR\x04code\"\xac\x01\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\x12\x1b\n" +
+	"\tclient_ip\x18\x06 \x01(\tR\bclientIp\"\xac\x01\n" +
 	"\x10RegisterResponse\x12!\n" +
 	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\x12+\n" +
 	"\x11password_breached\x18\x02 \x01(\bR\x10passwordBreached\x12!\n" +
@@ -4787,11 +4804,12 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x15ForgotPasswordRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1b\n" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\"\x18\n" +
-	"\x16ForgotPasswordResponse\"c\n" +
+	"\x16ForgotPasswordResponse\"\x80\x01\n" +
 	"\x14ResetPasswordRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12!\n" +
-	"\fnew_password\x18\x03 \x01(\tR\vnewPassword\"\x17\n" +
+	"\fnew_password\x18\x03 \x01(\tR\vnewPassword\x12\x1b\n" +
+	"\tclient_ip\x18\x04 \x01(\tR\bclientIp\"\x17\n" +
 	"\x15ResetPasswordResponse\"h\n" +
 	"\x10ListUsersRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +

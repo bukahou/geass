@@ -18,6 +18,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/geass/pkg/server"
 )
 
@@ -97,13 +98,13 @@ func NewBFFHandler(user *client.UserClients, socialLogin RouteRegistrar, logger 
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
 // 从 *http.Request 取出, 存进 ctx, 供 handler 经 client.NewMediaRequest 透传给下游。
-// 同时解析客户端真实来源 IP (见 shared.WithClientIP)。
+// 同时解析客户端真实来源 IP (见 pkg/clientsource)。
 func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		ctx = client.WithForwardedMetadata(ctx, r.Header)
 		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
 		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
-		ctx = shared.WithClientIP(ctx, r)
+		ctx = clientsource.WithAddress(ctx, clientsource.Resolve(ctx, r))
 		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
 		ctx = shared.WithUserAgent(ctx, r)
 		return f(ctx, w, r, request)
