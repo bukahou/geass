@@ -23,8 +23,13 @@ const (
 	defaultLocale = "zh-CN"
 	// hashConcurrency 同时算几个口令: 一次约 19 MiB、占满一个核几十毫秒。Pod 的内存限额要按它留 (见部署配置)
 	hashConcurrency = 2
-	// reauthWindow 改邮箱要求这条会话在多久之内认证过
+	// reauthWindow 改邮箱、管理员建号与发设定码, 要求这条会话在多久之内认证过
 	reauthWindow = 10 * time.Minute
+
+	// deviceKeyLabel 从根密钥派生设备凭据的密钥时用的用途标签。⚠️ 改它等于换密钥: 登录过的设备都要重新登录一次才又认得
+	deviceKeyLabel = "devices"
+	// recoveryPath 网页「设新密码」的地址, 后面接信里的随机串
+	recoveryPath = "/recovery#token="
 )
 
 // LocalStore 本地账号的用户表 (repository.LocalAccountStore)。⛔ 只能看得见本地账号。
@@ -51,6 +56,10 @@ type LocalConfig struct {
 	Admission Admission
 	// CodeKey 验证码的 HMAC 密钥, 至少 16 字节
 	CodeKey []byte
+	// RootSecret 登录相关密钥的根, 与第三方登录同一把; 这里用它派生设备凭据的密钥。空 = 不给登录过的设备发凭据 (内核启动时记 WARN)
+	RootSecret string
+	// FrontendBaseURL 找回信里的链接指向哪个网站; 空 = 信里只放验证码。⛔ 只取自配置, 不取自请求的 Host: 那是申请的人随便写的
+	FrontendBaseURL string
 	// Breach 泄露口令检查; nil = 不查
 	Breach localaccount.BreachChecker
 	Events audit.Observer
@@ -83,6 +92,12 @@ func NewLocalAccounts(cfg LocalConfig) (*LocalAccounts, error) {
 	if err != nil {
 		return nil, fmt.Errorf("装配信件模板: %w", err)
 	}
+	keys := localaccount.KeyRing{Codes: localaccount.KeySet{Current: cfg.CodeKey}}
+	if cfg.RootSecret != "" {
+		if keys.Devices.Current, err = localaccount.DeriveKey([]byte(cfg.RootSecret), deviceKeyLabel); err != nil {
+			return nil, fmt.Errorf("派生设备凭据的密钥: %w", err)
+		}
+	}
 	accounts, err := localaccount.NewAccounts(localaccount.Config{
 		Users: cfg.Store, Identifiers: cfg.Store, Creator: cfg.Store, Passwords: cfg.Store,
 		// 都放数据库: 放 Redis 的话它会淘汰数据, 锁定与验证码会无声无息地消失
@@ -90,8 +105,7 @@ func NewLocalAccounts(cfg LocalConfig) (*LocalAccounts, error) {
 		Revoker: cfg.Revoker, Epochs: cfg.Epochs,
 		Messages: cfg.Messages, Templates: templates, DefaultLocale: defaultLocale,
 		Policy:    localPolicy(cfg.Admission.registration(), cfg.Breach),
-		Admission: cfg.Admission.policy,
-		Keys:      localaccount.KeyRing{Codes: localaccount.KeySet{Current: cfg.CodeKey}},
+		Admission: cfg.Admission.policy, Keys: keys, RecoveryLink: recoveryLink(cfg.FrontendBaseURL),
 		SourceKey: func(ctx context.Context) string { return service.RequestOriginFrom(ctx).SourceKey() },
 		Locale: func(ctx context.Context) string {
 			return languages.Negotiate("", service.RequestOriginFrom(ctx).AcceptLanguage).Tag()
@@ -102,6 +116,16 @@ func NewLocalAccounts(cfg LocalConfig) (*LocalAccounts, error) {
 		return nil, fmt.Errorf("装配本地账号: %w", err)
 	}
 	return &LocalAccounts{Accounts: accounts, Counters: store}, nil
+}
+
+// recoveryLink 找回信里的链接。随机串放在 # 后面: 浏览器不把它发给服务器, 访问日志里就不会有。没配前端地址时不放链接。
+func recoveryLink(frontendBaseURL string) func(localaccount.RecoveryLinkToken) string {
+	if frontendBaseURL == "" {
+		return nil
+	}
+	return func(token localaccount.RecoveryLinkToken) string {
+		return frontendBaseURL + recoveryPath + string(token)
+	}
 }
 
 // localPolicy 没写的都用内核的缺省 (账号连错 10 次、来源合计 50 次之后锁住, 口令对了也不放行; 口令 8–128 位)。

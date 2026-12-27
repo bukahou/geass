@@ -36,7 +36,8 @@ func TestStartUpstreamSession_中途不能登录的不给会话(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc := &authService{userRepo: users, devices: testDevices(t, guard, users, newTestTokens(t, stubAuthClient{}, nil))}
+		devices := testDevices(t, guard, users, newTestTokens(t, stubAuthClient{}, nil))
+		svc := &authService{signIns: testSignIns(t, devices, users, nopPermRepo{}, NewLoginRecorder(nopLoginRepo{}, users))}
 		return svc.StartUpstreamSession(context.Background(), UpstreamSessionInput{UserID: userID, Upstream: "google"})
 	}
 	for label, u := range map[string]model.User{

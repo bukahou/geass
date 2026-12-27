@@ -8,9 +8,11 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AccountRules,
   AuthResult,
   ForgotPasswordInput,
   LoginInput,
+  PasswordSetResult,
   RefreshInput,
   RefreshResult,
   RegisterInput,
@@ -19,6 +21,7 @@ import type {
   RevokeResult,
   SendRegisterCodeInput,
   SessionList,
+  SetupPasswordInput,
   StartOidcLoginParams
 } from '../model';
 
@@ -31,7 +34,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
   /**
  * username 可以是用户名, 也可以是验证过的邮箱。
  * 没有这个用户、密码不对、账号没有密码 (用第三方登录的) 都是同一个回答。
- * 连着输错太多次会暂时锁住, 锁着时密码对了也登不上。
+ * 连着输错太多次会暂时锁住, 锁着时密码对了也登不上; 登录过的设备 (带着它的 cookie) 单独计, 不受别人影响。
  * @summary 登录
  */
 export const login = (
@@ -60,7 +63,7 @@ export const sendRegisterCode = (
       options);
     }
   /**
- * @summary 注册 (校验邮箱验证码)
+ * @summary 注册 (校验邮箱验证码), 接着直接登录
  */
 export const register = (
     registerInput: RegisterInput,
@@ -86,15 +89,45 @@ export const forgotPassword = (
       options);
     }
   /**
- * @summary 凭验证码重置密码 (成功后踢所有 session)
+ * email + code, 或 link (信里链接的地址中 token= 后面的那一串), 正好给一种; 都给或都不给是 400 (reason = invalid_request)。
+ * 链接打开时不消耗, 提交成功才用掉。用掉一种, 另一种也作废。
+ * 成功之后原来的密码与全部登录都失效; 带 session 时这台设备已经用新密码登录好了。
+ * @summary 找回的第二步 —— 凭验证码或信里的链接设新密码, 接着直接登录
  */
 export const resetPassword = (
     resetPasswordInput: ResetPasswordInput,
- options?: SecondParameter<typeof orvalMutator<void>>,) => {
-      return orvalMutator<void>(
+ options?: SecondParameter<typeof orvalMutator<PasswordSetResult>>,) => {
+      return orvalMutator<PasswordSetResult>(
       {url: `/api/auth/reset-password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: resetPasswordInput
+    },
+      options);
+    }
+  /**
+ * 管理员新建的账号第一次设密码、管理员重置之后重设, 都走这里。登录名由管理员连同设定码一起转交。
+ * 成功之后原来的密码 (有的话) 与全部登录都失效; 带 session 时这台设备已经登录好了。
+ * @summary 凭管理员给的设定码设密码, 接着直接登录
+ */
+export const setupPassword = (
+    setupPasswordInput: SetupPasswordInput,
+ options?: SecondParameter<typeof orvalMutator<PasswordSetResult>>,) => {
+      return orvalMutator<PasswordSetResult>(
+      {url: `/api/auth/setup-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: setupPasswordInput
+    },
+      options);
+    }
+  /**
+ * 不用登录。页面照着提示与预先检查, ⛔ 不在客户端另写一份; 最后以提交时服务端的回答为准。
+ * @summary 注册、设密码的页面要的规则
+ */
+export const getAccountRules = (
+
+ options?: SecondParameter<typeof orvalMutator<AccountRules>>,) => {
+      return orvalMutator<AccountRules>(
+      {url: `/api/auth/options`, method: 'GET'
     },
       options);
     }
@@ -201,6 +234,8 @@ export type SendRegisterCodeResult = NonNullable<Awaited<ReturnType<typeof sendR
 export type RegisterResult = NonNullable<Awaited<ReturnType<typeof register>>>
 export type ForgotPasswordResult = NonNullable<Awaited<ReturnType<typeof forgotPassword>>>
 export type ResetPasswordResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+export type SetupPasswordResult = NonNullable<Awaited<ReturnType<typeof setupPassword>>>
+export type GetAccountRulesResult = NonNullable<Awaited<ReturnType<typeof getAccountRules>>>
 export type RefreshTokenResult = NonNullable<Awaited<ReturnType<typeof refreshToken>>>
 export type ListSessionsResult = NonNullable<Awaited<ReturnType<typeof listSessions>>>
 export type RevokeOtherSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeOtherSessions>>>

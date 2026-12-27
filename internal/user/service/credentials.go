@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
@@ -15,8 +14,8 @@ import (
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
-// 改口令、找回、改邮箱。规则 (核对旧口令、验证码、谁算本人、通知谁) 都在身份内核; 这里做它明说归应用的几件事:
-// 挡住第三方账号、给当前设备换新会话。
+// 改口令、找回、改邮箱、近期认证。规则 (核对口令、验证码、谁算本人、通知谁) 都在身份内核; 这里做它明说归应用的几件事:
+// 挡住第三方账号、会话、认证时刻存在哪。
 //
 // # 改完之后, 当前设备要换一条新会话, 不能留旧的
 //
@@ -27,6 +26,23 @@ import (
 type PasswordChangeInput struct {
 	UserID       binuuid.ID
 	Current, New string
+	Device       localaccount.DeviceCredentials
+}
+
+// PasswordResetInput 找回的第二步: 凭 Address + Code, 或凭信里链接带的串 Link, 二选一。
+type PasswordResetInput struct {
+	Address, Code string
+	Link          localaccount.RecoveryLinkToken
+	New           string
+	Device        localaccount.DeviceCredentials
+}
+
+// ReauthInput 已登录的人再交一次口令。
+type ReauthInput struct {
+	UserID    binuuid.ID
+	SessionID string
+	Password  string
+	Device    localaccount.DeviceCredentials
 }
 
 // CredentialChange 改口令之后的结果。
@@ -35,8 +51,8 @@ type CredentialChange struct {
 	Advice *localaccount.PasswordAdvice
 	// RevokedSessions 踢掉了几条会话 (含当前这条旧的)
 	RevokedSessions int
-	// Device 给当前设备换的新会话; nil = 没换成 (口令已经改了), 要重新登录
-	Device *StartedSession
+	// Login 给当前设备换的新会话; nil = 没换成 (该改的已经改了), 要重新登录
+	Login *LoginResult
 }
 
 // EmailChange 改邮箱之后的结果。
@@ -51,14 +67,17 @@ func (s *userService) ChangePassword(ctx context.Context, input PasswordChangeIn
 		return CredentialChange{}, err
 	}
 	changed, err := s.local.Password.Change(ctx, localaccount.PasswordChange{
-		UserID: account.UserID(input.UserID.String()), Current: input.Current, New: input.New,
+		UserID: account.UserID(input.UserID.String()), Current: input.Current, New: input.New, Device: input.Device,
 	})
 	if err != nil {
 		return CredentialChange{}, err
 	}
 	// 刚核对过口令, 所以认证时刻是现在
-	device := s.restartDevice(ctx, input.UserID, repository.SessionOrigin{AuthenticatedAt: time.Now()}, changed.ReissueAt)
-	return CredentialChange{Advice: changed.Advice, RevokedSessions: changed.RevokedSessions, Device: device}, nil
+	login := s.signIns.Restart(ctx, input.UserID, repository.SessionOrigin{AuthenticatedAt: time.Now()}, changed.ReissueAt)
+	if login != nil {
+		login.Device = changed.Device
+	}
+	return CredentialChange{Advice: changed.Advice, RevokedSessions: changed.RevokedSessions, Login: login}, nil
 }
 
 // RequestEmailChange 改邮箱的第一步: 往新地址发验证码。要这条会话在近期认证过 (内核的窗口), 不够新的回 reauth_required。
@@ -66,7 +85,7 @@ func (s *userService) RequestEmailChange(ctx context.Context, userID binuuid.ID,
 	if err := s.requireLocal(ctx, userID); err != nil {
 		return err
 	}
-	origin, err := s.originOf(ctx, userID, currentSessionID)
+	origin, err := s.recent.originOf(ctx, userID, currentSessionID)
 	if err != nil {
 		return err
 	}
@@ -81,7 +100,7 @@ func (s *userService) ConfirmEmailChange(ctx context.Context, userID binuuid.ID,
 	if err := s.requireLocal(ctx, userID); err != nil {
 		return EmailChange{}, err
 	}
-	origin, err := s.originOf(ctx, userID, currentSessionID) // 要在会话被踢掉之前读
+	origin, err := s.recent.originOf(ctx, userID, currentSessionID) // 要在会话被踢掉之前读
 	if err != nil {
 		return EmailChange{}, err
 	}
@@ -89,22 +108,59 @@ func (s *userService) ConfirmEmailChange(ctx context.Context, userID binuuid.ID,
 	if err != nil {
 		return EmailChange{}, err
 	}
-	device := s.restartDevice(ctx, userID, origin, changed.ReissueAt)
 	return EmailChange{
-		CredentialChange: CredentialChange{RevokedSessions: changed.RevokedSessions, Device: device},
-		OldAddress:       changed.OldAddress, NewAddress: changed.NewAddress,
+		CredentialChange: CredentialChange{
+			RevokedSessions: changed.RevokedSessions, Login: s.signIns.Restart(ctx, userID, origin, changed.ReissueAt),
+		},
+		OldAddress: changed.OldAddress, NewAddress: changed.NewAddress,
 	}, nil
 }
 
-// ForgotPassword 申请找回。地址有没有账号都成功, 出错的只有与账号无关的几种 (被限、发信没配)。
-func (s *userService) ForgotPassword(ctx context.Context, email string) error {
-	return s.local.Recovery.Start(ctx, localaccount.RecoveryStart{Address: email})
+// Reauthenticate 近期认证: 核对一次口令, 通过之后把认证时刻写回这条会话。⛔ 不签新令牌、不换会话。返回到什么时候要再认证。
+//
+// ⭐ 每次都真的核对: 交给内核的「现在的认证结果」只填是谁、不填时刻 —— 填了的话, 登录还新时内核直接算完成, 填错口令也成功。
+func (s *userService) Reauthenticate(ctx context.Context, input ReauthInput) (time.Time, error) {
+	if err := s.requireLocal(ctx, input.UserID); err != nil {
+		return time.Time{}, err
+	}
+	step, err := s.local.StepUp.Begin(ctx, localaccount.StepUpRequest{
+		Current: localaccount.Authentication{UserID: account.UserID(input.UserID.String())},
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	step, err = s.local.StepUp.WithPassword(ctx, localaccount.PasswordStepUp{Flow: step.Flow, Password: input.Password, Device: input.Device})
+	if err != nil {
+		return time.Time{}, err
+	}
+	auth, err := finished(ctx, step)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if err := s.recent.markDone(ctx, input.UserID, input.SessionID, auth.At); err != nil {
+		return time.Time{}, err
+	}
+	return s.recent.validUntil(auth.At), nil
 }
 
-// ResetPassword 凭验证码设新口令; 之前的会话全部踢掉。不顺带登录: 本人用新口令登录。
-func (s *userService) ResetPassword(ctx context.Context, email, code, newPassword string) error {
-	_, err := s.local.Recovery.Complete(ctx, localaccount.RecoveryCompletion{Address: email, Code: code, NewPassword: newPassword})
-	return err
+// ForgotPassword 申请找回。地址有没有账号都成功, 出错的只有与账号无关的几种 (被限、发信没配)。
+func (s *userService) ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error {
+	return s.local.Recovery.Start(ctx, localaccount.RecoveryStart{Address: email, Device: device})
+}
+
+// ResetPassword 凭验证码或链接设新口令; 之前的会话全部踢掉, 接着登录这台设备。
+func (s *userService) ResetPassword(ctx context.Context, input PasswordResetInput) (PasswordSet, error) {
+	byCode, byLink := input.Address != "" || input.Code != "", input.Link != ""
+	if byCode == byLink {
+		return PasswordSet{}, localaccount.NewError(localaccount.CodeInvalidRequest, "凭邮箱与验证码, 或凭信里的链接, 要正好给一种")
+	}
+	step, err := s.local.Recovery.Complete(ctx, localaccount.RecoveryCompletion{
+		Address: input.Address, Code: input.Code, Link: input.Link, NewPassword: input.New, Device: input.Device,
+	})
+	if err != nil {
+		return PasswordSet{}, err
+	}
+	return s.signIns.FinishAfterPassword(ctx, step), nil
 }
 
 // requireLocal 第三方账号没有口令, 它的邮箱是上游的: 直接说不能这样做。不拦的话, 内核看不见这个账号, 会说「旧口令不对」。
@@ -120,29 +176,4 @@ func (s *userService) requireLocal(ctx context.Context, userID binuuid.ID) error
 		return localaccount.NewError(localaccount.CodeMethodNotAllowed, "第三方账号没有口令与本站验证过的邮箱")
 	}
 	return nil
-}
-
-// originOf 当前这条会话是怎么登录来的; 认不出时是零值 (= 不知道什么时候认证的, 要先再认证一次)。
-func (s *userService) originOf(ctx context.Context, userID binuuid.ID, sessionID string) (repository.SessionOrigin, error) {
-	if sessionID == "" {
-		return repository.SessionOrigin{}, nil
-	}
-	origin, _, err := s.sessionRepo.FindOrigin(ctx, userID, sessionID)
-	if err != nil {
-		return repository.SessionOrigin{}, fmt.Errorf("%w: %w", localaccount.NewError(localaccount.CodeLookupUnavailable, "读取当前会话失败"), err)
-	}
-	return origin, nil
-}
-
-// restartDevice 给当前设备换新会话。没换成不算失败: 该改的已经改了, 说成失败会让人拿旧口令再试一遍。
-func (s *userService) restartDevice(ctx context.Context, userID binuuid.ID, origin repository.SessionOrigin, reissueAt time.Time) *StartedSession {
-	// ⭐ 脱离取消的 ctx: 会话已经全踢掉了, 客户端这时断开也要把这一步做完
-	restartCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	started, err := s.devices.Start(restartCtx, userID, origin, reissueAt)
-	if err != nil {
-		slog.WarnContext(ctx, "已经改好, 但给当前设备换新会话失败, 要重新登录", "user_id", userID.String(), "err", err)
-		return nil
-	}
-	return started
 }

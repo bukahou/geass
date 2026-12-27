@@ -6,6 +6,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -81,7 +82,7 @@ type Config struct {
 	// 放在这里, 就是无鉴权数据泄漏。
 	//
 	// ⭐ 判据: 一个端点能公开, 当且仅当它【自带凭证或不需要身份】:
-	//   login/register/forgot/reset/oidc/federation → 不需要身份
+	//   login/register/forgot/reset/setup-password/options/oidc/federation → 不需要身份
 	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
 	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
 	//
@@ -109,7 +110,10 @@ type Config struct {
 	//
 	// ⭐ 与 pkg/localauth 的纪律一致: 那边的 Admission 早就定了「只支持精确匹配与
 	//    单个 *, 不做部分通配」, 理由是「匹配器是安全 bug 的产地」。网关这边一直没跟上。
-	RESTPublicPaths string `env:"GEASS_GATEWAY_REST_PUBLIC_PATHS" envDefault:"/api/auth/login,/api/auth/register,/api/auth/register/send-code,/api/auth/forgot-password,/api/auth/reset-password,/api/auth/refresh,/api/auth/logout"`
+	//
+	// ⭐ 免登录的登录接口写在代码里 (publicAuthPaths): 哪个接口自带凭证是接口自己的事, 不随部署变; 部署里另抄一份的话,
+	// 新加的接口在每个环境都要先改配置才通。这一项只用来【另外】放行别的路径, 平时留空。
+	RESTPublicPaths string `env:"GEASS_GATEWAY_REST_PUBLIC_PATHS"`
 	// 成人内容: 需登录 + 具备 content:adult 权限。
 	//
 	// ⚠️ 环境变量名保持 ..._ROLE_PREFIXES 不变 —— 改名要同步改集群配置,
@@ -264,9 +268,23 @@ func (c Config) RESTPublicPrefixList() []string {
 	return splitCommaList(c.RESTPublicPrefixes)
 }
 
-// RESTPublicPathList 免认证的精确路径。
+// publicAuthPaths 不用登录的登录接口, 判据见 RESTPublicPrefixes 的说明。
+// ⚠️ scripts/sync_auth_paths.py 从这里读, 给契约标上「不带令牌」; 改了要重新跑它。
+var publicAuthPaths = []string{
+	"/api/auth/login",
+	"/api/auth/register",
+	"/api/auth/register/send-code",
+	"/api/auth/forgot-password",
+	"/api/auth/reset-password",
+	"/api/auth/setup-password",
+	"/api/auth/options",
+	"/api/auth/refresh",
+	"/api/auth/logout",
+}
+
+// RESTPublicPathList 免认证的精确路径: 代码里的那几条, 加上配置另外放行的。
 func (c Config) RESTPublicPathList() []string {
-	return splitCommaList(c.RESTPublicPaths)
+	return append(slices.Clone(publicAuthPaths), splitCommaList(c.RESTPublicPaths)...)
 }
 
 // RESTRolePrefixList 解析成人内容前缀 (登录 + content:adult)。

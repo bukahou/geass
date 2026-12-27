@@ -164,6 +164,7 @@ func run() int {
 		LoginsKeptFor:      cfg.RetentionLogins,
 		SocialLogin:        socialLoginConfig(cfg, admission),
 		FrontendBaseURL:    cfg.FrontendBaseURL,
+		AuthRootSecret:     cfg.AuthRootSecret,
 	})
 	if err != nil {
 		slog.Error("业务装配失败", "err", err)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,7 +16,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
-	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/auth"
 	"github.com/bukahou/geass/internal/auth/jwt"
 	gatewayclient "github.com/bukahou/geass/internal/gateway/client"
@@ -37,7 +35,7 @@ type localEnv struct {
 	*socialEnv
 	inbox  *smtpInbox
 	verify gatewayclient.AuthClient
-	users  *gatewayclient.UserClients // 直接调 user 服务: 还没有对外地址的接口 (改密、改邮箱、后台) 用
+	users  *gatewayclient.UserClients // 直接调 user 服务的后台接口
 	subnet string                     // 本用例独有的来源网段 (/48), 免得别的用例的失败次数算到这里
 }
 
@@ -116,12 +114,16 @@ func (e *localEnv) userByName(username string) model.User {
 
 // ============ 设备 ============
 
-// device 一台设备: 有自己的来源地址与登录态。
+// publicHost 请求打的地址 (Host 头): 与线上一样不是本机, 网关种的就是线上那种 cookie。
+const publicHost = "api.example.test"
+
+// device 一台设备: 有自己的来源地址、登录态与浏览器里存着的设备凭据 (像浏览器那样, 收到就存、之后每次都带)。
 type device struct {
 	e        *localEnv
 	address  string
 	language string
 	signedInTokens
+	credentials string // cookie __Host-geass_device 的值
 }
 
 type signedInTokens struct{ access, refresh string }
@@ -189,8 +191,12 @@ func (d *device) call(method, path string, in any) answer {
 	if err != nil {
 		d.e.t.Fatal(err)
 	}
+	req.Host = publicHost
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("CF-Connecting-IP", d.address)
+	if d.credentials != "" {
+		req.Header.Set("Cookie", deviceCookie+"="+d.credentials)
+	}
 	req.Header.Set("User-Agent", browserUA)
 	if d.language != "" {
 		req.Header.Set("Accept-Language", d.language)
@@ -207,7 +213,36 @@ func (d *device) call(method, path string, in any) answer {
 	if err != nil {
 		d.e.t.Fatal(err)
 	}
+	for _, c := range resp.Cookies() {
+		if c.Name == deviceCookie {
+			d.credentials = c.Value
+		}
+	}
 	return answer{resp.StatusCode, resp.Header, raw}
+}
+
+// deviceCookie 线上存设备凭据的 cookie 名。
+const deviceCookie = "__Host-geass_device"
+
+// adopt 换上回答里带的新登录; 没带就失败。
+func (d *device) adopt(session *gatewayapi.AuthResult) {
+	d.e.t.Helper()
+	if session == nil || session.AccessToken == "" || session.RefreshToken == "" {
+		d.e.t.Fatal("回答里没有这台设备的新登录")
+	}
+	d.signedInTokens = signedInTokens{session.AccessToken, session.RefreshToken}
+}
+
+// passwordSet 设好密码的回答 (找回、凭设定码、改密是同一个形状): 换上新登录。
+func (d *device) passwordSet(a answer) gatewayapi.PasswordSetResult {
+	d.e.t.Helper()
+	var out gatewayapi.PasswordSetResult
+	a.into(d.e.t, &out)
+	if out.SignInAgain {
+		d.e.t.Fatalf("设好了密码却没登录上: %s", a.body)
+	}
+	d.adopt(out.Session)
+	return out
 }
 
 type fields map[string]string
@@ -287,34 +322,23 @@ func asDevice[T any](d *device, msg *T) *connect.Request[T] {
 	return req
 }
 
-// changePassword 改密; 成功时换上新令牌。
-func (d *device) changePassword(current, next string) (*userv1.UpdatePasswordResponse, error) {
+// changePassword 改密; 成功时换上新登录。
+func (d *device) changePassword(current, next string) answer {
 	d.e.t.Helper()
-	resp, err := d.e.users.User.UpdatePassword(context.Background(), asDevice(d, &userv1.UpdatePasswordRequest{
-		OldPassword: current, NewPassword: next, ClientIp: d.address, UserAgent: browserUA, AcceptLanguage: d.language,
-	}))
-	if err != nil {
-		return nil, err
+	a := d.call(http.MethodPost, "/api/v2/me/password", fields{"currentPassword": current, "newPassword": next})
+	if a.status == http.StatusOK {
+		d.passwordSet(a)
 	}
-	d.signedInTokens = signedInTokens{resp.Msg.GetAccessToken(), resp.Msg.GetRefreshToken()}
-	return resp.Msg, nil
+	return a
 }
 
-// failureOf 从 user 服务的错误里取出原因码。
-func failureOf(t *testing.T, err error) (connect.Code, *userv1.AccountFailure) {
-	t.Helper()
-	var e *connect.Error
-	if !errors.As(err, &e) {
-		t.Fatalf("不是 Connect 错误: %v", err)
-	}
-	for _, detail := range e.Details() {
-		if value, verr := detail.Value(); verr == nil {
-			if failure, ok := value.(*userv1.AccountFailure); ok {
-				return e.Code(), failure
-			}
-		}
-	}
-	return e.Code(), &userv1.AccountFailure{}
+// reauth 近期认证。
+func (d *device) reauth(password string) answer {
+	return d.call(http.MethodPost, "/api/v2/me/reauth", fields{"password": password})
+}
+
+func (d *device) startEmailChange(to string) answer {
+	return d.call(http.MethodPost, "/api/v2/me/email/start", fields{"email": to})
 }
 
 // admin 一个能登录的管理员, 返回他登录好的设备。

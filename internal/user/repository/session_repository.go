@@ -40,6 +40,9 @@ type SessionRepository interface {
 
 	// FindOrigin 这个人的这条会话是怎么登录来的; 没有这条、已失效、或没记过认证时刻时 found 为 false。
 	FindOrigin(ctx context.Context, userID binuuid.ID, sessionID string) (origin SessionOrigin, found bool, err error)
+
+	// MarkAuthenticated 把这个人这条会话的认证时刻改成 at (近期认证之后)。false = 没有这条、不是他的、或已经失效。
+	MarkAuthenticated(ctx context.Context, userID binuuid.ID, sessionID string, at time.Time) (bool, error)
 }
 
 type sessionRepository struct {
@@ -95,6 +98,29 @@ func (r *sessionRepository) FindOrigin(ctx context.Context, userID binuuid.ID, s
 		origin.Upstream = *row.Upstream
 	}
 	return origin, true, nil
+}
+
+func (r *sessionRepository) MarkAuthenticated(ctx context.Context, userID binuuid.ID, sessionID string, at time.Time) (bool, error) {
+	live := func() *gorm.DB {
+		return r.db.WithContext(ctx).Model(&model.Session{}).Where("id = ? AND user_id = ? AND "+liveSession, sessionID, userID, time.Now())
+	}
+	res := live().Updates(map[string]any{
+		"authenticated_at": wholeSecond(at),
+		// ⚠️ 必须显式写回原值: 列上有 ON UPDATE CURRENT_TIMESTAMP, 而续期的重用宽限按它算「什么时候换下的」, 推后它就延长了宽限
+		"last_active_at": gorm.Expr("last_active_at"),
+	})
+	if res.Error != nil {
+		return false, fmt.Errorf("写回会话的认证时刻: %w", res.Error)
+	}
+	if res.RowsAffected > 0 {
+		return true, nil
+	}
+	// 0 行也可能是值没变 (同一秒里认证了两次)
+	var n int64
+	if err := live().Count(&n).Error; err != nil {
+		return false, fmt.Errorf("写回会话的认证时刻: %w", err)
+	}
+	return n > 0, nil
 }
 
 func (r *sessionRepository) FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error {

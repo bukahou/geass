@@ -6,7 +6,8 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 
@@ -92,20 +93,17 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
 		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
 	})
-	out, err := a.svc.ChangePassword(ctx, service.PasswordChangeInput{UserID: userID, Current: req.Msg.GetOldPassword(), New: req.Msg.GetNewPassword()})
+	out, err := a.svc.ChangePassword(ctx, service.PasswordChangeInput{
+		UserID: userID, Current: req.Msg.GetOldPassword(), New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
-	resp := &userv1.UpdatePasswordResponse{RevokedSessions: int32(out.RevokedSessions)}
-	if out.Advice != nil {
-		resp.PasswordBreached, resp.BreachCount, resp.BreachChecked = out.Advice.Breached, int64(out.Advice.BreachCount), out.Advice.Checked
-	}
-	// ⚠️ 没换成新会话时这几项留空, 前端据此提示"请重新登录"。⛔ 不要伪造一个空 token 让前端以为拿到了
-	if d := out.Device; d != nil {
-		resp.AccessToken, resp.RefreshToken = d.AccessToken, d.RefreshToken
-		resp.AccessExpiresAt, resp.RefreshExpiresAt = timestamppb.New(d.AccessExpiresAt), timestamppb.New(d.RefreshExpiresAt)
-	}
-	return connect.NewResponse(resp), nil
+	set := passwordSetToProto(service.PasswordSet{Advice: out.Advice, Login: out.Login})
+	return connect.NewResponse(&userv1.UpdatePasswordResponse{
+		RevokedSessions: int32(out.RevokedSessions), Session: set.GetSession(),
+		PasswordBreached: set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
+	}), nil
 }
 
 // GetPermissions 供 gateway 门禁调用。
@@ -211,33 +209,74 @@ func (a *UserAPI) ConfirmEmailChange(ctx context.Context, req *connect.Request[u
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
-	resp := &userv1.ConfirmEmailChangeResponse{
-		OldEmail: out.OldAddress, NewEmail: out.NewAddress, RevokedSessions: int32(out.RevokedSessions),
+	return connect.NewResponse(&userv1.ConfirmEmailChangeResponse{
+		OldEmail: out.OldAddress, NewEmail: out.NewAddress, RevokedSessions: int32(out.RevokedSessions), Session: loginToProto(out.Login),
+	}), nil
+}
+
+// ============ 近期认证 ============
+
+func (a *UserAPI) Reauthenticate(ctx context.Context, req *connect.Request[userv1.ReauthenticateRequest]) (*connect.Response[userv1.ReauthenticateResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
 	}
-	// ⚠️ 没换成新会话时留空 —— 前端据此提示"请重新登录"。⛔ 不填空串冒充。
-	if d := out.Device; d != nil {
-		resp.AccessToken, resp.RefreshToken = d.AccessToken, d.RefreshToken
-		resp.AccessExpiresAt, resp.RefreshExpiresAt = timestamppb.New(d.AccessExpiresAt), timestamppb.New(d.RefreshExpiresAt)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp()})
+	validUntil, err := a.svc.Reauthenticate(ctx, service.ReauthInput{
+		UserID: userID, SessionID: extractSessionID(req), Password: req.Msg.GetPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
+	if errors.Is(err, service.ErrNoCurrentSession) {
+		// ⭐ 唯一回 unauthenticated 的一种: 这台设备的登录真的已经不在了 (在别处被退出), 客户端就该去续期、续不成就回登录页
+		return nil, unauthenticated(err)
 	}
-	return connect.NewResponse(resp), nil
+	if err != nil {
+		return nil, accountFailure(ctx, err, flowReauth)
+	}
+	return connect.NewResponse(&userv1.ReauthenticateResponse{ValidUntil: timestampOrNil(validUntil)}), nil
+}
+
+func (a *UserAPI) GetSignIn(ctx context.Context, req *connect.Request[userv1.GetSignInRequest]) (*connect.Response[userv1.GetSignInResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	info, err := a.svc.GetSignIn(ctx, userID, extractSessionID(req))
+	if err != nil {
+		return nil, accountFailure(ctx, err, flowSignedIn)
+	}
+	return connect.NewResponse(&userv1.GetSignInResponse{
+		Local: info.Local, Provider: info.Provider, ProviderName: info.ProviderName, Email: info.Email,
+		CanChangePassword: info.CanChangePassword, CanChangeEmail: info.CanChangeEmail,
+		ReauthMethod: reauthMethods[info.ReauthMethod], ReauthValidUntil: timestampOrNil(info.ReauthValidUntil),
+	}), nil
 }
 
 // ============ 找回密码 (未登录, 不需 metadata) ============
 
 func (a *UserAPI) ForgotPassword(ctx context.Context, req *connect.Request[userv1.ForgotPasswordRequest]) (*connect.Response[userv1.ForgotPasswordResponse], error) {
 	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
-	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail()); err != nil {
+	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail(), localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials())); err != nil {
 		return nil, accountFailure(ctx, err, flowRecovery)
 	}
 	return connect.NewResponse(&userv1.ForgotPasswordResponse{}), nil
 }
 
 func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1.ResetPasswordRequest]) (*connect.Response[userv1.ResetPasswordResponse], error) {
-	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
-	if err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword()); err != nil {
-		return nil, accountFailure(ctx, err, flowRecovery)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
+		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
+	})
+	set, err := a.svc.ResetPassword(ctx, service.PasswordResetInput{
+		Address: req.Msg.GetEmail(), Code: req.Msg.GetCode(), Link: localaccount.RecoveryLinkToken(req.Msg.GetLinkToken()),
+		New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
+	if err != nil {
+		flow := flowRecovery
+		if req.Msg.GetLinkToken() != "" {
+			flow = flowRecoveryLink
+		}
+		return nil, accountFailure(ctx, err, flow)
 	}
-	return connect.NewResponse(&userv1.ResetPasswordResponse{}), nil
+	return connect.NewResponse(&userv1.ResetPasswordResponse{Result: passwordSetToProto(set)}), nil
 }
 
 // ============ admin ============

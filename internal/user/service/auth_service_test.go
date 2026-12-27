@@ -20,10 +20,11 @@ func TestNewAuthService_缺一样都不予构造(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	devices := testDevices(t, guard, users, tokens)
 	full := AuthServiceConfig{
-		Local: &localaccount.Accounts{}, Users: users, Devices: testDevices(t, guard, users, tokens), Tokens: tokens,
+		Local: &localaccount.Accounts{}, Users: users, Devices: devices, Tokens: tokens,
+		SignIns:  testSignIns(t, devices, users, nopPermRepo{}, NewLoginRecorder(nopLoginRepo{}, users)),
 		Sessions: guard, SessionLookup: localauth.NewSessionMemStore(), SessionRepo: repository.NewSessionRepository(nil),
-		Logins: NewLoginRecorder(nopLoginRepo{}, users), Permissions: nopPermRepo{},
 		Identities: repository.NewIdentityRepository(nil), Admission: localaccount.AdmitNone(),
 	}
 	if svc, err := NewAuthService(full); err != nil || svc == nil {

@@ -116,7 +116,9 @@ func TestSessionStore_宽限只管刚换下的那一把(t *testing.T) {
 	mustRotate(t, store, "t2", "t4", localauth.RotateRotated)
 }
 
-func TestSessionStore_已退出或过期的会话没有宽限(t *testing.T) {
+// 会话已经不在了 (退出、改密、过期): 不管拿来的是现在这一把还是刚换下的那一把, 都只是失效, ⛔ 不是重放 ——
+// 判成重放会把这个人的全部会话吊掉: 一个标签页改了密码、换上新登录, 另一个标签页拿着更早的令牌去续期, 就把刚换上的也踢了。
+func TestSessionStore_已退出或过期的会话不算重放(t *testing.T) {
 	db, store, rec := graceStore(t)
 	if err := db.Exec("UPDATE user_sessions SET is_valid = 0, last_active_at = ? WHERE id = ?", time.Now(), rec.ID).Error; err != nil {
 		t.Fatal(err)
@@ -124,14 +126,18 @@ func TestSessionStore_已退出或过期的会话没有宽限(t *testing.T) {
 	if usable(t, store, "t1") {
 		t.Fatal("⛔ 已退出的会话被旧令牌带了回来")
 	}
-	mustRotate(t, store, "t1", "t3", localauth.RotateReplayed)
+	for _, held := range []string{"t1", "t2"} {
+		if got := mustRotate(t, store, held, "t3", localauth.RotateRevoked); got.UserID != rec.UserID {
+			t.Errorf("%s: 要带上归属, 实际 %q", held, got.UserID)
+		}
+	}
 	if err := db.Exec("UPDATE user_sessions SET is_valid = 1, expires_at = ?, last_active_at = ? WHERE id = ?", time.Now().Add(-time.Minute), time.Now(), rec.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if usable(t, store, "t1") {
 		t.Fatal("⛔ 已过期的会话被旧令牌带了回来")
 	}
-	mustRotate(t, store, "t1", "t3", localauth.RotateReplayed)
+	mustRotate(t, store, "t1", "t3", localauth.RotateRevoked)
 }
 
 func TestSessionStore_不设宽限时照旧判重放(t *testing.T) {
@@ -179,7 +185,7 @@ func TestSessionStore_拿刚换下的那一把退出(t *testing.T) {
 	if usable(t, store, "t1") || usable(t, store, "t2") {
 		t.Fatal("⛔ 点了退出, 会话还在")
 	}
-	mustRotate(t, store, "t1", "t3", localauth.RotateReplayed)
+	mustRotate(t, store, "t1", "t3", localauth.RotateRevoked)
 
 	// 过了宽限的旧令牌不认: 它可能不在本人手里
 	if err := db.Exec("UPDATE user_sessions SET is_valid = 1 WHERE id = ?", rec.ID).Error; err != nil {

@@ -15,6 +15,20 @@ import (
 
 func ptr[T any](v T) *T { return &v }
 
+func strOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func positiveOrNil(n int64) *int64 {
+	if n <= 0 {
+		return nil
+	}
+	return &n
+}
+
 func timePtr(ts *timestamppb.Timestamp) *time.Time {
 	if ts == nil {
 		return nil
@@ -54,6 +68,31 @@ func toAuthResultDTO(r *userv1.LoginResponse) api.AuthResult {
 		AccessExpiresAt:  timePtr(r.AccessExpiresAt),
 		RefreshExpiresAt: timePtr(r.RefreshExpiresAt),
 		User:             toAuthUserDTO(r.User),
+	}
+}
+
+// toSessionDTO 设好密码之后直接登录好的这台设备; 没登录上给 nil。
+func toSessionDTO(r *userv1.LoginResponse) *api.AuthResult {
+	if r == nil {
+		return nil
+	}
+	return ptr(toAuthResultDTO(r))
+}
+
+func toPasswordSetDTO(set *userv1.PasswordSet) api.PasswordSetResult {
+	session := toSessionDTO(set.GetSession())
+	return api.PasswordSetResult{
+		Session: session, SignInAgain: session == nil,
+		PasswordBreached: set.GetPasswordBreached(), BreachCount: positiveOrNil(set.GetBreachCount()), BreachChecked: set.GetBreachChecked(),
+	}
+}
+
+func toAccountRulesDTO(r *userv1.GetAccountRulesResponse) api.AccountRules {
+	return api.AccountRules{
+		RegistrationOpen: r.GetRegistrationOpen(),
+		Username:         api.UsernameRules{MinLength: r.GetUsernameMinLength(), MaxLength: r.GetUsernameMaxLength(), Pattern: r.GetUsernamePattern()},
+		Password:         api.PasswordRules{MinLength: r.GetPasswordMinLength(), MaxLength: r.GetPasswordMaxLength()},
+		Code:             api.CodeRules{Length: r.GetCodeLength(), TtlSeconds: r.GetCodeTtlSeconds()},
 	}
 }
 

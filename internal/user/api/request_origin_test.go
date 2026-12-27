@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	userv1 "github.com/bukahou/geass/gen/user/v1"
-	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -33,11 +33,21 @@ func (s *originSpy) Login(ctx context.Context, _ service.LoginInput) (*service.L
 	return nil, s.note(ctx)
 }
 func (s *originSpy) SendRegisterCode(ctx context.Context, _, _ string) error { return s.note(ctx) }
-func (s *originSpy) Register(ctx context.Context, _ service.RegisterInput) (*model.User, *localaccount.PasswordAdvice, error) {
-	return nil, nil, s.note(ctx)
+func (s *originSpy) Register(ctx context.Context, _ service.RegisterInput) (*service.Registered, error) {
+	return nil, s.note(ctx)
 }
-func (s *originSpy) ForgotPassword(ctx context.Context, _ string) error      { return s.note(ctx) }
-func (s *originSpy) ResetPassword(ctx context.Context, _, _, _ string) error { return s.note(ctx) }
+func (s *originSpy) SetupPassword(ctx context.Context, _ service.PasswordSetupInput) (service.PasswordSet, error) {
+	return service.PasswordSet{}, s.note(ctx)
+}
+func (s *originSpy) ForgotPassword(ctx context.Context, _ string, _ localaccount.DeviceCredentials) error {
+	return s.note(ctx)
+}
+func (s *originSpy) ResetPassword(ctx context.Context, _ service.PasswordResetInput) (service.PasswordSet, error) {
+	return service.PasswordSet{}, s.note(ctx)
+}
+func (s *originSpy) Reauthenticate(ctx context.Context, _ service.ReauthInput) (time.Time, error) {
+	return time.Time{}, s.note(ctx)
+}
 func (s *originSpy) RequestEmailChange(ctx context.Context, _ binuuid.ID, _, _ string) error {
 	return s.note(ctx)
 }
@@ -83,13 +93,21 @@ func TestRequestOrigin_取请求体转交的(t *testing.T) {
 		"注册发码": {func() {
 			_, _ = auth.SendRegisterCode(ctx, fromGateway(&userv1.SendRegisterCodeRequest{ClientIp: browserIP, AcceptLanguage: browserL}))
 		}, mails},
-		"注册": {func() { _, _ = auth.Register(ctx, fromGateway(&userv1.RegisterRequest{ClientIp: browserIP})) }, onlySource},
+		"注册": {func() {
+			_, _ = auth.Register(ctx, fromGateway(&userv1.RegisterRequest{ClientIp: browserIP, UserAgent: browserUA}))
+		}, device},
+		"凭设定码设口令": {func() {
+			_, _ = auth.SetupPassword(ctx, fromGateway(&userv1.SetupPasswordRequest{ClientIp: browserIP, UserAgent: browserUA, AcceptLanguage: browserL}))
+		}, both},
+		"近期认证": {func() {
+			_, _ = user.Reauthenticate(ctx, fromGateway(&userv1.ReauthenticateRequest{ClientIp: browserIP}))
+		}, onlySource},
 		"申请找回": {func() {
 			_, _ = user.ForgotPassword(ctx, fromGateway(&userv1.ForgotPasswordRequest{ClientIp: browserIP, AcceptLanguage: browserL}))
 		}, mails},
 		"重设": {func() {
-			_, _ = user.ResetPassword(ctx, fromGateway(&userv1.ResetPasswordRequest{ClientIp: browserIP, AcceptLanguage: browserL}))
-		}, mails},
+			_, _ = user.ResetPassword(ctx, fromGateway(&userv1.ResetPasswordRequest{ClientIp: browserIP, UserAgent: browserUA, AcceptLanguage: browserL}))
+		}, both},
 		"改密": {func() {
 			_, _ = user.UpdatePassword(ctx, fromGateway(&userv1.UpdatePasswordRequest{ClientIp: browserIP, UserAgent: browserUA, AcceptLanguage: browserL}))
 		}, both},

@@ -26,12 +26,16 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"gorm.io/gorm"
 
+	contract "github.com/bukahou/geass/api/openapi"
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/authlimit"
 	gatewayclient "github.com/bukahou/geass/internal/gateway/client"
 	gatewayconfig "github.com/bukahou/geass/internal/gateway/config"
+	"github.com/bukahou/geass/internal/gateway/contractcheck"
+	"github.com/bukahou/geass/internal/gateway/keywordguard"
 	"github.com/bukahou/geass/internal/gateway/middleware"
+	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	"github.com/bukahou/geass/internal/testdb"
 	"github.com/bukahou/geass/internal/user"
 	userclient "github.com/bukahou/geass/internal/user/client"
@@ -71,6 +75,8 @@ type socialOptions struct {
 	upstreamDown bool
 	// kernelOff user 服务没配上游
 	kernelOff bool
+	// bareConfig user 服务没配前端地址与根密钥
+	bareConfig bool
 
 	// 以下给本地账号的往返测试用 (local_account_harness_test.go); 不给时用替身, 或与没配相同
 	signer     userclient.AuthClient      // 签令牌; 不给 = stubSigner
@@ -117,13 +123,16 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 		VerificationPepper: []byte("roundtrip-pepper-0123456789"),
 		AccessTokenTTL:     15 * time.Minute,
 		RefreshTokenTTL:    time.Hour, LoginsKeptFor: 24 * time.Hour,
-		Admission: admission, FrontendBaseURL: webOrigin,
+		Admission: admission, FrontendBaseURL: webOrigin, AuthRootSecret: rootSecret,
 		SocialLogin: &identitykernel.SocialConfig{
 			PublicURL: e.gatewayURL, FrontendBaseURL: webOrigin, RootSecret: rootSecret, Upstream: upstream, Admission: admission,
 		},
 	}
 	if opts.kernelOff {
 		deps.SocialLogin = nil
+	}
+	if opts.bareConfig {
+		deps.FrontendBaseURL, deps.AuthRootSecret = "", ""
 	}
 	if opts.signer != nil {
 		deps.AuthClient = opts.signer
@@ -145,11 +154,12 @@ func (e *socialEnv) startUser(addr string, opts socialOptions) {
 	e.serve(addr, mux)
 }
 
-// startGateway 按 cmd/gateway 的次序装配 /api/ 这一支; 免登录的地址用配置里的缺省值, 漏放行一条就在这里失败。
+// startGateway 按 cmd/gateway 的次序装配 /api/ 与 /api/v2/ 两支; 免登录的地址用配置里的缺省值, 漏放行一条就在这里失败。
+// v2 只接了 user 服务, 请求按契约校验并拦截。
 func (e *socialEnv) startGateway(addr, userURL string, opts socialOptions) {
 	for name, value := range map[string]string{
 		"GEASS_AKASHA_COOKIE_SECURE": "false", "GEASS_GATEWAY_CORS_ORIGINS": webOrigin, "GEASS_GATEWAY_REVOCATION_STORE": "none",
-		"GEASS_GATEWAY_SOCIAL_LOGIN": string(opts.mode),
+		"GEASS_GATEWAY_SOCIAL_LOGIN": string(opts.mode), "GEASS_GATEWAY_CONTRACT_CHECK": "enforce",
 	} {
 		e.t.Setenv(name, value)
 	}
@@ -170,12 +180,21 @@ func (e *socialEnv) startGateway(addr, userURL string, opts socialOptions) {
 		}, users, slog.Default())
 	}
 	bff := gateway.NewBFFHandler(users, social, slog.Default())
-	auth := middleware.NewRESTAuth(opts.verifier, nil, cfg.RESTPublicPathList(), cfg.RESTPublicPrefixList(),
+	perms := gatewayclient.NewPermissionClient(users)
+	bffV2 := gatewayv2.NewHandler(&gatewayclient.MediaClients{}, nil, nil, nil, users.User, nil, perms, gateway.ErrorWriters(),
+		keywordguard.NewGuard(cfg.SearchPerMinute, cfg.SearchBurst), slog.Default())
+	check, err := contractcheck.New(contract.GatewayV2, cfg.ContractCheck, gateway.ErrorWriters().WriteError, slog.Default())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	auth := middleware.NewRESTAuth(opts.verifier, perms, cfg.RESTPublicPathList(), cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(), cfg.RESTAdminPrefixList(), slog.Default(),
 		middleware.WithRevocationChecker(localaccount.NewRevocationChecker(opts.epochs)))
 	limit := authlimit.Middleware(cfg.AuthQuotas(), gateway.ErrorWriters().WriteError)
 	mux := http.NewServeMux()
-	mux.Handle("/api/", server.RecordRoute(bff)(middleware.NewCORS(cfg.CORSOrigins())(limit(auth.Handler(bff)))))
+	cors := middleware.NewCORS(cfg.CORSOrigins())
+	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(cors(limit(auth.Handler(check.Handler(bffV2))))))
+	mux.Handle("/api/", server.RecordRoute(bff)(cors(limit(auth.Handler(bff)))))
 	limits := middleware.NewRequestLimits(middleware.BodyLimits{Ordinary: cfg.MaxRequestBody, Admin: cfg.MaxAdminRequestBody}, cfg.RequestTimeout)
 	e.serve(addr, middleware.SecurityHeaders(limits(mux)), server.WithRouteNames())
 }

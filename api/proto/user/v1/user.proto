@@ -13,11 +13,10 @@
 //
 // 设计原则:
 //   - user_id 大部分 RPC 从 metadata `x-user-id` 取 (gateway 注入)
-//   - 例外: Login / Register / ForgotPassword / ResetPassword 用请求体 (此时未登录)
-//   - 密码: BCrypt 单一 (不兼容旧 SHA-256)
+//   - 例外: Login / Register / SetupPassword / ForgotPassword / ResetPassword 用请求体 (此时未登录)
+//   - 口令、验证码、锁定的规则在身份内核 (akasha pkg/idp)
 //   - refresh_token: 32B 随机, ⛔ 只存 SHA-256 哈希 (§7.5), 用一次即轮换 (§7.6)
 //   - ⛔ 无 role —— 权限在 user_permissions, 见 cross-exam §22.4
-//   - 邮件验证 + 密码重置 token 走 verification.Store 抽象 (内存/Redis 配置切换)
 syntax = "proto3";
 
 package user.v1;
@@ -118,8 +117,14 @@ service AuthService {
   // 没成功时附 AccountFailure。
   rpc SendRegisterCode(SendRegisterCodeRequest) returns (SendRegisterCodeResponse);
 
-  // Register 注册第二步: 验码 → 建号。没成功时附 AccountFailure。
+  // Register 注册第二步: 验码 → 建号 → 登录这台设备。没成功时附 AccountFailure。
   rpc Register(RegisterRequest) returns (RegisterResponse);
+
+  // SetupPassword 凭管理员给的设定码设口令 (新账号第一次设, 或重置), 设好就登录这台设备。没成功时附 AccountFailure。
+  rpc SetupPassword(SetupPasswordRequest) returns (SetupPasswordResponse);
+
+  // GetAccountRules 注册、设口令的页面要的规则, 取自生效的策略。
+  rpc GetAccountRules(GetAccountRulesRequest) returns (GetAccountRulesResponse);
 
   // Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
   rpc Logout(LogoutRequest) returns (LogoutResponse);
@@ -128,7 +133,7 @@ service AuthService {
   rpc Refresh(RefreshRequest) returns (RefreshResponse);
 }
 
-// AccountFailure 注册、登录、找回、改密、改邮箱没成功时, 附在错误上的结构化说明 (Connect error detail)。
+// AccountFailure 注册、登录、找回、改密、改邮箱、近期认证、后台建号与发设定码没成功时, 附在错误上的结构化说明 (Connect error detail)。
 //
 // ⭐ 调用方据 reason 判断, ⛔ 不比较错误文案。错误码 (connect.Code) 已经按「这个接口登没登录」选好:
 // 已登录的接口不会回 unauthenticated —— 客户端把它当成令牌失效, 会去续期甚至登出。
@@ -141,6 +146,15 @@ message AccountFailure {
   int32 retry_after_seconds = 3;
   // 被限的是哪一维 (reason = throttled): account / source / address / global
   string dimension = 4;
+  // 该用哪种方式再认证 (reason = reauth_required)
+  ReauthMethod reauth_method = 5;
+}
+
+// ReauthMethod 登录太久、做敏感的事之前, 这个账号怎么再认证一次。
+enum ReauthMethod {
+  REAUTH_METHOD_UNSPECIFIED = 0;
+  REAUTH_METHOD_PASSWORD = 1;     // 再输一次密码 (Reauthenticate)
+  REAUTH_METHOD_THIRD_PARTY = 2;  // 再走一次第三方登录
 }
 
 // PasswordProblem 新密码的一个问题。
@@ -160,14 +174,22 @@ message LoginRequest {
   string client_ip = 3;
   string device_info = 4;
   string user_agent = 5;
+  // device_credentials 这台设备上存着的凭据, 原样带来; 没有时为空。
+  //
+  // 登录过的设备输错的次数单独计: 别人连着输错把账号锁住时, 带着它的照样登得进。它不能代替口令。
+  // ⛔ 与验证码同级: 不进日志与追踪。
+  string device_credentials = 6;
 }
 
+// LoginResponse 一次登录的结果。口令登录、注册、找回、凭设定码设口令、改密与改邮箱之后给当前设备换的都是它。
 message LoginResponse {
   string access_token = 1;
   string refresh_token = 2;
   google.protobuf.Timestamp access_expires_at = 3;
   google.protobuf.Timestamp refresh_expires_at = 4;
   User user = 5;
+  // device_credentials 这台设备该存的新的整段凭据, 盖掉原来的; 空 = 不要动原来的 (⛔ 不是清掉)
+  string device_credentials = 6;
 }
 
 message LoginWithIdentityRequest {
@@ -211,6 +233,8 @@ message RegisterRequest {
   string email = 4;           // 必填, 验证码绑定的邮箱
   string code = 5;            // 6 位邮箱验证码
   string client_ip = 6;       // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
+  string user_agent = 7;      // 注册完直接登录, 给这台设备起名
+  string device_credentials = 8;  // 同 LoginRequest
 }
 
 message RegisterResponse {
@@ -220,6 +244,43 @@ message RegisterResponse {
   bool password_breached = 2;
   int64 breach_count = 3;
   bool breach_checked = 4;
+  // session 直接登录好的这台设备; 没有 = 账号建好了, 但没登录上, 要用刚设的密码登录
+  LoginResponse session = 5;
+}
+
+message SetupPasswordRequest {
+  string username = 1;      // 用户名, 或验证过的邮箱 (管理员转交设定码时一并告诉本人的那个登录名)
+  string code = 2;          // 设定码; 空格、连字符、大小写都认
+  string new_password = 3;  // 同 RegisterRequest.password
+  string client_ip = 4;
+  string user_agent = 5;
+  string accept_language = 6;     // 通知信的语言, 同 SendRegisterCodeRequest
+  string device_credentials = 7;  // 同 LoginRequest
+}
+
+message SetupPasswordResponse { PasswordSet result = 1; }
+
+// PasswordSet 凭验证码、链接或设定码设好了口令。之前的会话全部踢掉。
+message PasswordSet {
+  // session 直接登录好的这台设备; 没有 = 口令设好了, 但没登录上, 要用新口令登录
+  LoginResponse session = 1;
+  // 新口令的泄露评估, 同 UpdatePasswordResponse 的同名字段
+  bool password_breached = 2;
+  int64 breach_count = 3;
+  bool breach_checked = 4;
+}
+
+message GetAccountRulesRequest {}
+
+message GetAccountRulesResponse {
+  bool registration_open = 1;      // 开放自助注册
+  int32 username_min_length = 2;
+  int32 username_max_length = 3;
+  string username_pattern = 4;     // 整个用户名要匹配的正则 (大写字母会存成小写)
+  int32 password_min_length = 5;
+  int32 password_max_length = 6;
+  int32 code_length = 7;           // 邮箱验证码几位数字
+  int32 code_ttl_seconds = 8;      // 邮箱验证码多久过期
 }
 
 message LogoutRequest {
@@ -274,8 +335,14 @@ service UserService {
   rpc RequestEmailChange(RequestEmailChangeRequest) returns (RequestEmailChangeResponse);
   rpc ConfirmEmailChange(ConfirmEmailChangeRequest) returns (ConfirmEmailChangeResponse);
 
+  // ====== 近期认证 (2) ======
+  // Reauthenticate 已登录的人再交一次口令, 每次都真的核对; 通过之后这条会话算「刚认证过」。不签新令牌、不换会话。
+  rpc Reauthenticate(ReauthenticateRequest) returns (ReauthenticateResponse);
+  // GetSignIn 我用什么登录、能改哪几项、这条会话的近期认证还有没有效。
+  rpc GetSignIn(GetSignInRequest) returns (GetSignInResponse);
+
   // ====== 找回密码 (2) ======
-  // 流程: ForgotPassword(email) → 邮件 (含 token) → 用户点链接 → ResetPassword(token, new_pwd)
+  // 流程: ForgotPassword(email) → 信里有 6 位码与链接 → ResetPassword(码或链接, new_pwd) → 登录这台设备
   rpc ForgotPassword(ForgotPasswordRequest) returns (ForgotPasswordResponse);
   rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
 
@@ -315,6 +382,7 @@ message UpdatePasswordRequest {
   string client_ip = 3;
   string user_agent = 4;
   string accept_language = 5;  // 通知信的语言, 同 SendRegisterCodeRequest
+  string device_credentials = 6;  // 同 LoginRequest: 账号被别人锁着时, 登录过的设备照样改得了
 }
 
 message UpdatePasswordResponse {
@@ -331,18 +399,13 @@ message UpdatePasswordResponse {
   // ⛔ 前端不得把 checked=false && breached=false 显示成"口令安全"。
   bool breach_checked = 3;
 
-  // ⭐ 改密会吊销【全部】会话(含当前), 然后立即为当前设备重签一对。
+  // ⭐ 改密踢掉【全部】会话 (含当前), 再给当前设备换一条新的。
   //
-  // 为什么不能"保留当前会话": §7.7 的判据是 session.CreatedAt <
-  // password_changed_at, 而当前会话的 CreatedAt 必然早于改密时刻 ——
-  // 哪怕刻意跳过它, 它也会在下一次 refresh 时被干掉, 用户几分钟后
-  // 莫名掉线且日志看起来完全正常。
-  //
-  // ⚠️ 这几个字段为空表示【没能重签】, 前端应提示用户重新登录。
-  string access_token = 4;
-  string refresh_token = 5;
-  google.protobuf.Timestamp access_expires_at = 6;
-  google.protobuf.Timestamp refresh_expires_at = 7;
+  // 为什么不留着当前会话: 续期会拒绝「建立于改密之前」的会话, 留着它, 用户过几分钟就莫名掉线。
+  reserved 4 to 7;
+  reserved "access_token", "refresh_token", "access_expires_at", "refresh_expires_at";
+  // session 当前设备的新会话; 没有 = 密码已经改了, 但没换成, 要重新登录
+  LoginResponse session = 9;
 
   // revoked_sessions 本次吊销的会话数(含当前那条)。
   int32 revoked_sessions = 8;
@@ -423,32 +486,56 @@ message ConfirmEmailChangeRequest {
 message ConfirmEmailChangeResponse {
   string old_email = 1;
   string new_email = 2;
-  // ⭐ 改邮箱吊销【全部】会话 (18.5.1 ③), 然后为当前设备重签 —— 与改密同一形态 (用户裁决 D3)。
-  // 为空 = 没能重签, 前端应提示重新登录。
-  string access_token = 3;
-  string refresh_token = 4;
-  google.protobuf.Timestamp access_expires_at = 5;
-  google.protobuf.Timestamp refresh_expires_at = 6;
+  // 改邮箱也踢掉【全部】会话, 再给当前设备换一条新的, 同 UpdatePasswordResponse.session
+  reserved 3 to 6;
+  reserved "access_token", "refresh_token", "access_expires_at", "refresh_expires_at";
   int32 revoked_sessions = 7;
+  LoginResponse session = 8;
+}
+
+// 近期认证
+message ReauthenticateRequest {
+  string password = 1;
+  string client_ip = 2;
+  string device_credentials = 3;  // 同 LoginRequest
+}
+message ReauthenticateResponse {
+  google.protobuf.Timestamp valid_until = 1;  // 到这一刻之前, 改邮箱这类事不用再认证
+}
+
+message GetSignInRequest {}
+message GetSignInResponse {
+  bool local = 1;             // true = 本站账号 (用户名与密码); false = 第三方账号
+  string provider = 2;        // 第三方账号经哪个上游 (google); 本站账号为空
+  string provider_name = 3;   // 上游的名字, 可直接显示 (Google)
+  string email = 4;           // 本站账号: 验证过的邮箱; 第三方账号: 上游给的。没有时为空
+  bool can_change_password = 5;
+  bool can_change_email = 6;
+  ReauthMethod reauth_method = 7;
+  google.protobuf.Timestamp reauth_valid_until = 8;  // 没有 = 现在要先再认证一次
 }
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)
-// 验证码式: ForgotPassword 发 6 位码到邮箱, ResetPassword 验码 + 改密。
 message ForgotPasswordRequest {
   string email = 1;
   string client_ip = 2; // 发码限流的 IP 维度, 同 SendRegisterCodeRequest
   string accept_language = 3;  // 信的语言, 同 SendRegisterCodeRequest
+  string device_credentials = 4;  // 同 LoginRequest; ⚠️ 申请时带了, 完成时也要带: 6 位码记在那台设备上
 }
 message ForgotPasswordResponse {}
 
+// 凭「邮箱 + 码」或「信里链接带的串」, 二选一: 都给或都不给是 invalid_request。
 message ResetPasswordRequest {
   string email = 1;        // 重置目标邮箱 (验证码绑定的邮箱)
   string code = 2;         // 6 位邮箱验证码
   string new_password = 3; // 新密码 (8–128 位)
   string client_ip = 4;    // 来源地址, 与 LoginRequest.client_ip 同一来源; 空串 = 认不出
   string accept_language = 5;  // 通知信的语言, 同 SendRegisterCodeRequest
+  string link_token = 6;       // 信里链接带的串 (地址里 token= 后面的)。⛔ 与验证码同级: 不进日志与追踪
+  string user_agent = 7;       // 设完直接登录, 给这台设备起名
+  string device_credentials = 8;  // 同 LoginRequest
 }
-message ResetPasswordResponse {}
+message ResetPasswordResponse { PasswordSet result = 1; }
 
 // 管理后台 (admin only)
 message ListUsersRequest {

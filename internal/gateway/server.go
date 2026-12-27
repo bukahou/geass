@@ -17,6 +17,7 @@ import (
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/devicecookie"
 	"github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/geass/pkg/server"
@@ -109,6 +110,7 @@ func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.Strict
 		ctx = clientsource.WithAddress(ctx, clientsource.Resolve(ctx, r))
 		// User-Agent (给登录设备起名) 与 Accept-Language (信用哪种语言) 同理, 不做安全判断
 		ctx = shared.WithClientHeaders(ctx, r)
+		ctx = devicecookie.Attach(ctx, w, r)
 		return f(ctx, w, r, request)
 	}
 }

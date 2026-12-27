@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/testdb"
@@ -31,6 +29,11 @@ func forgot(d *device, email string) answer {
 
 func reset(d *device, email, code, password string) answer {
 	return d.call(http.MethodPost, "/api/auth/reset-password", fields{"email": email, "code": code, "newPassword": password})
+}
+
+// resetByLink 凭信里链接带的串设新密码。
+func resetByLink(d *device, link, password string) answer {
+	return d.call(http.MethodPost, "/api/auth/reset-password", fields{"link": link, "newPassword": password})
 }
 
 // 注册两步 → 收信 → 登录 (用户名、换了大小写的用户名、邮箱都行) → 续期。
@@ -56,6 +59,12 @@ func TestLocal_注册到登录(t *testing.T) {
 	if out.User.Username != strings.ToLower(name) || out.User.Email == nil || *out.User.Email != email || len(out.User.Permissions) != 0 {
 		t.Errorf("注册出来的用户不对: %+v", out.User)
 	}
+	// 注册完这台设备就登录好了
+	d.adopt(out.Session)
+	if out.Session.User.Id != out.User.Id || d.credentials == "" {
+		t.Errorf("直接登录的不是这个账号, 或没有给设备凭据: %s", a.body)
+	}
+	d.mustWork("注册之后")
 	row := e.userByName(name)
 	if row.Kind != model.KindLocal || !row.EmailVerified || row.PasswordHash == nil || !strings.HasPrefix(*row.PasswordHash, "$argon2id$") || row.PasswordChangedAt == nil {
 		t.Errorf("用户行不对: 种类 %d 邮箱验证 %v", row.Kind, row.EmailVerified)
@@ -66,8 +75,13 @@ func TestLocal_注册到登录(t *testing.T) {
 	register(d, e.name("other"), email, letter.code(t), goodPassword).expect(t, "验证码只能用一次", http.StatusBadRequest, "invalid_code")
 
 	// 会话行记下了什么时候认证的, 没有上游
-	if n := e.count("SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND authenticated_at IS NOT NULL AND authenticated_at <= NOW() AND upstream IS NULL", row.ID); n != 3 {
-		t.Errorf("三条会话都应记下认证时刻, 实际 %d 条", n)
+	if n := e.count("SELECT COUNT(*) FROM user_sessions WHERE user_id = ? AND authenticated_at IS NOT NULL AND authenticated_at <= NOW() AND upstream IS NULL", row.ID); n != 4 {
+		t.Errorf("四条会话都应记下认证时刻, 实际 %d 条", n)
+	}
+	// 注册完的那次也算一次登录
+	e.drain()
+	if n := e.count("SELECT COUNT(*) FROM user_logins WHERE user_id = ? AND login_status = ? AND device_info = 'Chrome · macOS'", row.ID, model.LoginStatusSuccess); n != 4 {
+		t.Errorf("登录记录应有 4 条, 实际 %d 条", n)
 	}
 }
 
@@ -263,7 +277,7 @@ func TestLocal_两种账号互不相通(t *testing.T) {
 	e.inbox.empty(e.drain)
 
 	forgot(d, *local.Email).expect(t, "申请找回", http.StatusNoContent, "")
-	reset(d, *local.Email, e.inbox.next().code(t), "a brand new password").expect(t, "重设", http.StatusNoContent, "")
+	reset(d, *local.Email, e.inbox.next().code(t), "a brand new password").expect(t, "重设", http.StatusOK, "")
 	if row := e.userByName(third.Username); row.PasswordHash != nil {
 		t.Error("找回给第三方账号设上了口令")
 	}
@@ -283,23 +297,14 @@ func TestLocal_改密之后的会话(t *testing.T) {
 	before := phone.signedInTokens
 
 	// 输错原密码: 403 而不是 401 (401 会让客户端当成令牌失效), 也没有掉线
-	_, err := phone.changePassword("not my password", "another good password")
-	if code, failure := failureOf(t, err); code != connect.CodePermissionDenied || failure.GetReason() != "invalid_credentials" {
-		t.Errorf("输错原密码: 得到 %v %q", code, failure.GetReason())
-	}
+	phone.changePassword("not my password", "another good password").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
 	phone.mustWork("输错原密码之后")
 	before = phone.signedInTokens
 
 	start := time.Now().Truncate(time.Second)
 	current := goodPassword
 	for i, next := range []string{"first new password", "second new password"} {
-		resp, err := phone.changePassword(current, next)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp.GetRevokedSessions() == 0 || phone.access == "" {
-			t.Fatalf("没有换新会话: %v", resp)
-		}
+		phone.changePassword(current, next).expect(t, "改密", http.StatusOK, "")
 		if status := phone.use(); status != http.StatusOK {
 			t.Errorf("第 %d 次改完立刻发请求得到 %d", i+1, status)
 		}
@@ -317,7 +322,7 @@ func TestLocal_改密之后的会话(t *testing.T) {
 	}
 }
 
-// 找回: 之前的设备全部失效; 完成之后马上用新口令登录, 立刻能用、立刻能续期 (同一秒里)。
+// 找回: 之前的设备全部失效; 完成的这台直接登录好了, 立刻能用、立刻能续期; 马上用新口令再登录也一样 (同一秒里)。
 func TestLocal_找回之后的会话(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user := e.account("user")
@@ -329,8 +334,11 @@ func TestLocal_找回之后的会话(t *testing.T) {
 	}
 	reset(d, *user.Email, "000000", "a brand new password").expect(t, "码不对", http.StatusBadRequest, "invalid_code")
 	reset(d, *user.Email, letter.code(t), "password").expect(t, "太常见的口令", http.StatusBadRequest, "password_rejected")
-	reset(d, *user.Email, letter.code(t), "a brand new password").expect(t, "重设", http.StatusNoContent, "")
-	d.mustLogin(user.Username, "a brand new password").mustWork("找回之后马上登录")
+	done := reset(d, *user.Email, letter.code(t), "a brand new password")
+	done.expect(t, "重设", http.StatusOK, "")
+	d.passwordSet(done)
+	d.mustWork("找回之后")
+	e.device(3).mustLogin(user.Username, "a brand new password").mustWork("找回之后马上在另一台登录")
 	old.mustBeOut("找回之后, 之前的设备")
 	reset(d, *user.Email, letter.code(t), "yet another password").expect(t, "码只能用一次", http.StatusBadRequest, "invalid_code")
 }
@@ -338,36 +346,40 @@ func TestLocal_找回之后的会话(t *testing.T) {
 // 改邮箱: 要这条会话 10 分钟内认证过; 换完当前设备照常, 别的设备失效; 通知旧地址; 之后用新地址登录与找回。
 func TestLocal_改邮箱(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
-	user, ctx := e.account("user"), context.Background()
+	user := e.account("user")
 	phone, laptop := e.device(1).mustLogin(user.Username, goodPassword), e.device(2).mustLogin(user.Username, goodPassword)
-	start := func(to string) error {
-		_, err := e.users.User.RequestEmailChange(ctx, asDevice(phone, &userv1.RequestEmailChangeRequest{NewEmail: to, ClientIp: phone.address, AcceptLanguage: "ja"}))
-		return err
-	}
+	phone.language = "ja"
 	if err := e.db.Exec("UPDATE user_sessions SET authenticated_at = NOW() - INTERVAL 11 MINUTE WHERE user_id = ?", user.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if code, failure := failureOf(t, start(e.email("next"))); code != connect.CodePermissionDenied || failure.GetReason() != "reauth_required" {
-		t.Fatalf("登录太久: 得到 %v %q", code, failure.GetReason())
+	if out := phone.startEmailChange(e.email("next")).expect(t, "登录太久", http.StatusForbidden, "reauth_required"); out.ReauthMethod == nil || *out.ReauthMethod != "password" {
+		t.Errorf("要说清怎么再认证: %+v", out)
 	}
-	if err := e.db.Exec("UPDATE user_sessions SET authenticated_at = NOW() WHERE user_id = ?", user.ID).Error; err != nil {
-		t.Fatal(err)
+	tokens := phone.signedInTokens
+	phone.reauth(goodPassword).expect(t, "再认证", http.StatusOK, "")
+	if phone.signedInTokens != tokens {
+		t.Error("近期认证不该换令牌")
 	}
-	if err := start(e.email("next")); err != nil {
-		t.Fatal(err)
-	}
+	phone.startEmailChange(e.email("next")).expect(t, "再认证之后", http.StatusNoContent, "")
 	letter := e.inbox.next()
 	if letter.To != e.email("next") {
 		t.Fatalf("码应发到新地址, 实际 %s", letter.To)
 	}
-	resp, err := e.users.User.ConfirmEmailChange(ctx, asDevice(phone, &userv1.ConfirmEmailChangeRequest{Code: letter.code(t), ClientIp: phone.address, UserAgent: browserUA, AcceptLanguage: "ja"}))
-	if err != nil {
-		t.Fatal(err)
+	confirm := func(code string) answer {
+		return phone.call(http.MethodPost, "/api/v2/me/email/confirm", fields{"code": code})
 	}
-	if resp.Msg.GetOldEmail() != *user.Email || resp.Msg.GetNewEmail() != e.email("next") {
-		t.Errorf("新旧地址不对: %v", resp.Msg)
+	confirm("000000").expect(t, "码不对", http.StatusBadRequest, "invalid_code")
+	done := confirm(letter.code(t))
+	done.expect(t, "确认", http.StatusOK, "")
+	var changed struct {
+		Email       string
+		SignInAgain bool
+		Session     *gatewayapi.AuthResult
 	}
-	phone.signedInTokens = signedInTokens{resp.Msg.GetAccessToken(), resp.Msg.GetRefreshToken()}
+	if done.into(t, &changed); changed.Email != e.email("next") || changed.SignInAgain || *changed.Session.User.Email != e.email("next") {
+		t.Errorf("回答不对: %s", done.body)
+	}
+	phone.adopt(changed.Session)
 	phone.mustWork("改邮箱之后")
 	laptop.mustBeOut("改邮箱之后, 另一台设备")
 	if notice := e.inbox.next(); notice.To != *user.Email || !strings.Contains(notice.Text, e.email("next")) {
@@ -375,19 +387,6 @@ func TestLocal_改邮箱(t *testing.T) {
 	}
 	e.device(3).mustLogin(e.email("next"), goodPassword)
 	e.device(3).login(*user.Email, goodPassword).expect(t, "旧地址", http.StatusUnauthorized, "invalid_credentials")
-
-	// 第三方账号不能改密、不能在这里改邮箱
-	third := e.account("third", func(u *model.User) { u.Kind, u.PasswordHash = model.KindThirdParty, nil })
-	if err := e.db.Exec("UPDATE user_sessions SET user_id = ? WHERE user_id = ? AND is_valid = 1", third.ID, user.ID).Error; err != nil {
-		t.Fatal(err)
-	}
-	impersonate := func(req connect.AnyRequest) { req.Header().Set("X-User-Id", third.ID.String()) }
-	change := asDevice(phone, &userv1.UpdatePasswordRequest{OldPassword: "", NewPassword: goodPassword})
-	impersonate(change)
-	_, err = e.users.User.UpdatePassword(ctx, change)
-	if code, failure := failureOf(t, err); code != connect.CodePermissionDenied || failure.GetReason() != "method_not_allowed" {
-		t.Errorf("第三方账号改密: 得到 %v %q", code, failure.GetReason())
-	}
 }
 
 // 换版之前的数据照常: bcrypt 口令登得进、登录时升级, 升级不算改密; 之前的会话与续期令牌接着用。
@@ -533,13 +532,11 @@ func TestLocal_登录记录(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
 	user, banned := e.account("user"), e.account("banned", func(u *model.User) { u.Status = model.StatusBanned })
 	d := e.device(1).mustLogin(user.Username, goodPassword)
-	if _, err := d.changePassword("not my password", "x"); err == nil {
-		t.Fatal("应改不成")
-	}
+	d.changePassword("not my password", "x").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
 	e.device(2).login(user.Username, "wrong password")
 	e.device(2).login(e.name("nobody"), "wrong password")
 	e.device(3).login(banned.Username, goodPassword)
-	for range 9 {
+	for range 10 {
 		e.device(2).login(user.Username, "wrong password")
 	}
 	e.device(4).login(user.Username, goodPassword) // 锁着
@@ -569,8 +566,8 @@ FROM user_logins l JOIN users u ON u.id = l.user_id WHERE u.username LIKE ? GROU
 	}
 	want := map[string]int{
 		"user 成功  :1::2": 1,
-		// 前面改密时输错的那次也计数, 所以从别处再错 9 次之后就锁了
-		"user 失败 密码错误 :2::3":                9,
+		// 前面改密时输错的那次计在那台登录过的设备上, 不算在这里
+		"user 失败 密码错误 :2::3":                10,
 		"user 失败 输错次数太多, 账号暂时锁定 :2::3":      1,
 		"user 失败 输错次数太多, 账号暂时锁定 :4::5":      1,
 		"banned 失败 账号已被封禁 :3::4":            1,
@@ -638,21 +635,26 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 	d.mustLogin(name, secrets["口令"])
 	secrets["访问令牌"], secrets["续期令牌"] = d.access, d.signedInTokens.refresh
 	d.mustWork("登录之后")
-	if _, err := d.changePassword(secrets["错的口令"], "x"); err == nil {
-		t.Fatal("应改不成")
-	}
-	if _, err := d.changePassword(secrets["口令"], secrets["新口令"]); err != nil {
-		t.Fatal(err)
-	}
+	secrets["设备凭据"] = d.credentials
+	d.changePassword(secrets["错的口令"], "x").expect(t, "输错原密码", http.StatusForbidden, "invalid_credentials")
+	d.reauth(secrets["错的口令"]).expect(t, "再认证时输错", http.StatusForbidden, "invalid_credentials")
+	d.reauth(secrets["口令"]).expect(t, "再认证", http.StatusOK, "")
+	d.changePassword(secrets["口令"], secrets["新口令"]).expect(t, "改密", http.StatusOK, "")
+	secrets["改密后的设备凭据"] = d.credentials
 	secrets["改密后的访问令牌"], secrets["改密后的续期令牌"] = d.access, d.signedInTokens.refresh
 	e.inbox.next() // 改密的通知
 	forgot(d, email).expect(t, "申请找回", http.StatusNoContent, "")
-	secrets["找回的验证码"] = e.inbox.next().code(t)
-	reset(d, email, secrets["找回的验证码"], secrets["找回设的口令"]).expect(t, "重设", http.StatusNoContent, "")
+	letter := e.inbox.next()
+	secrets["找回的验证码"], secrets["找回的链接"] = letter.code(t), letter.link(t)
+	resetByLink(d, secrets["找回的链接"], "short").expect(t, "凭链接设太短的", http.StatusBadRequest, "password_rejected")
+	reset(d, email, secrets["找回的验证码"], secrets["找回设的口令"]).expect(t, "重设", http.StatusOK, "")
 	e.drain()
 
 	logs, traces := e.logs.String(), e.spansText()
 	for label, value := range secrets {
+		if value == "" {
+			t.Fatalf("对照失效: 没拿到%s", label)
+		}
 		if len(value) == 6 { // 六位数字会碰巧出现在别的数里, 只认单独成词的
 			value = `"` + value + `"`
 		}
@@ -672,7 +674,7 @@ func TestLocal_凭证不进日志与追踪(t *testing.T) {
 	}
 	// 对照: 该有的都在 —— 搜不到不是因为没收到日志与 span
 	for _, want := range []string{`"event":"login.denied"`, `"event":"login.locked"`, `"event":"account.registered"`, `"event":"password.changed"`, `"event":"password.reset"`,
-		`"reason":"reverify"`, `"source":"` + e.subnetOf(2) + `::"`, "/api/auth/reset-password", e.userByName(name).ID.String()} {
+		`"reason":"reverify"`, `"source":"` + e.subnetOf(2) + `::"`, "/api/auth/reset-password", "/api/v2/me/reauth", `"event":"stepup.completed"`, e.userByName(name).ID.String()} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("对照失效: 日志里没有 %s", want)
 		}

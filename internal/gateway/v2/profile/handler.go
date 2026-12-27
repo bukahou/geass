@@ -1,4 +1,4 @@
-// Package profile 实现 API v2 的账号层 —— "我是谁"。
+// Package profile 实现 API v2 的账号层 —— "我是谁" (handler.go), 与账号与安全 (security.go)。
 //
 // ⭐ 为什么单独成包而不放进 me: me 包的定位是【我与内容的关系】(历史 / 收藏 /
 // 今天一部), 全部落在 history / favorite 两个下游上。账号身份是另一个下游 (user),

@@ -29,9 +29,19 @@ type flowKind int
 const (
 	flowSignIn       flowKind = iota // 没登录: 口令登录
 	flowRegistration                 // 没登录: 注册两步
-	flowRecovery                     // 没登录: 找回两步
+	flowRecovery                     // 没登录: 找回两步, 凭验证码
+	flowRecoveryLink                 // 没登录: 找回的第二步, 凭信里的链接
+	flowSetup                        // 没登录: 凭设定码设口令
 	flowSignedIn                     // 已登录: 改密、改邮箱
+	flowReauth                       // 已登录: 近期认证
+	flowAdmin                        // 已登录: 管理员建号、发设定码
 )
+
+// allFlows 穷举, 给测试核对每一种接口用。
+var allFlows = []flowKind{flowSignIn, flowRegistration, flowRecovery, flowRecoveryLink, flowSetup, flowSignedIn, flowReauth, flowAdmin}
+
+// signedIn 这种接口要登录才能用。
+func (f flowKind) signedIn() bool { return f >= flowSignedIn }
 
 // failureRule 一个码对外是什么。
 type failureRule struct {
@@ -54,7 +64,7 @@ var failureRules = map[localaccount.Code]failureRule{
 	localaccount.CodeInvalidRequest:       {code: connect.CodeInvalidArgument, message: "请求不完整或不合法"},
 	localaccount.CodeInvalidUsername:      {code: connect.CodeInvalidArgument, message: "用户名要 3 到 32 位, 只能用字母、数字与 _ . -"},
 	localaccount.CodeInvalidEmail:         {code: connect.CodeInvalidArgument, message: "邮箱地址不正确"},
-	localaccount.CodeReauthRequired:       {code: connect.CodePermissionDenied, message: "请再输一次密码"},
+	localaccount.CodeReauthRequired:       {code: connect.CodePermissionDenied, message: "登录有一段时间了, 请先再认证一次"},
 	localaccount.CodeFlowExpired:          {code: connect.CodeInvalidArgument, message: "已过期, 请重新来一次"},
 	localaccount.CodeMethodNotAllowed:     {code: connect.CodePermissionDenied, message: "这个账号不能这样做"},
 	localaccount.CodeActionRequired:       {code: connect.CodeAborted, message: "登录没有完成", broken: true},
@@ -100,7 +110,11 @@ func accountFailure(ctx context.Context, err error, flow flowKind) error {
 	default:
 		out = connect.NewError(codeFor(rule.code, kernel.Code, flow), errors.New(messageFor(rule.message, kernel, flow)))
 	}
-	if detail, derr := connect.NewErrorDetail(failureDetail(kernel)); derr == nil {
+	detailed := failureDetail(kernel)
+	if kernel.Code == localaccount.CodeReauthRequired {
+		detailed.ReauthMethod = reauthMethodFor(err)
+	}
+	if detail, derr := connect.NewErrorDetail(detailed); derr == nil {
 		out.AddDetail(detail)
 	}
 	return out
@@ -108,7 +122,7 @@ func accountFailure(ctx context.Context, err error, flow flowKind) error {
 
 // codeFor 已登录的接口不回 unauthenticated (理由见文件开头)。
 func codeFor(code connect.Code, reason localaccount.Code, flow flowKind) connect.Code {
-	if flow == flowSignedIn && reason == localaccount.CodeInvalidCredentials {
+	if flow.signedIn() && reason == localaccount.CodeInvalidCredentials {
 		return connect.CodePermissionDenied
 	}
 	return code
@@ -118,6 +132,12 @@ func messageFor(message string, kernel *localaccount.Error, flow flowKind) strin
 	switch {
 	case kernel.Code == localaccount.CodeInvalidCredentials && flow == flowSignedIn:
 		return "原密码不对"
+	case kernel.Code == localaccount.CodeInvalidCredentials && flow == flowReauth:
+		return "密码不对"
+	case kernel.Code == localaccount.CodeInvalidCode && flow == flowSetup:
+		return "登录名或设定码不对, 或设定码已过期"
+	case kernel.Code == localaccount.CodeInvalidCode && flow == flowRecoveryLink:
+		return "链接已经失效, 请重新申请"
 	case kernel.Code == localaccount.CodeMethodNotAllowed && flow == flowRegistration:
 		return failureRules[localaccount.CodeAdmissionDenied].message
 	case kernel.Code == localaccount.CodeThrottled && kernel.RetryAfter > 0:
@@ -152,6 +172,19 @@ func passwordProblemText(p localaccount.PasswordProblem) string {
 	default:
 		return "不合要求"
 	}
+}
+
+// reauthMethodFor 该怎么再认证。内核自己报的 (改邮箱) 只会是本站账号, 用密码。
+func reauthMethodFor(err error) userv1.ReauthMethod {
+	if required := new(service.ReauthRequiredError); errors.As(err, &required) {
+		return reauthMethods[required.Method]
+	}
+	return userv1.ReauthMethod_REAUTH_METHOD_PASSWORD
+}
+
+var reauthMethods = map[service.ReauthMethod]userv1.ReauthMethod{
+	service.ReauthPassword:   userv1.ReauthMethod_REAUTH_METHOD_PASSWORD,
+	service.ReauthThirdParty: userv1.ReauthMethod_REAUTH_METHOD_THIRD_PARTY,
 }
 
 func failureDetail(kernel *localaccount.Error) *userv1.AccountFailure {

@@ -22,19 +22,21 @@ import (
 const knownPassword = "correct horse battery"
 
 type localFixture struct {
-	t     *testing.T
-	db    *gorm.DB
-	users repository.UserRepository
-	auth  AuthService
-	svc   UserService
-	tag   string
+	t      *testing.T
+	db     *gorm.DB
+	users  repository.UserRepository
+	auth   AuthService
+	svc    UserService
+	kernel *localaccount.Accounts
+	recent *RecentAuth
+	tag    string
 }
 
 func newLocalFixture(t *testing.T) *localFixture {
 	return newLocalFixtureWith(t, nil, newTestTokens(t, stubAuthClient{}, nil))
 }
 
-func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *AccessTokens) *localFixture {
+func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *AccessTokens, clock ...func() time.Time) *localFixture {
 	t.Helper()
 	db := testdb.Open(t)
 	users, sessions, perms := repository.NewUserRepository(db), repository.NewSessionStore(db), repository.NewPermissionRepository(db)
@@ -42,24 +44,31 @@ func newLocalFixtureWith(t *testing.T, epochs localaccount.EpochStore, tokens *A
 	if err != nil {
 		t.Fatal(err)
 	}
-	kernel, _ := testKernel(t, db, epochs)
+	kernel, _ := testKernel(t, db, epochs, clock...)
 	devices := testDevices(t, guard, users, tokens)
 	records := NewLoginRecorder(repository.NewLoginRepository(db), users)
+	signIns, identities := testSignIns(t, devices, users, perms, records), repository.NewIdentityRepository(db)
+	recent, err := NewRecentAuth(repository.NewSessionRepository(db), kernel.Policy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(clock) > 0 {
+		recent.now = clock[0]
+	}
 	auth, err := NewAuthService(AuthServiceConfig{
-		Local: kernel, Users: users, Devices: devices, Tokens: tokens, Sessions: guard, SessionLookup: sessions,
-		SessionRepo: repository.NewSessionRepository(db), Logins: records, Permissions: perms,
-		Identities: repository.NewIdentityRepository(db), Admission: localaccount.AdmitAll(),
+		Local: kernel, Users: users, SignIns: signIns, Devices: devices, Tokens: tokens, Sessions: guard, SessionLookup: sessions,
+		SessionRepo: repository.NewSessionRepository(db), Identities: identities, Admission: localaccount.AdmitAll(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	svc, err := NewUserService(UserServiceConfig{
-		Users: users, Permissions: perms, Sessions: guard, SessionRepo: repository.NewSessionRepository(db), Devices: devices, Local: kernel,
+		Users: users, Permissions: perms, Sessions: guard, Recent: recent, SignIns: signIns, Local: kernel, Identities: identities,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &localFixture{t: t, db: db, users: users, auth: auth, svc: svc, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
+	f := &localFixture{t: t, db: db, users: users, auth: auth, svc: svc, kernel: kernel, recent: recent, tag: "svc" + strings.ReplaceAll(binuuid.MustNew().String(), "-", "")[20:]}
 	t.Cleanup(func() {
 		records.Wait(context.Background())
 		like := f.tag + "%"
@@ -114,7 +123,7 @@ func TestChangePassword_读不到纪元时当前设备照样能用(t *testing.T)
 	f, ctx := newLocalFixtureWith(t, epochs, newTestTokens(t, signer, epochsAt{err: errStorageDown})), context.Background()
 	u := f.account("owner", nil)
 	out, err := f.svc.ChangePassword(ctx, PasswordChangeInput{UserID: u.ID, Current: knownPassword, New: "another good password"})
-	if err != nil || out.Device == nil {
+	if err != nil || out.Login == nil {
 		t.Fatalf("改密: %+v %v", out, err)
 	}
 	if at := signer.last(t).IssuedAt; len(epochs.at) == 0 || epochs.revoked(u.ID, at) {

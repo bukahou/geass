@@ -9,12 +9,23 @@
  */
 
 export interface RegisterInput {
-  /** 同 SendRegisterCodeInput */
+  /**
+     * 同 SendRegisterCodeInput
+     * @maxLength 255
+     */
   username: string;
-  /** 8 到 128 位 */
+  /**
+     * 规则见 getAccountRules
+     * @maxLength 512
+     */
   password: string;
+  /** @maxLength 128 */
   nickname?: string;
+  /** @maxLength 254 */
   email: string;
-  /** 6 位邮箱验证码 */
+  /**
+     * 邮箱收到的验证码
+     * @maxLength 64
+     */
   code: string;
 }
