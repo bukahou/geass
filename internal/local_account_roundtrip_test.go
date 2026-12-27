@@ -44,7 +44,7 @@ func TestLocal_注册到登录(t *testing.T) {
 
 	sendCode(d, name, email).expect(t, "发码", http.StatusNoContent, "")
 	letter := e.inbox.next()
-	if letter.To != email || !strings.Contains(letter.Subject, "Geass") {
+	if letter.To != email || !strings.Contains(letter.From, "Geass") || !strings.Contains(letter.Subject, "注册") {
 		t.Fatalf("信不对: %+v", letter)
 	}
 	// 口令不合要求: 逐条说明, 验证码还能用
@@ -586,22 +586,22 @@ FROM user_logins l JOIN users u ON u.id = l.user_id WHERE u.username LIKE ? GROU
 // 信按浏览器的语言写 (中 / 日 / 英), 都经真的 SMTP 往返。
 func TestLocal_信的语言(t *testing.T) {
 	e := newLocalEnv(t, socialOptions{})
-	for i, tc := range []struct{ accept, want, subject string }{
-		{"zh-CN,zh;q=0.9,en;q=0.8", "验证码", "注册验证码"},
-		{"ja,en-US;q=0.9", "確認コード", "確認コード"},
-		{"en-US,en;q=0.9", "code", "code"},
-		{"fr-FR,fr;q=0.9,ja;q=0.5", "確認コード", "確認コード"}, // 不支持的往后看
-		{"", "验证码", "注册验证码"},                          // 没说语言用中文
-		{"fr", "验证码", "注册验证码"},
+	for i, tc := range []struct{ accept, language, subject string }{
+		{"zh-CN,zh;q=0.9,en;q=0.8", "zh-CN", "注册验证码"},
+		{"ja,en-US;q=0.9", "ja", "登録の確認コード"},
+		{"en-US,en;q=0.9", "en", "Your sign-up code"},
+		{"fr-FR,fr;q=0.9,ja;q=0.5", "ja", "登録の確認コード"}, // 不支持的往后看
+		{"", "zh-CN", "注册验证码"},                        // 没说语言用中文
+		{"fr", "zh-CN", "注册验证码"},
 	} {
 		d := e.device(i)
 		d.language = tc.accept
 		sendCode(d, e.name("u"+strconv.Itoa(i)), e.email("u"+strconv.Itoa(i))).expect(t, tc.accept, http.StatusNoContent, "")
 		letter := e.inbox.next()
-		if !strings.Contains(letter.Text, tc.want) || !strings.Contains(letter.Subject, tc.subject) || !strings.Contains(letter.Text, "Geass") {
-			t.Errorf("%q: 主题 %q 正文:\n%s", tc.accept, letter.Subject, letter.Text)
+		if letter.Subject != tc.subject || letter.Language != tc.language || !strings.Contains(letter.HTML, `<html lang="`+tc.language+`"`) {
+			t.Errorf("%q: 主题 %q 语言 %q 正文:\n%s", tc.accept, letter.Subject, letter.Language, letter.Text)
 		}
-		if len(letter.code(t)) != 6 || !strings.HasPrefix(letter.ContentType, "text/plain") || !strings.Contains(letter.From, "noreply@example.test") {
+		if len(letter.code(t)) != 6 || letter.From != `"Geass" <noreply@example.test>` {
 			t.Errorf("%q: 信的样子不对: %+v", tc.accept, letter)
 		}
 	}

@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
+	"fmt"
 	"io"
 	"mime"
-	"mime/quotedprintable"
+	"mime/multipart"
 	"net"
 	"net/http/httptest"
 	"net/mail"
@@ -35,9 +37,9 @@ type smtpInbox struct {
 	refuse   bool // 收件时一律拒绝
 }
 
-// receivedMail 收到的一封信 (主题与正文已解码)。
+// receivedMail 收到的一封信 (主题与两份正文已解码)。
 type receivedMail struct {
-	To, From, Subject, Text, ContentType string
+	To, From, Subject, Text, HTML, Language string
 }
 
 var sixDigits = regexp.MustCompile(`(?m)^\s+(\d{6})\s*$`)
@@ -48,6 +50,9 @@ func (m receivedMail) code(t *testing.T) string {
 	found := sixDigits.FindStringSubmatch(m.Text)
 	if found == nil {
 		t.Fatalf("信里没有验证码:\n%s", m.Text)
+	}
+	if !strings.Contains(m.HTML, ">"+found[1]+"<") {
+		t.Errorf("HTML 那一份里没有同一个验证码")
 	}
 	return found[1]
 }
@@ -60,6 +65,9 @@ func (m receivedMail) link(t *testing.T) string {
 	found := recoveryLinkToken.FindStringSubmatch(m.Text)
 	if found == nil {
 		t.Fatalf("信里没有链接:\n%s", m.Text)
+	}
+	if !strings.Contains(m.HTML, `href="`+webOrigin+`/recovery#token=`+found[1]+`"`) {
+		t.Errorf("HTML 那一份的按钮不是同一个链接")
 	}
 	return found[1]
 }
@@ -169,13 +177,10 @@ func (s *smtpInbox) store(to string, raw []byte) {
 		s.t.Errorf("收到的不是一封合法的信: %v", err)
 		return
 	}
-	var body io.Reader = msg.Body
-	if strings.EqualFold(msg.Header.Get("Content-Transfer-Encoding"), "quoted-printable") {
-		body = quotedprintable.NewReader(body)
-	}
-	text, err := io.ReadAll(body)
+	bodies, err := readBodies(msg)
 	if err != nil {
 		s.t.Errorf("信的正文解不开: %v", err)
+		return
 	}
 	subject, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
 	if err != nil {
@@ -183,10 +188,41 @@ func (s *smtpInbox) store(to string, raw []byte) {
 	}
 	s.mu.Lock()
 	s.received = append(s.received, receivedMail{
-		To: to, From: msg.Header.Get("From"), Subject: subject, Text: strings.ReplaceAll(string(text), "\r\n", "\n"), ContentType: msg.Header.Get("Content-Type"),
+		To: to, From: msg.Header.Get("From"), Subject: subject, Language: msg.Header.Get("Content-Language"),
+		Text: bodies["text/plain"], HTML: bodies["text/html"],
 	})
 	s.mu.Unlock()
 	s.arrived <- struct{}{}
+}
+
+// readBodies 信的每一份正文, 按类型。都要是 UTF-8 的「两份任选其一」, 不带附件。
+func readBodies(msg *mail.Message) (map[string]string, error) {
+	kind, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil {
+		return nil, err
+	}
+	if kind != "multipart/alternative" {
+		return nil, fmt.Errorf("应是 multipart/alternative, 实际 %s", kind)
+	}
+	bodies := map[string]string{}
+	for parts := multipart.NewReader(msg.Body, params["boundary"]); ; {
+		part, err := parts.NextPart() // quoted-printable 它自己解
+		if errors.Is(err, io.EOF) {
+			return bodies, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		content, err := io.ReadAll(part)
+		if err != nil {
+			return nil, err
+		}
+		kind, params, err := mime.ParseMediaType(part.Header.Get("Content-Type"))
+		if err != nil || !strings.EqualFold(params["charset"], "utf-8") {
+			return nil, fmt.Errorf("正文的类型不对: %s (%v)", part.Header.Get("Content-Type"), err)
+		}
+		bodies[kind] = strings.ReplaceAll(string(content), "\r\n", "\n")
+	}
 }
 
 // next 等下一封信 (按到的先后取走)。

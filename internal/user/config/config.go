@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 
@@ -109,8 +110,10 @@ type Config struct {
 	SMTPUsername string `env:"GEASS_SMTP_USERNAME"`
 	SMTPPassword string `env:"GEASS_SMTP_PASSWORD"`
 	SMTPFrom     string `env:"GEASS_SMTP_FROM"     envDefault:"Geass <noreply@bukahou.com>"`
-	// MailContact 信里「如果不是你做的, 请联系…」写的邮箱; 不给就写「联系这个服务的管理员」
+	// MailContact 信里「请联系管理员」后面写的邮箱; 不给就只写「请联系管理员」
 	MailContact string `env:"GEASS_USER_MAIL_CONTACT"`
+	// MailHeaderImage 信头背景图的完整地址 (收信的人从公网取, 只能是 https); 不给就是纯深色
+	MailHeaderImage string `env:"GEASS_USER_MAIL_HEADER_IMAGE"`
 
 	// ========== 注册准入 ==========
 	// RegisterAdmission 决定【谁能建号】—— 自助注册与联邦 JIT 建号共用。
@@ -132,7 +135,7 @@ type Config struct {
 	// PublicURL 浏览器看到的接口地址 (网关的对外地址, 不带路径), ⛔ 不是本服务自己的:
 	// 在 Google 登记的回调地址是 <它>/api/auth/federation/google/callback, 要逐字一致。
 	PublicURL string `env:"GEASS_USER_PUBLIC_URL"`
-	// FrontendBaseURL 登录结束后把浏览器送回哪个网站。⚠️ 必须与用户实际访问的站点同源: 令牌存在浏览器按源隔离的地方,
+	// FrontendBaseURL 登录结束后把浏览器送回哪个网站; 信里的按钮也指向它 (没配时信里没有按钮与链接)。⚠️ 必须与用户实际访问的站点同源: 令牌存在浏览器按源隔离的地方,
 	// 差一个子域, 登录完回到主站仍是没登录。
 	FrontendBaseURL    string `env:"GEASS_USER_FRONTEND_BASE_URL"`
 	GoogleClientID     string `env:"GEASS_USER_GOOGLE_CLIENT_ID"`
@@ -184,6 +187,11 @@ func LoadConfig() (Config, error) {
 	if cfg.MailContact != "" {
 		if addr, err := mail.ParseAddress(cfg.MailContact); err != nil || addr.Address != cfg.MailContact {
 			return cfg, errors.New("GEASS_USER_MAIL_CONTACT 必须是一个邮箱地址 (不带名字)")
+		}
+	}
+	if cfg.MailHeaderImage != "" {
+		if u, err := url.Parse(cfg.MailHeaderImage); err != nil || u.Scheme != "https" || u.Host == "" {
+			return cfg, errors.New("GEASS_USER_MAIL_HEADER_IMAGE 必须是完整的 https 地址")
 		}
 	}
 	if err := cfg.validateSocialLogin(); err != nil {

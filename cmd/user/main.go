@@ -148,10 +148,11 @@ func run() int {
 	slog.Info("权限缓存已装配", "cache", cfg.PermCache, "enabled", permCacheEnabled)
 
 	background, err := user.Register(backgroundCtx, mux, user.Deps{
-		DB:          gormDB,
-		AuthClient:  authClient,
-		Messages:    messageSender,
-		MailContact: cfg.MailContact,
+		DB:              gormDB,
+		AuthClient:      authClient,
+		Messages:        messageSender,
+		MailContact:     cfg.MailContact,
+		MailHeaderImage: cfg.MailHeaderImage,
 		// 验证码的 HMAC 密钥 (凭证)
 		VerificationPepper: []byte(cfg.VerificationPepper),
 		AccessTokenTTL:     time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,

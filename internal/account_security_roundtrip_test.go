@@ -185,7 +185,7 @@ func TestDevice_没配密钥与前端地址(t *testing.T) {
 	}
 	forgot(d, *user.Email).expect(t, "申请找回", http.StatusNoContent, "")
 	letter := e.inbox.next()
-	if strings.Contains(letter.Text, "http") {
+	if strings.Contains(letter.Text+letter.HTML, "http") {
 		t.Errorf("没配前端地址, 信里却有链接:\n%s", letter.Text)
 	}
 	reset(d, *user.Email, letter.code(t), "a brand new password").expect(t, "凭码找回", http.StatusOK, "")
