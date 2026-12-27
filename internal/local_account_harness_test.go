@@ -322,10 +322,21 @@ func asDevice[T any](d *device, msg *T) *connect.Request[T] {
 	return req
 }
 
-// changePassword 改密; 成功时这台也退出: 回答里没有新的登录 (手里旧的令牌还留着, 用来验它失效了)。
-func (d *device) changePassword(current, next string) answer {
+func (d *device) startPasswordChange() answer {
+	return d.call(http.MethodPost, "/api/v2/me/password/start", nil)
+}
+
+// passwordChangeCode 走改密的第一步, 从收到的信里取出验证码。
+func (d *device) passwordChangeCode() string {
 	d.e.t.Helper()
-	a := d.call(http.MethodPost, "/api/v2/me/password", fields{"currentPassword": current, "newPassword": next})
+	d.startPasswordChange().expect(d.e.t, "改密发码", http.StatusNoContent, "")
+	return d.e.inbox.next().code(d.e.t)
+}
+
+// changePassword 改密的第二步; 成功时这台也退出: 回答里没有新的登录 (手里旧的令牌还留着, 用来验它失效了)。
+func (d *device) changePassword(code, next string) answer {
+	d.e.t.Helper()
+	a := d.call(http.MethodPost, "/api/v2/me/password", fields{"code": code, "newPassword": next})
 	if a.status == http.StatusOK {
 		var out gatewayapi.PasswordSetResult
 		a.into(d.e.t, &out)
@@ -353,6 +364,13 @@ func (e *localEnv) admin() *device {
 		e.t.Fatal(err)
 	}
 	return e.device(0xad).mustLogin(boss.Username, goodPassword)
+}
+
+func (e *localEnv) mustExec(query string, args ...any) {
+	e.t.Helper()
+	if err := e.db.Exec(query, args...).Error; err != nil {
+		e.t.Fatal(err)
+	}
 }
 
 func (e *localEnv) logged(event string) []string {

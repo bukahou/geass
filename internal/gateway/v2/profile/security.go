@@ -35,10 +35,21 @@ func (h *Handler) Reauthenticate(ctx context.Context, req api.ReauthenticateRequ
 	return api.Reauthenticate200JSONResponse(api.ReauthResult{ValidUntil: resp.Msg.GetValidUntil().AsTime()}), nil
 }
 
-// ChangeMyPassword POST /api/v2/me/password —— 全部设备退出, 当前这台也是。
+// StartMyPasswordChange POST /api/v2/me/password/start —— 往本人的邮箱寄验证码。
+func (h *Handler) StartMyPasswordChange(ctx context.Context, _ api.StartMyPasswordChangeRequestObject) (api.StartMyPasswordChangeResponseObject, error) {
+	_, err := h.user.RequestPasswordChange(ctx, client.NewMediaRequest(ctx, &userv1.RequestPasswordChangeRequest{
+		ClientIp: clientsource.AddressFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx), DeviceCredentials: devicecookie.Held(ctx),
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return api.StartMyPasswordChange204Response{}, nil
+}
+
+// ChangeMyPassword POST /api/v2/me/password —— 凭验证码设新的; 全部设备退出, 当前这台也是。
 func (h *Handler) ChangeMyPassword(ctx context.Context, req api.ChangeMyPasswordRequestObject) (api.ChangeMyPasswordResponseObject, error) {
 	resp, err := h.user.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
-		OldPassword: req.Body.CurrentPassword, NewPassword: req.Body.NewPassword,
+		Code: req.Body.Code, NewPassword: req.Body.NewPassword,
 		ClientIp: clientsource.AddressFrom(ctx), AcceptLanguage: shared.AcceptLanguageFrom(ctx), DeviceCredentials: devicecookie.Held(ctx),
 	}))
 	if err != nil {
@@ -97,16 +108,13 @@ var reauthMethods = map[userv1.ReauthMethod]api.ReauthMethod{
 
 func toMySignIn(m *userv1.GetSignInResponse) api.MySignIn {
 	out := api.MySignIn{
-		AuthType: api.AuthTypeFederated, Provider: optStr(m.GetProvider()), ProviderName: optStr(m.GetProviderName()), Email: optStr(m.GetEmail()),
+		Email:             optStr(m.GetEmail()),
 		CanChangePassword: m.GetCanChangePassword(), CanChangeEmail: m.GetCanChangeEmail(),
 		ReauthMethod: reauthMethods[m.GetReauthMethod()], ReauthValid: m.GetReauthValidUntil() != nil, ReauthValidUntil: timePtr(m.GetReauthValidUntil()),
 		ReauthWindowSeconds: m.GetReauthWindowSeconds(),
 	}
-	if m.GetLocal() {
-		out.AuthType = api.AuthTypePassword
-		if out.Email != nil {
-			out.EmailVerified = new(m.GetEmailVerified())
-		}
+	if out.Email != nil {
+		out.EmailVerified = new(m.GetEmailVerified())
 	}
 	return out
 }

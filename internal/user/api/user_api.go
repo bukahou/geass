@@ -81,30 +81,36 @@ func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.Update
 	return connect.NewResponse(&userv1.UpdateResponse{User: userToProto(user, perms)}), nil
 }
 
-// UpdatePassword 改口令。
-//
-// ⚠️ 响应体【必须】带回两样东西, 丢掉任何一样都会造成一个安静的故障:
-//
-//	① 泄露警告 —— 命中泄露库是警告放行, 丢了等于这个检查根本不存在
-//	② 给当前设备换的新令牌 —— 改密吊销全部会话 (含当前), 丢了用户下一次请求就掉线
+// RequestPasswordChange 改密码的第一步: 往本人的邮箱寄验证码。
+func (a *UserAPI) RequestPasswordChange(ctx context.Context, req *connect.Request[userv1.RequestPasswordChangeRequest]) (*connect.Response[userv1.RequestPasswordChangeResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	if err := a.svc.RequestPasswordChange(ctx, userID, localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials())); err != nil {
+		return nil, accountFailure(ctx, err, flowSignedIn)
+	}
+	return connect.NewResponse(&userv1.RequestPasswordChangeResponse{}), nil
+}
+
+// UpdatePassword 改密码的第二步: 凭验证码设新的, 全部设备退出。
 func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv1.UpdatePasswordRequest]) (*connect.Response[userv1.UpdatePasswordResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
-		Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
-	})
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
 	out, err := a.svc.ChangePassword(ctx, service.PasswordChangeInput{
-		UserID: userID, Current: req.Msg.GetOldPassword(), New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+		UserID: userID, Code: req.Msg.GetCode(), New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
 	})
 	if err != nil {
 		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
 	set := passwordSetToProto(service.PasswordSet{Advice: out.Advice})
 	return connect.NewResponse(&userv1.UpdatePasswordResponse{
-		RevokedSessions: int32(out.RevokedSessions), DeviceCredentials: string(out.Device),
-		PasswordBreached: set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
+		DeviceCredentials: string(out.Device),
+		PasswordBreached:  set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
 	}), nil
 }
 
@@ -247,7 +253,7 @@ func (a *UserAPI) GetSignIn(ctx context.Context, req *connect.Request[userv1.Get
 		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
 	return connect.NewResponse(&userv1.GetSignInResponse{
-		Local: info.Local, Provider: info.Provider, ProviderName: info.ProviderName, Email: info.Email,
+		Email:             info.Email,
 		CanChangePassword: info.CanChangePassword, CanChangeEmail: info.CanChangeEmail,
 		ReauthMethod: reauthMethods[info.ReauthMethod], ReauthValidUntil: timestampOrNil(info.ReauthValidUntil),
 		ReauthWindowSeconds: int64(info.ReauthWindow / time.Second), EmailVerified: info.EmailVerified,

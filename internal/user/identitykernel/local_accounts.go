@@ -52,7 +52,7 @@ type LocalConfig struct {
 	// Messages 发信; MailContact 信里「不是你做的请联系」的邮箱, 空 = 不写具体地址
 	Messages    localaccount.MessageSender
 	MailContact string
-	// MailHourlyLimit 每小时全站最多寄几封 (找回另算一份, 见 mailQuota), 必须大于 0。被拒的人看到「太频繁, 稍后再试」
+	// MailHourlyLimit 每小时全站最多寄几封 (分三份各算各的, 见 mailQuota), 必须大于 0。被拒的人看到「太频繁, 稍后再试」
 	MailHourlyLimit int
 	// Admission 谁能注册, 与第三方首次登录是同一份
 	Admission Admission

@@ -96,12 +96,13 @@ const (
 	partRecovery   part = "recovery"    // 「不是你做的？」+ 按钮: 找回页
 )
 
-// layouts 本站写的十种信, 与每种从上到下有哪几块。每种语言都要有同样的十种 (见 wording_*.go)。
+// layouts 本站写的每一种信从上到下有哪几块。每种语言都要有同样的几种 (见 wording_*.go)。
 var layouts = map[letterKind][]part{
 	code(messages.PurposeRegister):        {partLead, partCode},
 	code(messages.PurposeRecoverPassword): {partLead, partLink, partCode},
 	code(messages.PurposeChangeEmail):     {partLead, partCode},
 	code(messages.PurposeSetupPassword):   {partLead, partIdentifier, partSetupCode, partSetup},
+	code(PurposePasswordChange):           {partLead, partCode},
 
 	notice(messages.NoticeExistingAccount):   {partLead, partLogin},
 	notice(messages.NoticeEmailChanged):      {partNewAddress, partLead},

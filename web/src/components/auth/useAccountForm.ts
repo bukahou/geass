@@ -69,8 +69,7 @@ export function useAccountForm(flow: AccountFlow, { focusOn }: AccountFormOption
       email: read("email").trim(),
       code: read("code").trim(),
       name: read("name").trim(),
-      currentPassword: read("currentPassword"), // 前后的空格也是密码的一部分
-      password: read("password"),
+      password: read("password"), // 前后的空格也是密码的一部分
     };
     const missing = required.find((field) => !values[field]);
     if (missing) return setFailure(emptyField(missing));

@@ -466,9 +466,23 @@ export const reauthenticate = (
       options);
     }
   /**
+ * ⇒ user.RequestPasswordChange。只寄到这个账号存着的、验证过的邮箱, ⛔ 没有收件地址这个参数。信的语言按 Accept-Language (中 / 日 / 英)。
+ * 第三方账号、还没有密码的、邮箱没验证的: 403 (reason = method_not_allowed), 见 MySignIn.canChangePassword。
+ * 同一个地址 60 秒里只寄一封 (429, reason = throttled)。
+ * @summary 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+ */
+export const startMyPasswordChange = (
+
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
+      return orvalMutator<void>(
+      {url: `/api/v2/me/password/start`, method: 'POST'
+    },
+      options);
+    }
+  /**
  * ⇒ user.UpdatePassword。成功之后全部登录都失效, 当前设备也是: 回答里没有 session, signInAgain 恒为 true。丢掉手里的令牌, 去登录页用新密码登录。
- * 原密码不对 403 (reason = invalid_credentials); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems)。
- * @summary 改密码
+ * 验证码不对、过期, 或寄出之后邮箱换过: 400 (reason = invalid_code); 新密码不合要求 400 (reason = password_rejected, 逐条见 problems), 这时验证码还能用。
+ * @summary 改密码的第二步 —— 凭验证码设新密码
  */
 export const changeMyPassword = (
     changePasswordInput: ChangePasswordInput,
@@ -536,6 +550,7 @@ export type RemoveCollectionItemResult = NonNullable<Awaited<ReturnType<typeof r
 export type GetMyProfileResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>
 export type GetMySignInResult = NonNullable<Awaited<ReturnType<typeof getMySignIn>>>
 export type ReauthenticateResult = NonNullable<Awaited<ReturnType<typeof reauthenticate>>>
+export type StartMyPasswordChangeResult = NonNullable<Awaited<ReturnType<typeof startMyPasswordChange>>>
 export type ChangeMyPasswordResult = NonNullable<Awaited<ReturnType<typeof changeMyPassword>>>
 export type StartMyEmailChangeResult = NonNullable<Awaited<ReturnType<typeof startMyEmailChange>>>
 export type ConfirmMyEmailChangeResult = NonNullable<Awaited<ReturnType<typeof confirmMyEmailChange>>>

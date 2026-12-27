@@ -10,6 +10,7 @@
  * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下, 整棵 /private 要求认证与权限。
  */
 import type { ContentDomain, MediaType } from "@/api/v2/generated/model";
+import { AuthType } from "@/api/v2/generated/model/authType";
 import { PermissionKey } from "@/api/v2/generated/model/permissionKey";
 import { privateDomain } from "@/components/browse/domains";
 import { signInPageHref } from "./signInPages";
@@ -22,7 +23,7 @@ export const PERM_USER_MANAGE = PermissionKey.UserManage;
 export const isAdminPath = (pathname: string): boolean => pathname === "/admin" || pathname.startsWith("/admin/");
 
 /**
- * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取。
+ * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取 (按账号筛过的见 useMeLinks)。
  * ⭐ 先是作品 (观看历史 / 在追 / 收藏 / 片单 / 日记), 再是账号 (个人信息 / 账号与安全 / 登录设备)。
  * ⭐ /me 本身落到观看历史 (见 app/me/page.tsx)。
  * ⭐ 头像菜单: 宽屏只放账号一组 (作品一组在左边栏); 窄屏没有左边栏, 两组都放。
@@ -44,6 +45,12 @@ export const ME_LINKS: MeLink[] = [
   { key: "security", href: "/me/security", group: "account" },
   { key: "sessions", href: "/me/sessions", group: "account" },
 ];
+
+/**
+ * 这种账号看得到哪些「我的」入口。⭐ 「账号与安全」只给本站账号: 第三方账号的密码与邮箱都在那边, 这里没有可改的。
+ * ⭐ 还不知道是哪一种 (存着的登录是以前的, 资料还没取回来) 时先不出现。
+ */
+export const meLinksFor = (authType: AuthType | undefined): MeLink[] => (authType === AuthType.password ? ME_LINKS : ME_LINKS.filter((l) => l.key !== "security"));
 
 /** 账号与安全, 打开就展开改密码的表单 */
 export const CHANGE_PASSWORD_HREF = "/me/security?open=password";

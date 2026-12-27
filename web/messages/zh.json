@@ -112,7 +112,6 @@
       "email": "邮箱",
       "code": "验证码",
       "choosePassword": "设一个密码",
-      "currentPassword": "现在的密码",
       "newPassword": "新密码",
       "loginName": "登录名",
       "setupCode": "设定码"
@@ -198,7 +197,6 @@
       "offline": "没连上，检查一下网络再试",
       "empty": "这一格还没填",
       "invalid_credentials": "用户名或密码不对",
-      "wrong_current_password": "原密码不对",
       "wrong_password": "密码不对",
       "throttled": "试得太多了，稍后再试",
       "throttledMinutes": "试得太多了，过 {minutes} 分钟再试",
@@ -320,7 +318,8 @@
       "password": {
         "title": "密码",
         "hint": "用户名 {username}，或下面的邮箱，加上密码登录",
-        "hintNoEmail": "用户名 {username} 加上密码登录",
+        "needEmail": "要先验证邮箱，才能改密码",
+        "send": "会往 <b>{email}</b> 发一个验证码，确认是你本人。",
         "change": "改密码",
         "note": "改好以后，所有设备都会退出，要用新密码重新登录。"
       },
@@ -341,14 +340,7 @@
         "verifySubmit": "验证这个邮箱",
         "verified": "邮箱验证好了，其他设备都已退出登录"
       },
-      "devices": { "hint": "看看哪些设备登着，不认识的可以退出", "view": "查看" },
-      "provider": {
-        "title": "{name} 账号",
-        "hint": "{email}，用它登录",
-        "hintNoEmail": "用它登录",
-        "manage": "去 {name} 管理",
-        "note": "这个账号在 geass 没有密码。密码、邮箱和两步验证都在 {name} 那边改。"
-      }
+      "devices": { "hint": "看看哪些设备登着，不认识的可以退出", "view": "查看" }
     },
     "sessions": {
       "title": "登录设备",

@@ -43,6 +43,7 @@ export const loadAccountRules = () => authApi.getAccountRules();
 
 export const loadMySignIn = () => meApi.getMySignIn();
 export const reauthenticate = (input: ReauthInput, locale: Locale) => meApi.reauthenticate(input, accountRequest(locale));
+export const sendPasswordChangeCode = (locale: Locale) => meApi.startMyPasswordChange(accountRequest(locale));
 export const sendEmailChangeCode = (input: StartEmailChangeInput, locale: Locale) => meApi.startMyEmailChange(input, accountRequest(locale));
 
 /**

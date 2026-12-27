@@ -55,7 +55,7 @@ func Test限流_分组计(t *testing.T) {
 		{"POST /api/auth/login"},
 		{"POST /api/auth/register/send-code", "POST /api/auth/register"},
 		{"POST /api/auth/forgot-password", "POST /api/auth/reset-password", "POST /api/auth/setup-password"},
-		{"POST /api/v2/me/password", "POST /api/v2/me/reauth"},
+		{"POST /api/v2/me/password/start", "POST /api/v2/me/password", "POST /api/v2/me/reauth"},
 		{"GET /api/auth/oidc/start", "GET /api/auth/federation/google/start"},
 	}
 	h := newLimited(uniform(4))

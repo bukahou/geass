@@ -41,6 +41,11 @@ var english = language{
 			Lead: "Enter this code under Account & security. From then on you'll sign in and get mail at this address.",
 			Foot: "Not you? Ignore this email. Nothing changes without the code.",
 		},
+		code(PurposePasswordChange): {
+			Subject: "Your password change code", Heading: [2]string{"Confirm", "it's you"},
+			Lead: "Enter this code in Account & security, then choose a new password.",
+			Foot: "Not you? You can ignore this email. Your password won't change.",
+		},
 		code(messages.PurposeSetupPassword): {
 			Subject: "Set your password", Heading: [2]string{"Set a password", "for your account"},
 			Lead:   "The administrator sent you a setup code. Open the setup page, enter your sign-in name and the code, then choose a password.",

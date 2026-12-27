@@ -55,7 +55,7 @@ func TestMailQuota_全站上限(t *testing.T) {
 		return accounts.Registration.Start(stranger(n), localaccount.RegistrationStart{Username: fmt.Sprintf("visitor%d", n), Email: fmt.Sprintf("visitor%d@example.test", n)})
 	}
 	recoverBy := func(n int) error {
-		return accounts.Recovery.Start(service.WithRecoveryMail(stranger(n)), localaccount.RecoveryStart{Address: fmt.Sprintf("owner%d@example.test", n)})
+		return accounts.Recovery.Start(service.WithMailShare(stranger(n), service.RecoveryMail), localaccount.RecoveryStart{Address: fmt.Sprintf("owner%d@example.test", n)})
 	}
 	for name, send := range map[string]func(n int) error{"注册": register, "找回": recoverBy} {
 		for n := range limit {

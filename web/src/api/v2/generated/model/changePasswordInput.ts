@@ -10,10 +10,11 @@
 
 export interface ChangePasswordInput {
   /**
+     * 第一步寄到自己邮箱的验证码
      * @minLength 1
-     * @maxLength 512
+     * @maxLength 64
      */
-  currentPassword: string;
+  code: string;
   /**
      * 规则见 getAccountRules
      * @minLength 1

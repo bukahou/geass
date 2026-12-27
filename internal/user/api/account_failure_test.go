@@ -88,7 +88,7 @@ func TestAccountFailure_说法(t *testing.T) {
 		want string
 	}{
 		"登录口令不对":     {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowSignIn, connect.CodeUnauthenticated, "用户名或密码不对"},
-		"改密时原密码不对":   {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowSignedIn, connect.CodePermissionDenied, "原密码不对"},
+		"改密时验证码不对":   {localaccount.NewError(localaccount.CodeInvalidCode, ""), flowSignedIn, connect.CodeInvalidArgument, "验证码不对或已过期"},
 		"近期认证口令不对":   {localaccount.NewError(localaccount.CodeInvalidCredentials, ""), flowReauth, connect.CodePermissionDenied, "密码不对"},
 		"设定码不对":      {localaccount.NewError(localaccount.CodeInvalidCode, ""), flowSetup, connect.CodeInvalidArgument, "登录名或设定码不对, 或设定码已过期"},
 		"链接失效":       {localaccount.NewError(localaccount.CodeInvalidCode, ""), flowRecoveryLink, connect.CodeInvalidArgument, "链接已经失效, 请重新申请"},

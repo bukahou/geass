@@ -17,6 +17,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AuthType.
+const (
+	Federated AuthType = "federated"
+	Password  AuthType = "password"
+)
+
+// Valid indicates whether the value is a known member of the AuthType enum.
+func (e AuthType) Valid() bool {
+	switch e {
+	case Federated:
+		return true
+	case Password:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountRules 注册、设密码要守的规则
 type AccountRules struct {
 	// Code 邮箱验证码
@@ -39,8 +57,13 @@ type AuthResult struct {
 	User AuthUser `json:"user"`
 }
 
+// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
+type AuthType string
+
 // AuthUser 用户信息 (登录/注册返回)
 type AuthUser struct {
+	// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
+	AuthType      *AuthType  `json:"authType,omitempty"`
 	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time `json:"createdAt,omitempty"`
 	Email         *string    `json:"email,omitempty"`

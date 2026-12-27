@@ -25,6 +25,7 @@ func NewLetterSender(next localaccount.MessageSender, composer *letters.Composer
 
 // SendMessage 实现 localaccount.MessageSender。换不上时照样寄 (内核自带的文字): 收不到码比样子不好看严重得多。
 func (s *LetterSender) SendMessage(ctx context.Context, m messages.Message) error {
+	m = letters.Actual(ctx, m)
 	composed, err := s.composer.Compose(m)
 	if err != nil {
 		slog.WarnContext(ctx, "信没换上本站的版式, 用内核自带的文字寄", "event", "mail.compose_failed", "kind", kindOf(m), "locale", m.Locale, "err", err)

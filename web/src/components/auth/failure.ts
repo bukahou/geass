@@ -11,7 +11,7 @@ import { ApiError } from "@/api/core/error";
 import type { PasswordProblem } from "@/api/v2/generated/model";
 
 /** 表单里的一格; 值就是那一格输入框的 name */
-export type FieldName = "identifier" | "username" | "email" | "code" | "currentPassword" | "password" | "name";
+export type FieldName = "identifier" | "username" | "email" | "code" | "password" | "name";
 
 /** 出错的是哪一件事: 同一个码在不同的事上说法不同 */
 export type AccountFlow = "signIn" | "register" | "recovery" | "setup" | "changePassword" | "changeEmail" | "reauth" | "createAccount";
@@ -69,7 +69,6 @@ const BY_FLOW: Partial<Record<AccountFlow, Record<string, Rule>>> = {
   register: { method_not_allowed: { text: "registration_closed" } },
   // 设定码不对时分不出是登录名还是码不对, 所以不说在某一格下面
   setup: { invalid_code: { text: "invalid_setup_code" } },
-  changePassword: { invalid_credentials: { text: "wrong_current_password", field: "currentPassword" } },
   reauth: { invalid_credentials: { text: "wrong_password", field: "password" } },
 };
 
