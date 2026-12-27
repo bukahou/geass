@@ -22,13 +22,14 @@ import { fetchProfileWithToken } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
 import { safeNext } from "@/components/shell/safeNext";
-import { failureReasonOf } from "./failureReason";
+import { failureReasonOf, type FailureReason } from "./failureReason";
 
 export default function OIDCCallbackPage() {
   const t = useTranslations("auth.callback");
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
-  const [error, setError] = useState<string | null>(null);
+  // ⚠️ 存原因码, 渲染时再取文案: 界面语言在首次渲染之后才切过来, 这时就取好的文案会停在默认语言上
+  const [failure, setFailure] = useState<{ reason: FailureReason | "unknown" | "profile" } | { message: string } | null>(null);
   // ⚠️ React StrictMode 在开发环境把 effect 跑两次; 第二次时 hash 已被清空会误判失败
   const handled = useRef(false);
 
@@ -39,7 +40,7 @@ export default function OIDCCallbackPage() {
     const errCode = new URLSearchParams(window.location.search).get("oidc_error");
     if (errCode) {
       // ⚠️ 停在这一页, 不自动跳走: 发起方可能是 App 的登录窗口, 它要靠用户自己关掉
-      setError(t(`errors.${failureReasonOf(errCode)}`));
+      setFailure({ reason: failureReasonOf(errCode) });
       return;
     }
 
@@ -47,7 +48,7 @@ export default function OIDCCallbackPage() {
     const accessToken = frag.get("access_token");
     const refreshToken = frag.get("refresh_token");
     if (!accessToken || !refreshToken) {
-      setError(t("errors.unknown"));
+      setFailure({ reason: "unknown" });
       return;
     }
     const next = safeNext(frag.get("next"));
@@ -62,19 +63,20 @@ export default function OIDCCallbackPage() {
         login(user, accessToken, refreshToken);
         router.replace(next);
       } catch (e) {
-        setError(toUserMessage(e, t("errors.profile")));
+        const message = toUserMessage(e, "");
+        setFailure(message ? { message } : { reason: "profile" });
       }
     })();
-  }, [login, router, t]);
+  }, [login, router]);
 
   // ⭐ 与登录页同一个整屏版式; 回调页在外壳之外 (AppShell 的 BARE_PATHS), 所以不抵消主区留白
   return (
     <GateWall standalone>
       <Logo />
-      {error ? (
+      {failure ? (
         <>
           <h1>{t("failedTitle")}</h1>
-          <p>{error}</p>
+          <p>{"reason" in failure ? t(`errors.${failure.reason}`) : failure.message}</p>
           <div className={g.acts}>
             <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace("/login")}>
               {t("backToLogin")}
