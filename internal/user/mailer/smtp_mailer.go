@@ -3,7 +3,6 @@ package mailer
 import (
 	"context"
 	"crypto/tls"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -39,10 +38,10 @@ func NewSMTPMailer(cfg SMTPConfig) *SMTPMailer {
 func (s *SMTPMailer) SendMessage(ctx context.Context, m messages.Message) error {
 	msg := mail.NewMsg()
 	if err := msg.From(s.cfg.From); err != nil {
-		return fmt.Errorf("设置发件人失败: %w", err)
+		return notStarted(m, "设置发件人", err)
 	}
 	if err := msg.To(m.To); err != nil {
-		return fmt.Errorf("设置收件人失败: %w", err)
+		return notStarted(m, "设置收件人", err)
 	}
 	msg.Subject(m.Subject)
 	msg.SetGenHeader(mail.HeaderContentLang, m.Locale)
@@ -65,7 +64,7 @@ func (s *SMTPMailer) SendMessage(ctx context.Context, m messages.Message) error 
 	}
 	client, err := mail.NewClient(s.cfg.Host, options...)
 	if err != nil {
-		return fmt.Errorf("初始化 SMTP 客户端失败: %w", err)
+		return notStarted(m, "装配 SMTP 客户端", err)
 	}
 	err = client.DialAndSendWithContext(ctx, msg)
 	switch {
@@ -73,9 +72,9 @@ func (s *SMTPMailer) SendMessage(ctx context.Context, m messages.Message) error 
 		return nil
 	case msg.IsDelivered():
 		// 服务器已经收下了, 只是告别时出了错: 说成没寄出的话, 人会再要一封, 后台也会记错
-		slog.WarnContext(ctx, "信寄出去了, 断开与发信服务器的连接时出错", "event", "mail.close_failed", "kind", kindOf(m), "err", err)
+		slog.WarnContext(ctx, "信寄出去了, 断开与发信服务器的连接时出错", "event", "mail.close_failed", "err", undelivered(ctx, m, err))
 		return nil
 	default:
-		return &DeliveryError{Reason: classify(ctx, err), Err: fmt.Errorf("发送邮件失败 (%s): %w", kindOf(m), err)}
+		return undelivered(ctx, m, err)
 	}
 }

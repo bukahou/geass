@@ -8,7 +8,7 @@
 //
 // 前两个由 GEASS_USER_MAILER 选 (见 cmd/user/main.go)。
 //
-// ⛔ 任何实现都不能把正文、主题、验证码与链接写进日志或错误里。
+// ⛔ 任何实现都不能把收件地址、正文、主题、验证码与链接写进日志或错误里 (没寄出的见 DeliveryError)。
 package mailer
 
 import (

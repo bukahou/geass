@@ -42,15 +42,16 @@ func TestMail_没寄出的记成哪一类(t *testing.T) {
 		trouble func()
 		failure string // 空 = 寄出了
 		says    string
+		logs    string // 日志里还说得出的
 	}{
-		{"好的", func() { e.inbox.makeTrouble("") }, "", ""},
-		{"告别时断开也算寄出", func() { e.inbox.makeTrouble(troubleQuit) }, "", ""},
-		{"被拒收", func() { e.inbox.makeTrouble(troubleRefuse) }, "refused", "发信服务器拒收"},
-		{"登录不通过", func() { e.inbox.makeTrouble(troubleAuth) }, "auth", "发信账号没通过认证"},
-		{"连上了不说话", func() { e.inbox.makeTrouble(troubleHang) }, "timeout", "等发信服务器超时"},
-		{"登录之后不说话", func() { e.inbox.makeTrouble(troubleStall) }, "timeout", "等发信服务器超时"},
-		{"登录之后断开", func() { e.inbox.makeTrouble(troubleDrop) }, "unreachable", "连不上发信服务器"},
-		{"连不上", func() { _ = e.inbox.listener.Close() }, "unreachable", "连不上发信服务器"}, // 放最后: 关掉就开不回来
+		{"好的", func() { e.inbox.makeTrouble("") }, "", "", ""},
+		{"告别时断开也算寄出", func() { e.inbox.makeTrouble(troubleQuit) }, "", "", ""},
+		{"被拒收", func() { e.inbox.makeTrouble(troubleRefuse) }, "refused", "发信服务器拒收", "reply=550"},
+		{"登录不通过", func() { e.inbox.makeTrouble(troubleAuth) }, "auth", "发信账号没通过认证", "reply=535"},
+		{"连上了不说话", func() { e.inbox.makeTrouble(troubleHang) }, "timeout", "等发信服务器超时", "net read"},
+		{"登录之后不说话", func() { e.inbox.makeTrouble(troubleStall) }, "timeout", "等发信服务器超时", "MAIL FROM"},
+		{"登录之后断开", func() { e.inbox.makeTrouble(troubleDrop) }, "unreachable", "连不上发信服务器", "MAIL FROM"},
+		{"连不上", func() { _ = e.inbox.listener.Close() }, "unreachable", "连不上发信服务器", "net dial"}, // 放最后: 关掉就开不回来
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clear()
@@ -85,13 +86,28 @@ func TestMail_没寄出的记成哪一类(t *testing.T) {
 				report.RecentFailures[0].Letter != "注册的验证码" || report.RecentFailures[0].Reason != tc.says || !report.RecentFailures[0].At.Equal(row.SentAt) {
 				t.Errorf("后台: %+v", report)
 			}
-			// 阳性对照: 发信服务器回的原文里真的有收件地址 (内核把它写进了日志), 而库里那一行没有
 			whole := strings.Join([]string{row.Kind, row.Locale, failure, report.RecentFailures[0].Letter, report.RecentFailures[0].Reason}, " ")
-			if tc.failure == "refused" && !strings.Contains(strings.Join(e.logged("verification.send_failed"), ""), email) {
-				t.Error("对照不成立: 原来的错误里没有收件地址")
-			}
 			if strings.Contains(whole, name) || strings.Contains(whole, "550") {
 				t.Errorf("带出了收件地址或原文: %s", whole)
+			}
+
+			// ⭐ 日志说得出是哪一类、哪种信、哪种语言与够排查的线索, 说不出收件地址
+			lines := e.logged("verification.send_failed")
+			if len(lines) == 0 {
+				t.Fatal("没寄出却没有日志")
+			}
+			last := lines[len(lines)-1]
+			for _, want := range []string{"reason=" + tc.failure, "letter=code:register", "locale=zh-CN", tc.logs} {
+				if !strings.Contains(last, want) {
+					t.Errorf("日志里没有 %q: %s", want, last)
+				}
+			}
+			if strings.Contains(e.logs.String(), email) {
+				t.Errorf("日志里有收件地址: %s", last)
+			}
+			// 阳性对照: 同一次失败, 原来的错误里真的有收件地址
+			if raw := e.inbox.rawFailure(email); tc.failure == "refused" && !strings.Contains(raw, email) {
+				t.Errorf("对照不成立: 原来的错误是 %s", raw)
 			}
 		})
 	}
