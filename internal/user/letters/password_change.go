@@ -9,6 +9,7 @@ import (
 // PurposePasswordChange 本站自己加的一种信: 登录着的人改密码, 往他自己的邮箱发的验证码。
 //
 // 内核没有「凭验证码改口令」, 借的是找回那一套, 发出来的信也说自己是找回; 而收信的人没有申请过找回, 也不该去点「设新密码」的按钮。
+// ⭐ 找回的信谁都能触发, 叫人「不用管」; 这一封只有登录着的人才触发得了, 本人没要过就是有别人登录着, 要说出来。
 const PurposePasswordChange messages.Purpose = "change_password"
 
 type passwordChangeKey struct{}
