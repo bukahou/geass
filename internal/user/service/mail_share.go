@@ -2,7 +2,7 @@ package service
 
 import "context"
 
-// MailShare 这封信算在哪一份全站名额里 (各份上限相同、互不相干, 理由见 identitykernel 的 mailQuota)。
+// MailShare 这封信算在哪一份全站名额里 (各份互不相干, 上限与理由见 identitykernel 的 mailQuota)。
 type MailShare string
 
 const (
