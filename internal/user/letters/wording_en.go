@@ -44,7 +44,7 @@ var english = language{
 		code(PurposePasswordChange): {
 			Subject: "Your password change code", Heading: [2]string{"Confirm", "it's you"},
 			Lead: "Enter this code in Account & security, then choose a new password.",
-			Foot: "Not you? You can ignore this email. Your password won't change.",
+			Foot: "Not you? Someone else is signed in to your account. Go to Signed-in devices, sign out any you don't recognize, then change your password.",
 		},
 		code(messages.PurposeSetupPassword): {
 			Subject: "Set your password", Heading: [2]string{"Set a password", "for your account"},
@@ -66,7 +66,7 @@ var english = language{
 		},
 		notice(messages.NoticePasswordChanged): {
 			Subject: "Your password was changed", Heading: [2]string{"Your password", "was changed"},
-			Lead:  "Your other devices were signed out. Use the new password to sign in again.",
+			Lead:  "All your devices were signed out. Use the new password to sign in again.",
 			Alert: "Wasn't you?", Button: "Reset it now",
 		},
 		notice(messages.NoticePasswordSet): {

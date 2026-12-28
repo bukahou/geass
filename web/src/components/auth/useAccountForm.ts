@@ -57,10 +57,9 @@ export function useAccountForm(flow: AccountFlow, { focusOn }: AccountFormOption
     setBusy(false);
   }
 
-  /** 表单的 onSubmit。required 按画面上的先后列, 第一个没填的会被指出来 */
-  const submit = (required: FieldName[], send: (values: FormValues) => Promise<Outcome>) => (e: FormEvent) => {
-    e.preventDefault();
-    if (running.current || !form.current) return;
+  /** 取值; 正在跑、或有没填的 (第一个会被指出来) 就是 null。required 按画面上的先后列 */
+  function filled(required: FieldName[]): FormValues | null {
+    if (running.current || !form.current) return null;
     const data = new FormData(form.current);
     const read = (field: FieldName) => String(data.get(field) ?? "");
     const values: FormValues = {
@@ -72,8 +71,23 @@ export function useAccountForm(flow: AccountFlow, { focusOn }: AccountFormOption
       password: read("password"), // 前后的空格也是密码的一部分
     };
     const missing = required.find((field) => !values[field]);
-    if (missing) return setFailure(emptyField(missing));
-    void run(() => send(values));
+    if (missing) setFailure(emptyField(missing));
+    return missing ? null : values;
+  }
+
+  /** 表单的 onSubmit */
+  const submit = (required: FieldName[], send: (values: FormValues) => Promise<Outcome>) => (e: FormEvent) => {
+    e.preventDefault();
+    const values = filled(required);
+    if (values) void run(() => send(values));
+  };
+
+  /** 不问后端、直接往下走的按钮: 该填的填了才走, 原来的提示收起来 */
+  const proceed = (required: FieldName[], next: (values: FormValues) => void) => () => {
+    const values = filled(required);
+    if (!values) return;
+    setFailure(null);
+    next(values);
   };
 
   const lines = failure?.lines.map((line) => t(line.key, line.values)) ?? [];
@@ -83,6 +97,7 @@ export function useAccountForm(flow: AccountFlow, { focusOn }: AccountFormOption
     failure,
     run,
     submit,
+    proceed,
     /** 直接说哪里不对 (不用问后端就知道的) */
     fail: setFailure,
     /** 说在某一格下面的 */

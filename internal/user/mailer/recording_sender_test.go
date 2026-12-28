@@ -38,7 +38,7 @@ func TestRecordingSender(t *testing.T) {
 	}{
 		"寄出":        {nil, nil, ""},
 		"寄出, 没记成":   {nil, errors.New("库连不上"), ""},
-		"超时":        {fmt.Errorf("外面还包着一层: %w", &DeliveryError{Reason: FailureTimeout, Err: errors.New("to someone@example.test")}), nil, "timeout"},
+		"超时":        {fmt.Errorf("外面还包着一层: %w", &DeliveryError{Reason: FailureTimeout}), nil, "timeout"},
 		"没说原因, 没记成": {errors.New("初始化失败"), errors.New("库连不上"), "other"},
 	} {
 		log := &memoryLog{err: tc.record}

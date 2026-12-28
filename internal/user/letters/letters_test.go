@@ -164,7 +164,7 @@ func TestCompose_该带的都带上(t *testing.T) {
 		{messages.Message{Purpose: messages.PurposeRegister}, []string{"482913", "10 分钟内有效"}, ""},
 		{messages.Message{Purpose: messages.PurposeRecoverPassword}, []string{"482913", "10 分钟内有效", "24 小时内有效"}, site + "/recovery#token=" + linkSecret},
 		{messages.Message{Purpose: messages.PurposeChangeEmail}, []string{"482913", "10 分钟内有效"}, ""},
-		{messages.Message{Purpose: PurposePasswordChange}, []string{"482913", "10 分钟内有效", "不是你在改？"}, ""},
+		{messages.Message{Purpose: PurposePasswordChange}, []string{"482913", "10 分钟内有效", "说明有人登录着你的账号"}, ""},
 		{messages.Message{Purpose: messages.PurposeSetupPassword}, []string{"mika", "24 小时内有效"}, site + "/setup"},
 		{messages.Message{Notice: messages.NoticeExistingAccount}, []string{"忘了密码"}, site + "/login"},
 		{messages.Message{Notice: messages.NoticeEmailChanged}, []string{"new@example.test"}, ""},
@@ -192,6 +192,49 @@ func TestCompose_该带的都带上(t *testing.T) {
 		for _, secret := range []string{"482913", linkSecret, setupCode[:5]} {
 			if strings.Contains(got.Subject, secret) {
 				t.Errorf("%s: 标题里有码或链接: %s", nameOf(tc.kind), got.Subject)
+			}
+		}
+	}
+}
+
+// ⭐ 三种语言说的是同一件事, 两份正文都查。改密码的码只有登录着的人才要得到: 本人没要过就说明有人登录着, ⛔ 不能叫人不用管;
+// 改好之后连这一台也退出, 不说「其他设备」。
+func TestCompose_改密码的两封信说实情(t *testing.T) {
+	code, done := messages.Message{Purpose: PurposePasswordChange}, messages.Message{Notice: messages.NoticePasswordChanged}
+	for _, tc := range []struct {
+		kind      messages.Message
+		locale    string
+		want, not string
+	}{
+		{code, "zh-CN", "不是你在改？说明有人登录着你的账号。去「登录设备」退出不认识的，再改一次密码。", "不用管"},
+		{code, "ja", "お心当たりがない場合、ほかの人があなたのアカウントにログインしています。「ログイン中の端末」で心当たりのない端末をログアウトし、パスワードを変更してください。", "無視"},
+		{code, "en", "Not you? Someone else is signed in to your account. Go to Signed-in devices, sign out any you don't recognize, then change your password.", "ignore"},
+		{done, "zh-CN", "所有设备都已退出登录，要用新密码重新登录。", "其他设备"},
+		{done, "ja", "すべての端末からログアウトしました。新しいパスワードでログインし直してください。", "ほかの端末"},
+		{done, "en", "All your devices were signed out. Use the new password to sign in again.", "other devices"},
+	} {
+		got := compose(t, Options{SiteURL: site}, rendered(t, tc.kind, tc.locale))
+		for part, body := range map[string]string{"纯文本": got.Text, "HTML": visible(got.HTML)} {
+			if !strings.Contains(body, tc.want) || strings.Contains(body, tc.not) {
+				t.Errorf("%s %s 的%s: 该有 %q, 不该有 %q\n%s", tc.locale, nameOf(tc.kind), part, tc.want, tc.not, body)
+			}
+		}
+	}
+}
+
+// 日文的「不是你做的？」与后面的按钮、或「请联系管理员」连起来是一句话。
+func TestCompose_日文的不是你做的连成一句(t *testing.T) {
+	for _, n := range []messages.Notice{messages.NoticePasswordChanged, messages.NoticePasswordSet, messages.NoticeRecoveryCompleted} {
+		m := rendered(t, messages.Message{Notice: n}, "ja")
+		for options, want := range map[Options]string{
+			{SiteURL: site}:                "お心当たりがない場合は、すぐに再設定する",
+			{Contact: "help@example.test"}: "お心当たりがない場合は、すぐに管理者（help@example.test）にご連絡ください。",
+		} {
+			got := compose(t, options, m)
+			for part, body := range map[string]string{"纯文本": got.Text, "HTML": visible(got.HTML)} {
+				if joined := strings.Join(strings.Fields(body), ""); !strings.Contains(joined, want) || strings.Contains(joined, "ありませんか") {
+					t.Errorf("%s 的%s: 没有 %q\n%s", n, part, want, body)
+				}
 			}
 		}
 	}

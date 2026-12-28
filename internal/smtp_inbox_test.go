@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	gomail "github.com/wneessen/go-mail"
+
 	"github.com/bukahou/geass/internal/user/mailer"
 )
 
@@ -131,6 +133,25 @@ func (s *smtpInbox) mailer() *mailer.SMTPMailer {
 	return mailer.NewSMTPMailer(mailer.SMTPConfig{
 		Host: host, Port: n, Username: "sender", Password: "smtp-password-for-tests", From: "Geass <noreply@example.test>", TLS: s.client, Timeout: time.Second,
 	})
+}
+
+// rawFailure 不经过 SMTPMailer, 直接往这里寄一封, 发信库交回来的错误原文。
+func (s *smtpInbox) rawFailure(to string) string {
+	s.t.Helper()
+	msg := gomail.NewMsg()
+	if err := errors.Join(msg.From("noreply@example.test"), msg.To(to)); err != nil {
+		s.t.Fatal(err)
+	}
+	address := s.listener.Addr().(*net.TCPAddr)
+	client, err := gomail.NewClient(address.IP.String(), gomail.WithPort(address.Port), gomail.WithTLSConfig(s.client), gomail.WithTimeout(time.Second),
+		gomail.WithSMTPAuth(gomail.SMTPAuthPlain), gomail.WithUsername("sender"), gomail.WithPassword("smtp-password-for-tests"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := client.DialAndSend(msg); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 func (s *smtpInbox) serve(conn net.Conn) {

@@ -11,6 +11,7 @@ import { Key } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { changePassword, sendPasswordChangeCode } from "@/api/auth";
 import { ResendHint } from "@/components/auth/ResendHint";
+import { SendCodeFailure } from "@/components/auth/SendCodeFailure";
 import { emailCodeProblem, readEmailCode } from "@/components/auth/emailCode";
 import { gateStyles } from "@/components/auth/GateWall";
 import { useAccountForm } from "@/components/auth/useAccountForm";
@@ -61,7 +62,7 @@ function PasswordForm({ username, address, onCancel }: { username: string; addre
   const auth = useTranslations("auth");
   const locale = useLocale() as Locale;
   const rules = useAccountRules();
-  const { form, submit, run, fail, busy, failure, alert, errorsOf } = useAccountForm("changePassword");
+  const { form, submit, proceed, run, fail, busy, failure, alert, errorsOf } = useAccountForm("changePassword");
   const { left, send } = useResendWait();
   const [sent, setSent] = useState(false);
 
@@ -86,7 +87,6 @@ function PasswordForm({ username, address, onCancel }: { username: string; addre
     return true;
   });
 
-  const failed = alert && <Notice title={alert} />;
   const cancel = (
     <Button size="sm" onClick={onCancel} disabled={busy}>
       {t("cancel")}
@@ -95,7 +95,7 @@ function PasswordForm({ username, address, onCancel }: { username: string; addre
   if (!sent)
     return (
       <form key="send" ref={form} className={gateStyles.fields} onSubmit={sendCode} noValidate>
-        {failed}
+        <SendCodeFailure alert={alert} failure={failure} onHaveCode={proceed([], () => setSent(true))} />
         <span className={s.lead}>{t.rich("password.send", { email: address, b: (words) => <b>{words}</b> })}</span>
         <div className={s.buttons}>
           <Button size="sm" variant="pri" type="submit" disabled={busy}>
@@ -108,7 +108,7 @@ function PasswordForm({ username, address, onCancel }: { username: string; addre
   const rule = rules && auth("tips.password", { min: rules.password.minLength });
   return (
     <form key="code" ref={form} className={gateStyles.fields} onSubmit={change} noValidate>
-      {failed}
+      {alert && <Notice title={alert} />}
       {/* 密码管理器靠它知道这个密码是哪个账号的 */}
       <input type="text" autoComplete="username" value={username} readOnly hidden />
       <span className={s.lead}>{auth.rich("register.sentTo", { email: address, b: (words) => <b>{words}</b> })}</span>

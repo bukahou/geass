@@ -22,10 +22,15 @@ const writtenElsewhere = (state: Record<string, unknown>) => stored.set(AUTH_STO
 async function openTab() {
   vi.resetModules();
   const heard: ((e: { key: string | null }) => void)[] = [];
-  vi.stubGlobal("window", { addEventListener: (type: string, fn: (e: { key: string | null }) => void) => type === "storage" && heard.push(fn), location: {} });
+  const shown: ((e: { persisted: boolean }) => void)[] = [];
+  const listeners: Record<string, unknown[]> = { storage: heard, pageshow: shown };
+  vi.stubGlobal("window", { addEventListener: (type: string, fn: unknown) => listeners[type]?.push(fn), location: {} });
   const { useAuthStore } = await import("./authStore");
   /** 浏览器告诉这一页: 别的标签页动了存储 */
-  return { state: () => useAuthStore.getState(), hear: (key: string | null = AUTH_STORAGE_KEY) => heard.forEach((fn) => fn({ key })) };
+  return { state: () => useAuthStore.getState(), hear: (key: string | null = AUTH_STORAGE_KEY) => heard.forEach((fn) => fn({ key })), /** 后退回来: 整页从缓存里恢复 (persisted), 或重新打开 */ show: async (persisted: boolean) => {
+      shown.forEach((fn) => fn({ persisted }));
+      await new Promise((resolve) => setTimeout(resolve));
+    } };
 }
 
 beforeEach(() => {
@@ -107,6 +112,22 @@ describe("几个标签页共用一份登录态", () => {
     writtenElsewhere({ ...saved(), token: "a2" });
     tab.hear("geass-theme");
     expect(tab.state().token).toBe("a");
+  });
+});
+
+describe("后退回来时整页从缓存里恢复", () => {
+  it("离开的时候登录了: 恢复之后是登录着的; 退出了: 恢复之后也退出。只读不写", async () => {
+    const tab = await openTab();
+    writtenElsewhere({ user: user(), token: "a", refreshToken: "r", isAuthenticated: true });
+    // 不在事件处理的途中读: Next 的路由也在这个事件里恢复, 那时发起的跳转会被它丢掉
+    const settled = tab.show(true);
+    expect(tab.state().isAuthenticated).toBe(false);
+    await settled;
+    expect(tab.state()).toMatchObject({ isAuthenticated: true, token: "a", user: { id: "u1" } });
+    stored.delete(AUTH_STORAGE_KEY);
+    await tab.show(true);
+    expect(tab.state()).toMatchObject({ isAuthenticated: false, user: null, token: null, refreshToken: null });
+    expect(writes).not.toHaveBeenCalled();
   });
 });
 

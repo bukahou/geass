@@ -43,7 +43,7 @@ var japanese = language{
 		code(PurposePasswordChange): {
 			Subject: "パスワード変更の確認コード", Heading: [2]string{"ご本人の", "確認です"},
 			Lead: "「アカウントとセキュリティ」でこの確認コードを入力し、新しいパスワードを決めてください。",
-			Foot: "お心当たりがなければ、このメールは無視してください。パスワードは変わりません。",
+			Foot: "お心当たりがない場合、ほかの人があなたのアカウントにログインしています。「ログイン中の端末」で心当たりのない端末をログアウトし、パスワードを変更してください。",
 		},
 		code(messages.PurposeSetupPassword): {
 			Subject: "パスワードを設定してください", Heading: [2]string{"アカウントの", "パスワードを設定"},
@@ -65,18 +65,18 @@ var japanese = language{
 		},
 		notice(messages.NoticePasswordChanged): {
 			Subject: "パスワードが変更されました", Heading: [2]string{"パスワードを", "変更しました"},
-			Lead:  "ほかの端末はすべてログアウトしました。新しいパスワードでログインし直してください。",
-			Alert: "お心当たりがありませんか？", Button: "すぐに再設定する",
+			Lead:  "すべての端末からログアウトしました。新しいパスワードでログインし直してください。",
+			Alert: "お心当たりがない場合は、", Button: "すぐに再設定する",
 		},
 		notice(messages.NoticePasswordSet): {
 			Subject: "パスワードが設定されました", Heading: [2]string{"パスワードを", "設定しました"},
 			Lead:  "これからはログイン名とこのパスワードでログインできます。",
-			Alert: "お心当たりがありませんか？", Button: "すぐに再設定する",
+			Alert: "お心当たりがない場合は、", Button: "すぐに再設定する",
 		},
 		notice(messages.NoticeRecoveryCompleted): {
 			Subject: "パスワードが再設定されました", Heading: [2]string{"新しいパスワードに", "なりました"},
 			Lead:  "「パスワードを忘れた」から再設定されました。それまでログインしていた端末はすべてログアウトしました。",
-			Alert: "お心当たりがありませんか？", Button: "すぐに再設定する",
+			Alert: "お心当たりがない場合は、", Button: "すぐに再設定する",
 		},
 		notice(messages.NoticeSetupIssued): {
 			Subject: "管理者がパスワードの再設定を始めました", Heading: [2]string{"パスワードの再設定が", "始まりました"},

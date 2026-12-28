@@ -43,7 +43,7 @@ var chinese = language{
 		code(PurposePasswordChange): {
 			Subject: "改密码验证码", Heading: [2]string{"确认一下", "是你本人"},
 			Lead: "在「账号与安全」里填上这个验证码，再设一个新密码。",
-			Foot: "不是你在改？不用管这封信，密码不会变。",
+			Foot: "不是你在改？说明有人登录着你的账号。去「登录设备」退出不认识的，再改一次密码。",
 		},
 		code(messages.PurposeSetupPassword): {
 			Subject: "给你的账号设密码", Heading: [2]string{"给你的账号", "设一个密码"},
@@ -65,7 +65,7 @@ var chinese = language{
 		},
 		notice(messages.NoticePasswordChanged): {
 			Subject: "密码已修改", Heading: [2]string{"密码", "已经改了"},
-			Lead:  "其他设备都已退出登录，要用新密码重新登录。",
+			Lead:  "所有设备都已退出登录，要用新密码重新登录。",
 			Alert: "不是你改的？", Button: "马上重设密码",
 		},
 		notice(messages.NoticePasswordSet): {

@@ -103,7 +103,9 @@
       "register": "注册新账号",
       "lockedHint": "常用的浏览器不受影响。急的话可以找回密码。",
       "passwordChanged": "密码改好了，请用新密码登录",
-      "passwordBreached": "这个密码在别处泄露过，建议登录后换一个。"
+      "passwordBreached": "这个密码在别处泄露过，建议登录后换一个。",
+      "ended": "登录已失效",
+      "endedHint": "如果刚才改过密码，请用新密码登录。"
     },
     "fields": {
       "identifier": "用户名或邮箱",
@@ -129,7 +131,8 @@
       "seconds": "没收到？看看垃圾邮件，或 {seconds} 秒后重新发。",
       "minutes": "没收到？看看垃圾邮件，或 {minutes} 分钟后重新发。",
       "ready": "没收到？看看垃圾邮件，或<again>重新发</again>。",
-      "sent": "又发了一封"
+      "sent": "又发了一封",
+      "haveCode": "已经收到验证码了？<go>直接去填</go>。"
     },
     "register": {
       "title": "注册",

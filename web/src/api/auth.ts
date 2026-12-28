@@ -12,7 +12,9 @@ import * as authApi from "@/api/v2/generated/auth/auth";
 import * as meApi from "@/api/v2/generated/me/me";
 import type { AuthUser, ChangePasswordInput, ConfirmEmailChangeInput, EmailChangeResult, ForgotPasswordInput, LoginInput, PasswordSetResult, ReauthInput, RegisterInput, ResetPasswordInput, SendRegisterCodeInput, SetupPasswordInput, StartEmailChangeInput } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
+import { ApiError } from "@/api/core/error";
 import { withCrossTabLock } from "@/api/core/renewal";
+import { awaitPasswordChange, forgetPasswordChange } from "@/api/core/unansweredPasswordChange";
 import type { Locale } from "@/i18n/config";
 
 /** 信与通知用页面现在的语言, 不用浏览器的 */
@@ -53,7 +55,25 @@ export const sendEmailChangeCode = (input: StartEmailChangeInput, locale: Locale
 const endingLogin = <T, R>(send: (options: AxiosRequestConfig) => Promise<T>, locale: Locale, settle: (result: T) => R): Promise<R> =>
   withCrossTabLock(async () => settle(await send({ ...accountRequest(locale), holdsRenewalLock: true })));
 
-export const changePassword = <R>(input: ChangePasswordInput, locale: Locale, settle: (result: PasswordSetResult) => R) => endingLogin((options) => meApi.changeMyPassword(input, options), locale, settle);
+/** 改没改成说得清: 4xx 是没改; 401 只说明登录失效, 5xx 与没有回答的都可能已经改好 */
+const knownUnchanged = (error: unknown) => error instanceof ApiError && error.status !== undefined && error.status < 500 && error.status !== 401;
+
+export const changePassword = <R>(input: ChangePasswordInput, locale: Locale, settle: (result: PasswordSetResult) => R) =>
+  endingLogin(
+    async (options) => {
+      awaitPasswordChange();
+      try {
+        const result = await meApi.changeMyPassword(input, options);
+        forgetPasswordChange();
+        return result;
+      } catch (error) {
+        if (knownUnchanged(error)) forgetPasswordChange();
+        throw error;
+      }
+    },
+    locale,
+    settle,
+  );
 export const confirmEmailChange = <R>(input: ConfirmEmailChangeInput, locale: Locale, settle: (result: EmailChangeResult) => R) => endingLogin((options) => meApi.confirmMyEmailChange(input, options), locale, settle);
 
 /**

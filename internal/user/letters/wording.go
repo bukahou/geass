@@ -18,7 +18,7 @@ type wording struct {
 	WithoutButton string
 	// More 按钮下面的次要链接
 	More string
-	// Alert 「不是你做的？」, 后面接找回的按钮
+	// Alert 「不是你做的？」, 后面接找回的按钮, 或「请马上联系管理员」那一句
 	Alert string
 	Foot  string
 }
