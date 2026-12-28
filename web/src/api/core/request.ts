@@ -9,6 +9,7 @@ import { apiErrorOf } from "./error";
 import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
 import { hasStoredLogin, renewAccessToken, storedToken } from "./renewal";
+import { unansweredPasswordChange } from "./unansweredPasswordChange";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -127,7 +128,8 @@ function handleTokenExpired(message: string) {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     clearAccountStorage();
     console.warn("[Auth]", message || "Session expired");
-    window.location.href = "/";
+    // 刚改过密码而没等到回答的, 回到那一页: 没登录进不去, 外壳带去登录页, 那里说清楚
+    window.location.href = unansweredPasswordChange() ?? "/";
   }
 
   setTimeout(() => {

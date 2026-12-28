@@ -21,8 +21,9 @@ import { GatePage, PanelFoot, PanelHead } from "./GatePage";
 import { gateStyles as s } from "./GateWall";
 import { PasswordDonePanel } from "./PasswordDonePanel";
 import { ResendHint } from "./ResendHint";
+import { SendCodeFailure } from "./SendCodeFailure";
 import { emailCodeProblem, readEmailCode } from "./emailCode";
-import { explainFailure } from "./failure";
+import { explainFailure, type AccountFailure } from "./failure";
 import { takeRecoveryToken } from "./recoveryLink";
 import { useAccountForm } from "./useAccountForm";
 import { useAccountRules } from "./useAccountRules";
@@ -31,12 +32,14 @@ import { useResendWait } from "./useResendWait";
 
 type Step = "email" | "code" | "link" | "deadLink";
 
+const NOT_AN_EMAIL: AccountFailure = { field: "email", lines: [{ key: "failures.invalid_email" }] };
+
 export function RecoveryView() {
   const t = useTranslations("auth");
   const locale = useLocale() as Locale;
   const next = safeNext(useSearchParams().get("next"));
   const rules = useAccountRules();
-  const { form, submit, run, fail, busy, failure, alert, errorsOf } = useAccountForm("recovery");
+  const { form, submit, proceed, run, fail, busy, failure, alert, errorsOf } = useAccountForm("recovery");
   const { left, send } = useResendWait();
   const { outcome, finish } = usePasswordDone(next);
   const [step, setStep] = useState<Step>("email");
@@ -64,12 +67,16 @@ export function RecoveryView() {
     return () => window.removeEventListener("hashchange", take);
   }, []);
 
-  const sendMail = submit(["email"], async ({ email: typed }) => {
-    // 不是邮箱的 (多半填成了用户名) 后端不会说, 照样回「受理了」
-    if (!typed.includes("@")) return fail({ field: "email", lines: [{ key: "failures.invalid_email" }] });
-    await send(() => sendRecoveryMail({ email: typed }, locale), typed === email);
+  const toCode = (typed: string) => {
     setEmail(typed);
     setStep("code");
+  };
+
+  const sendMail = submit(["email"], async ({ email: typed }) => {
+    // 不是邮箱的 (多半填成了用户名) 后端不会说, 照样回「受理了」
+    if (!typed.includes("@")) return fail(NOT_AN_EMAIL);
+    await send(() => sendRecoveryMail({ email: typed }, locale), typed === email);
+    toCode(typed);
   });
 
   const resend = () =>
@@ -163,7 +170,7 @@ export function RecoveryView() {
         <>
           <PanelHead title={t("recovery.emailTitle")}>{t("recovery.googleNote")}</PanelHead>
           <form key="email" ref={form} className={s.fields} onSubmit={sendMail} noValidate>
-            {failed}
+            <SendCodeFailure alert={alert} failure={failure} onHaveCode={proceed(["email"], ({ email: typed }) => (typed.includes("@") ? toCode(typed) : fail(NOT_AN_EMAIL)))} />
             <TextField name="email" type="email" label={t("fields.email")} autoComplete="email" defaultValue={email} errors={errorsOf("email")} autoFocus={returned} />
             <Button type="submit" size="lg" block variant="pri" disabled={busy}>
               {t("recovery.send")}

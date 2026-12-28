@@ -10,6 +10,7 @@
 import { registerRenewed } from "@/api/core/renewal";
 import { clearAccountStorage } from "@/api/core/accountStorage";
 import { AUTH_STORAGE_KEY } from "@/api/core/authStorageKey";
+import { forgetPasswordChange } from "@/api/core/unansweredPasswordChange";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AuthUser } from "@/api/v2/generated/model";
@@ -55,11 +56,15 @@ export const useAuthStore = create<AuthState>()(
 
       // 登录
       // ⭐ 登录多久有效只由服务器定 (每次续期顺延), ⛔ 网页不自己记期限、不自己到点登出
-      login: (user, token, refreshToken) => set({ user, token, refreshToken, isAuthenticated: true, isLoading: false, passwordChanged: null }),
+      login: (user, token, refreshToken) => {
+        forgetPasswordChange();
+        set({ user, token, refreshToken, isAuthenticated: true, isLoading: false, passwordChanged: null });
+      },
 
       // 登出
       logout: (passwordChanged) => {
         clearAccountStorage();
+        forgetPasswordChange();
         set({ ...SIGNED_OUT, isLoading: false, passwordChanged: passwordChanged ?? null });
       },
 
@@ -125,5 +130,10 @@ registerRenewed(adoptStored);
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
     if (e.key === AUTH_STORAGE_KEY || e.key === null) adoptStored();
+  });
+  // 后退 (前进) 回来时浏览器可能把整页从缓存里恢复, 内存还是离开时的样子, 而这期间也许登录了、退出了。
+  // ⚠️ 等这个事件处理完再读: Next 的路由也在这个事件里恢复自己, 会丢掉在它之前发起的跳转 (该去登录页、该离开登录页的就停在原地)
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) setTimeout(adoptStored);
   });
 }

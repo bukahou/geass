@@ -42,7 +42,7 @@ type DeliveryError struct {
 	Reply int
 	// Letter 哪种信, Locale 用的哪种语言
 	Letter, Locale string
-	// Step 停在哪一步; 空 = 还没开始投递
+	// Step 停在哪一步; 空 = 连接或登录那一段, 看 Reply 与 Clues
 	Step string
 	// Clues 错误的类型、断在哪个网络操作、系统给的说法。服务器回答了代码的就不用它
 	Clues []string

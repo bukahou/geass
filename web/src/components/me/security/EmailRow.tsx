@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { confirmEmailChange, sendEmailChangeCode } from "@/api/auth";
 import type { MySignIn } from "@/api/v2/generated/model";
 import { ResendHint } from "@/components/auth/ResendHint";
+import { SendCodeFailure } from "@/components/auth/SendCodeFailure";
 import { emailCodeProblem, readEmailCode } from "@/components/auth/emailCode";
 import { gateStyles } from "@/components/auth/GateWall";
 import { useAccountForm } from "@/components/auth/useAccountForm";
@@ -122,7 +123,7 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
   const auth = useTranslations("auth");
   const locale = useLocale() as Locale;
   const rules = useAccountRules();
-  const { form, submit, run, fail, busy, alert, errorsOf } = useAccountForm("changeEmail");
+  const { form, submit, proceed, run, fail, busy, failure, alert, errorsOf } = useAccountForm("changeEmail");
   const { left, send } = useResendWait();
   // 码发到了哪里; 还没发过是空的 (⛔ 不能先填成账号上那个地址: 那会被当成「刚往它发过」, 太频繁时直接去填一个没发出去的码)
   const [address, setAddress] = useState("");
@@ -130,10 +131,14 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
   // 填的就是账号上那个地址: 是验证它, 不是换
   const verifying = address !== "" && address === unverified;
 
-  const sendCode = submit(["email"], async ({ email: typed }) => {
-    if (!(await guard(() => send(() => sendEmailChangeCode({ email: typed }, locale), typed === address)))) return;
+  const toCode = (typed: string) => {
     setAddress(typed);
     setStep("code");
+  };
+
+  const sendCode = submit(["email"], async ({ email: typed }) => {
+    if (!(await guard(() => send(() => sendEmailChangeCode({ email: typed }, locale), typed === address)))) return;
+    toCode(typed);
   });
   const resend = () =>
     run(async () => {
@@ -154,7 +159,6 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
     if (confirmed) await onDone(changed);
   });
 
-  const failed = alert && <Notice title={alert} />;
   const cancel = (
     <Button size="sm" onClick={onCancel} disabled={busy}>
       {t("cancel")}
@@ -163,7 +167,7 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
   if (step === "address")
     return (
       <form key="address" ref={form} className={gateStyles.fields} onSubmit={sendCode} noValidate>
-        {failed}
+        <SendCodeFailure alert={alert} failure={failure} onHaveCode={proceed(["email"], ({ email: typed }) => toCode(typed))} />
         <TextField name="email" type="email" label={unverified ? auth("fields.email") : t("email.new")} autoComplete="email" defaultValue={address || unverified} errors={errorsOf("email")} tip={t(unverified ? "email.verifyTip" : "email.tip")} autoFocus />
         <div className={s.buttons}>
           <Button size="sm" variant="pri" type="submit" disabled={busy}>
@@ -175,7 +179,7 @@ function EmailForm({ unverified, guard, onCancel, onDone }: EmailFormProps) {
     );
   return (
     <form key="code" ref={form} className={gateStyles.fields} onSubmit={confirm} noValidate>
-      {failed}
+      {alert && <Notice title={alert} />}
       <div className={gateStyles.sent}>
         <span>{auth.rich("register.sentTo", { email: address, b: (words) => <b>{words}</b> })}</span>
         <TextLink

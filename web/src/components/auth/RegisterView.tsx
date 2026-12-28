@@ -21,6 +21,7 @@ import { GatePage, PanelFoot, PanelHead } from "./GatePage";
 import { gateStyles as s } from "./GateWall";
 import { PasswordDonePanel } from "./PasswordDonePanel";
 import { ResendHint } from "./ResendHint";
+import { SendCodeFailure } from "./SendCodeFailure";
 import { emailCodeProblem, readEmailCode } from "./emailCode";
 import { explainFailure } from "./failure";
 import { useAccountForm } from "./useAccountForm";
@@ -34,7 +35,7 @@ export function RegisterView() {
   const locale = useLocale() as Locale;
   const next = safeNext(useSearchParams().get("next"));
   const rules = useAccountRules();
-  const { form, submit, run, fail, busy, failure, alert, errorsOf } = useAccountForm("register");
+  const { form, submit, proceed, run, fail, busy, failure, alert, errorsOf } = useAccountForm("register");
   const { left, send } = useResendWait();
   const { outcome, finish } = usePasswordDone(next);
   const leaving = useLeaveSignedIn(next, busy || outcome !== null);
@@ -46,10 +47,14 @@ export function RegisterView() {
     setStep("identity");
   };
 
-  const sendCode = submit(["username", "email"], async ({ username, email }) => {
-    await send(() => sendRegistrationCode({ username, email }, locale), email === account.email);
+  const toCode = ({ username, email }: { username: string; email: string }) => {
     setAccount({ username, email });
     setStep("code");
+  };
+
+  const sendCode = submit(["username", "email"], async ({ username, email }) => {
+    await send(() => sendRegistrationCode({ username, email }, locale), email === account.email);
+    toCode({ username, email });
   });
 
   const resend = () =>
@@ -93,8 +98,6 @@ export function RegisterView() {
       </div>,
     );
 
-  const failed = alert && <Notice title={alert} />;
-
   if (step === "identity")
     return page(
       t("register.headline"),
@@ -102,7 +105,7 @@ export function RegisterView() {
       <>
         <PanelHead title={t("register.identityTitle")}>{t("register.step", { n: 1 })}</PanelHead>
         <form key="identity" ref={form} className={s.fields} onSubmit={sendCode} noValidate>
-          {failed}
+          <SendCodeFailure alert={alert} failure={failure} onHaveCode={proceed(["username", "email"], toCode)} />
           <TextField
             name="username"
             label={t("fields.username")}
@@ -147,7 +150,7 @@ export function RegisterView() {
     <>
       <PanelHead title={t("register.codeTitle")}>{t("register.step", { n: 2 })}</PanelHead>
       <form key="code" ref={form} className={s.fields} onSubmit={complete} noValidate>
-        {failed}
+        {alert && <Notice title={alert} />}
         <div className={s.sent}>
           <span>{t.rich("register.sentTo", { email: account.email, b: (words) => <b>{words}</b> })}</span>
           <TextLink onClick={backToIdentity}>{t("register.changeEmail")}</TextLink>
