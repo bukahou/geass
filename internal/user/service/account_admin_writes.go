@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"strconv"
+	"time"
 
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/audit"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -32,15 +34,23 @@ func (s *accountAdmin) lockPair(ctx context.Context, tx *repository.AccountTx, c
 
 // GrantPermission 给一项权限; 已经有的不动、不记。
 //
+// ⭐ 给了之后对方就是管理员的 (「管理员」与包含它的「全部权限」), 动手的人要最近认证过: 不然偷到管理员登录的人,
+// 可以把自己注册的账号变成管理员, 再用那个刚登录的账号去发设定码, 发设定码前的那道认证就绕过去了。
+//
 // ⛔ 权限值必须是认识的那几个: 收下打错的值, 它永远不命中任何门禁, 而管理员以为自己给过了。
-func (s *accountAdmin) GrantPermission(ctx context.Context, caller, target binuuid.ID, perm string) error {
+func (s *accountAdmin) GrantPermission(ctx context.Context, operator Operator, target binuuid.ID, perm string) error {
 	if !permission.Known(perm) {
-		if err := s.requireAdmin(ctx, caller); err != nil {
+		if err := s.requireAdmin(ctx, operator.ID); err != nil {
 			return err
 		}
 		return ErrInvalidPermission
 	}
-	return s.changePermission(ctx, caller, target, perm, true)
+	if permission.NewSet([]string{perm}).Has(permission.UserManage) {
+		if err := s.requireRecentAdmin(ctx, operator); err != nil {
+			return err
+		}
+	}
+	return s.changePermission(ctx, operator.ID, target, perm, true)
 }
 
 // RevokePermission 收回一项权限; 本来就没有 (或账号不存在) 时成功, 不记。
@@ -134,29 +144,26 @@ func (s *accountAdmin) SetStatus(ctx context.Context, caller, target binuuid.ID,
 	// ⭐ 判据与登录、续期同一个 (CanLogin): 任何不能登录的状态都要让已有的设备退出, ⛔ 不是只在 banned 时。
 	// 本来就封着的再封一次也走到这里: 上一次可能没退干净。
 	if !to.CanLogin() {
-		// ⚠️ 失败不中断: 状态已经改了, 续期时也会按 CanLogin 拦下; 但必须留痕
-		if _, err := s.cfg.Sessions.RevokeAll(ctx, target.String()); err != nil {
-			slog.WarnContext(ctx, "封禁时吊销已有会话失败, 已有会话要到下次 refresh 才被拦下",
-				"user_id", target.String(), "status", status, "err", err)
-		}
-		s.revokeAccess(ctx, target)
+		// ⚠️ 失败不中断: 状态已经改了, 续期时也会拦下
+		s.kickOut(ctx, caller, target, "status_"+to.String())
 	}
 	return nil
 }
 
-// revokeAccess 让已经发出去的访问令牌立刻失效。返回 false = 没启用或没写进去, 那些令牌要等到期。
+// kickOut 踢掉一个人的全部会话并推进吊销纪元, 让已经发出去的访问令牌立刻失效。返回 false = 没启用吊销纪元或没做成,
+// 那些令牌要等到期。必须在改状态、改会话的事务提交之后调; 重复踢没有副作用。
 //
-// ⚠️ 用 RevokeIssuedThrough 而不是 Revoke: 令牌的签发时刻只到秒, 这一秒内签发的也要算进去。
-func (s *accountAdmin) revokeAccess(ctx context.Context, target binuuid.ID) bool {
-	if !s.revocationEnabled() {
+// ⛔ 纪元推到哪一刻由内核定, 不在这里算: 令牌的签发时刻只到秒, 同一秒里推两次要再晚一秒, 夹在中间签的才会失效。
+func (s *accountAdmin) kickOut(ctx context.Context, caller, target binuuid.ID, reason string) bool {
+	// ⭐ 脱离取消的 ctx: 状态已经改了, 管理员这时关掉页面也要踢完
+	kickCtx, cancel := context.WithTimeout(context.WithoutCancel(audit.WithActor(ctx, account.UserID(caller.String()))), 10*time.Second)
+	defer cancel()
+	if _, err := s.cfg.Kernel.RevokeSessions(kickCtx, account.UserID(target.String()), reason); err != nil {
+		slog.WarnContext(ctx, "踢掉会话或推进吊销纪元失败, 已发出的访问令牌可能要等到期才失效",
+			"event", string(audit.SessionRevocationWriteFailed), "user_id", target.String(), "reason", reason, "err", err)
 		return false
 	}
-	if err := s.cfg.Revocation.RevokeIssuedThrough(ctx, target.String(), s.now()); err != nil {
-		slog.WarnContext(ctx, "推进吊销纪元失败, 已发出的访问令牌要等到期才失效",
-			"event", string(localauth.EventRevocationWriteFailed), "user_id", target.String(), "err", err)
-		return false
-	}
-	return true
+	return s.cfg.RevokesAccess
 }
 
 // RevokeDevice 让一台设备退出: 它续不了期, 手里的访问令牌最多还能用 AccessMinutes 分钟 (与用户自己退出别的设备相同)。
@@ -166,7 +173,7 @@ func (s *accountAdmin) RevokeDevice(ctx context.Context, caller, target binuuid.
 	}
 	id := strconv.FormatInt(sessionID, 10)
 	if target == caller && id == currentSessionID {
-		return &ProtectedError{ProtectedSelf}
+		return &ProtectedError{Reason: ProtectedSelf}
 	}
 	_, err := s.cfg.Repo.RunOperation(ctx, caller, operationlog.ActionDeviceRevoke, func(tx *repository.AccountTx, batch *operationlog.Batch) error {
 		devices, err := tx.LockDevices(ctx, target)
@@ -191,7 +198,7 @@ func (s *accountAdmin) RevokeDevices(ctx context.Context, caller, target binuuid
 		return DevicesRevoked{}, err
 	}
 	if target == caller {
-		return DevicesRevoked{}, &ProtectedError{ProtectedSelf}
+		return DevicesRevoked{}, &ProtectedError{Reason: ProtectedSelf}
 	}
 	var out DevicesRevoked
 	_, err := s.cfg.Repo.RunOperation(ctx, caller, operationlog.ActionDeviceRevokeAll, func(tx *repository.AccountTx, batch *operationlog.Batch) error {
@@ -210,6 +217,6 @@ func (s *accountAdmin) RevokeDevices(ctx context.Context, caller, target binuuid
 	if err != nil {
 		return DevicesRevoked{}, err
 	}
-	out.AtOnce = s.revokeAccess(ctx, target)
+	out.AtOnce = s.kickOut(ctx, caller, target, "admin_sign_out_all")
 	return out, nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -240,6 +241,12 @@ func TestListOperations(t *testing.T) {
 		rawOperation{"11", operationlog.ActionLockoutRelease, "address", "203.0.113.9", operationlog.LockoutState{Locked: true, Failures: 12}, operationlog.LockoutState{}, "2031-03-01 20:00:00"},
 		rawOperation{"12", "someday.new", "thing", "x", nil, nil, "2031-03-01 21:00:00"},
 	)
+	insertOperations(t, db, idOne,
+		rawOperation{"14", operationlog.ActionAccountCreate, "user", idTwo.String(), nil, operationlog.AccountState{Username: "two"}, "2031-03-02 10:00:00"},
+		rawOperation{"15", operationlog.ActionSetupCodeIssue, "user", idTwo.String(), operationlog.SetupCodeState{}, operationlog.SetupCodeState{Issued: true}, "2031-03-02 11:00:00"},
+		rawOperation{"16", operationlog.ActionSetupCodeIssue, "user", idTwo.String(), operationlog.SetupCodeState{}, operationlog.SetupCodeState{Issued: true, Revoked: true}, "2031-03-02 12:00:00"},
+		rawOperation{"17", operationlog.ActionSetupCodeIssue, "user", idTwo.String(), operationlog.SetupCodeState{}, operationlog.SetupCodeState{Revoked: true}, "2031-03-02 13:00:00"},
+	)
 	insertOperations(t, db, mustID("00000000-0000-0000-0000-000000000009"), rawOperation{"13", operationlog.ActionLockoutRelease, "user", idOne.String(), operationlog.LockoutState{Locked: true, Failures: 10}, operationlog.LockoutState{}, "2031-03-01 22:00:00"})
 
 	s := NewService(NewRepository(db), cache.NewNoopCache(), false, time.Hour)
@@ -247,8 +254,8 @@ func TestListOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Total != 13 || p.PageCount != 1 || len(p.Operations) != 13 {
-		t.Fatalf("应有 13 次操作, 实际 %+v", p)
+	if p.Total != 17 || p.PageCount != 1 || len(p.Operations) != 17 {
+		t.Fatalf("应有 17 次操作, 实际 %+v", p)
 	}
 	var got []string
 	for _, op := range p.Operations {
@@ -259,6 +266,7 @@ func TestListOperations(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s[%s]%s", op.Lead, strings.Join(names, "|"), op.Tail))
 	}
 	want := []string{
+		"没能给[two]发出设定码 (出错了)", "重置了[two]的密码: 旧密码作废, 全部设备退出登录, 并发了设定码", "给[two]发了设定码", "新建了账号[two]",
 		"解开了[甲]的登录锁定", "someday.new[thing x]", "解开了[203.0.113.9]的登录锁定",
 		"让[00000000-0000-0000-0000-000000000009]的全部 3 台设备退出了登录", "让[two]的 Chrome · macOS 退出了登录", "解除了[two]的封禁", "封禁了[two]",
 		"收回了[two]的「管理员」权限", "给了[two]「私密内容」权限", "撤销了[#99]的画质标记", "把[甲作]标成了「要换源」",
@@ -269,16 +277,16 @@ func TestListOperations(t *testing.T) {
 			t.Errorf("第 %d 条: 应是 %s, 实际 %s", i, want[i], got[i])
 		}
 	}
-	if p.Operations[0].Actor != nil || p.Operations[1].Actor == nil || p.Operations[1].Actor.Name != "甲" {
+	if p.Operations[4].Actor != nil || p.Operations[5].Actor == nil || p.Operations[5].Actor.Name != "甲" {
 		t.Error("账号不在了的操作人应为空, 其余要有名字")
 	}
-	if last := p.Operations[12]; last.Subjects != 2 || !last.At.Equal(time.Date(2031, 3, 1, 10, 0, 0, 0, siteZone)) {
+	if last := p.Operations[16]; last.Subjects != 2 || !last.At.Equal(time.Date(2031, 3, 1, 10, 0, 0, 0, siteZone)) {
 		t.Errorf("批量的条数或时间不对: %+v", last)
 	}
-	if o := p.Operations[9].Samples[0]; !o.Gone || o.Work != (workRef{"anime", 99}) {
+	if o := p.Operations[13].Samples[0]; !o.Gone || o.Work != (workRef{"anime", 99}) {
 		t.Errorf("作品不在了应标出来: %+v", o)
 	}
-	for kind, n := range map[operationKind]int64{operationQuality: 2, operationWork: 2, operationAccount: 8, operationCache: 0} {
+	for kind, n := range map[operationKind]int64{operationQuality: 2, operationWork: 2, operationAccount: 12, operationCache: 0} {
 		if p, err := s.ListOperations(ctx, kind, 1); err != nil || p.Total != n || int64(len(p.Operations)) != n {
 			t.Errorf("分类 %d 应有 %d 条, 实际 %+v %v", kind, n, p.Total, err)
 		}
@@ -297,6 +305,14 @@ func TestListOperations(t *testing.T) {
 	if d, _ = s.GetOperation(ctx, mustID("00000000-0000-0000-0000-000000000001")); len(d) != 2 || d[1].Changes[1] != (OperationChange{"标签", "", "日常、治愈"}) {
 		t.Errorf("批量的详情不对: %+v", d)
 	}
+	for id, want := range map[string][]OperationChange{
+		"14": {{"用户名", "", "two"}}, "15": {{"设定码", "", "已发出, 等本人设密码"}},
+		"16": {{"设定码", "", "已发出, 等本人设密码"}, {"旧密码", "", "已作废"}}, "17": {{"设定码", "", "没有发出"}},
+	} {
+		if d, err := s.GetOperation(ctx, mustID("00000000-0000-0000-0000-0000000000"+id)); err != nil || len(d) != 1 || !slices.Equal(d[0].Changes, want) {
+			t.Errorf("%s 的改前改后不对: %+v %v", id, d, err)
+		}
+	}
 	if _, err := s.GetOperation(ctx, mustID("00000000-0000-0000-0000-000000000077")); !errors.Is(err, ErrOperationNotFound) {
 		t.Errorf("没有这次操作, 实际 %v", err)
 	}
@@ -308,6 +324,7 @@ func TestOperationRules_都有写法(t *testing.T) {
 		qualityMarkAction, workEditAction, workBulkEditAction, cachePurgeAction,
 		operationlog.ActionPermissionGrant, operationlog.ActionPermissionRevoke, operationlog.ActionStatusChange,
 		operationlog.ActionDeviceRevoke, operationlog.ActionDeviceRevokeAll, operationlog.ActionLockoutRelease,
+		operationlog.ActionAccountCreate, operationlog.ActionSetupCodeIssue,
 	} {
 		if _, ok := operationRules[action]; !ok {
 			t.Errorf("%s 没有写法", action)

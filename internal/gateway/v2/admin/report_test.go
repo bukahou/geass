@@ -220,3 +220,37 @@ func TestWatchReport_天数与合计(t *testing.T) {
 		t.Errorf("下游拒绝应原样带出, 实际 %v", err)
 	}
 }
+
+// 近几天有没寄出的信才说; 说的是最近那一封。发信那一块自己的接口原样给出。
+func TestOverview_没寄出的信(t *testing.T) {
+	at := timestamppb.New(time.Date(2031, 3, 10, 4, 5, 6, 0, time.UTC))
+	latest, older := &userv1.UndeliveredLetter{At: at, Letter: "找回密码", Reason: "连不上"}, &userv1.UndeliveredLetter{At: at, Letter: "设定码", Reason: "超时"}
+	overviewWith := func(mail *userv1.GetMailReportResponse) *api.AdminMailFailures {
+		t.Helper()
+		resp, err := NewHandler(&fakeAccounts{locked: &userv1.ListLockoutsResponse{}, mail: mail}, &fakeReport{overview: &adminv1.GetOverviewResponse{}}).
+			GetAdminOverview(context.Background(), api.GetAdminOverviewRequestObject{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.(api.GetAdminOverview200JSONResponse).MailFailures
+	}
+	if got := overviewWith(&userv1.GetMailReportResponse{Enabled: true, WindowDays: 7, Sent: 9}); got != nil {
+		t.Errorf("都寄出了: %+v", got)
+	}
+	if got := overviewWith(&userv1.GetMailReportResponse{}); got != nil {
+		t.Errorf("不发信: %+v", got)
+	}
+	mail := &userv1.GetMailReportResponse{Enabled: true, WindowDays: 7, Sent: 9, Failed: 12, RecentFailures: []*userv1.UndeliveredLetter{latest, older}}
+	want := api.AdminUndeliveredLetter{At: at.AsTime(), Letter: "找回密码", Reason: "连不上"}
+	if got := overviewWith(mail); got == nil || got.Count != 12 || got.WindowDays != 7 || got.Latest != want {
+		t.Errorf("有没寄出的: %+v", got)
+	}
+
+	resp, err := NewHandler(&fakeAccounts{mail: mail}, nil).GetAdminMail(context.Background(), api.GetAdminMailRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.(api.GetAdminMail200JSONResponse); !got.Enabled || got.Sent != 9 || got.Failed != 12 || got.LastSentAt != nil || len(got.RecentFailures) != 2 || got.RecentFailures[0] != want {
+		t.Errorf("发信那一块: %+v", got)
+	}
+}

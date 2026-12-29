@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/pkg/permission"
-	"github.com/bukahou/gokit/localauth"
 )
 
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。
@@ -45,14 +47,14 @@ type RESTAuthMiddleware struct {
 	// ⚠️ 永远非 nil —— 未配置时是一个"永远放行"的判定器。
 	// ⛔ 不用 `if != nil` 分支: 那会让本地跑到的路径与生产不同,
 	// 而这是 pkg/cache 的 doc 早就写明的教训。
-	revocation *localauth.RevocationChecker
+	revocation *localaccount.RevocationChecker
 }
 
 // RESTAuthOption 配置中间件。
 type RESTAuthOption func(*RESTAuthMiddleware)
 
 // WithRevocationChecker 启用吊销纪元判定 (批次三 D1)。
-func WithRevocationChecker(c *localauth.RevocationChecker) RESTAuthOption {
+func WithRevocationChecker(c *localaccount.RevocationChecker) RESTAuthOption {
 	return func(m *RESTAuthMiddleware) {
 		if c != nil {
 			m.revocation = c
@@ -88,7 +90,7 @@ func NewRESTAuth(
 		logger:         logger,
 		// ⭐ 默认"永远放行" —— 未接 Redis 的部署退化成只靠 access TTL 兜底,
 		// 与本特性上线前一致。
-		revocation: localauth.NewRevocationChecker(nil),
+		revocation: localaccount.NewRevocationChecker(nil),
 	}
 	for _, o := range opts {
 		o(m)
@@ -203,7 +205,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		// "扩展 GetPermissions 顺路带回"那个方案的原因: 后者只在受限前缀
 		// 被调用, /api/v2/me/history 这类端点覆盖不到 —— 又是一个
 		// "看起来做了其实有洞"的形状 (同 #49)。
-		if m.revocation.IsRevoked(r.Context(), userID, result.IssuedAt) {
+		if m.revocation.IsRevoked(r.Context(), account.UserID(userID), result.IssuedAt) {
 			// ⚠️ 与"token 过期"用同一个提示 —— ⛔ 不告诉客户端
 			// "你是被封禁的"还是"你改过密码", 那是不必要的信息泄漏。
 			// canRefresh=true: 让客户端去试一次刷新, 由 §7.7 给出最终结论。

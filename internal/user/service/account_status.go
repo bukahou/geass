@@ -13,7 +13,7 @@ import (
 // NewAccountStatusFunc 是会话守卫「轮换之后复查账号状态」用的查询: 按 user_id 读用户,
 // 给出能否续期与改密时间。
 //
-// ⚠️ 能否续期的判据是 model.Status.CanLogin —— 与登录、续期预查同一个。
+// ⚠️ 能否续期的判据是 model.User.CanSignIn —— 与登录、续期预查同一个。
 // 三处不一致时, 预查放行的账号会在轮换之后才被拒 (或反过来)。
 //
 // ⚠️ 查不到用户返回 Active=false 而【不是】错误: 报错会走「存储故障」分支 (5xx),
@@ -36,7 +36,7 @@ func NewAccountStatusFunc(users repository.UserRepository) localauth.AccountStat
 			changedAt = *u.PasswordChangedAt
 		}
 		return localauth.AccountStatus{
-			Active:            u.Status.CanLogin(),
+			Active:            u.CanSignIn(),
 			PasswordChangedAt: changedAt,
 		}, nil
 	}

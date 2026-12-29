@@ -1,5 +1,4 @@
 .skeleton { border-radius: 16px; }
-.side { align-self: start; }
 .note { margin: 0; font-size: 13px; line-height: 1.7; color: var(--tx3); }
 .intro { max-width: 64ch; margin-bottom: 14px; padding-inline: 20px; }
 .after { margin-top: 12px; }
@@ -10,6 +9,11 @@
 .facts > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px; align-items: center; }
 .facts dt { color: var(--tx3); }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* ── 发信 ── */
+.unsent { margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
+.unsent li { padding: 9px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.unsent small { display: block; font-size: 12.5px; color: var(--tx3); }
 
 /* ── 操作记录 ── */
 .filters { padding: 0 20px 12px; }

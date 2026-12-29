@@ -6,12 +6,16 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
 
+	"github.com/bukahou/geass/internal/gateway/account"
+	"github.com/bukahou/geass/internal/gateway/authlimit"
 	"github.com/bukahou/geass/internal/gateway/contractcheck"
+	"github.com/bukahou/geass/internal/gateway/sourcelimit"
 )
 
 type Config struct {
@@ -28,6 +32,12 @@ type Config struct {
 	FavoriteURL string `env:"GEASS_FAVORITE_GRPC_URL" envDefault:"http://localhost:9004"`
 	// 追番与片单 (v2 专用)
 	LibraryURL string `env:"GEASS_LIBRARY_GRPC_URL" envDefault:"http://localhost:9007"`
+
+	// ========== 第三方登录: 走哪条 ==========
+	//
+	// SocialLogin 三个浏览器地址归谁处理: akasha = 网关自己跟外部的 akasha 往返 (下面那一组配置);
+	// kernel = 原样转发给 user 服务, 由它内置的身份内核直连 Google。别的写法启动失败。
+	SocialLogin account.SocialLoginMode `env:"GEASS_GATEWAY_SOCIAL_LOGIN" envDefault:"akasha"`
 
 	// ========== 第三方登录 (akasha) ==========
 	//
@@ -72,13 +82,13 @@ type Config struct {
 	// 放在这里, 就是无鉴权数据泄漏。
 	//
 	// ⭐ 判据: 一个端点能公开, 当且仅当它【自带凭证或不需要身份】:
-	//   login/register/forgot/reset/oidc → 不需要身份
+	//   login/register/forgot/reset/setup-password/options/oidc/federation → 不需要身份
 	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
 	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
 	//
 	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass/prod/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/auth/oidc"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/auth/oidc,/api/auth/federation"`
 
 	// RESTPublicPaths 免认证的【精确路径】—— 路径必须完全相等才放行。
 	//
@@ -100,7 +110,10 @@ type Config struct {
 	//
 	// ⭐ 与 pkg/localauth 的纪律一致: 那边的 Admission 早就定了「只支持精确匹配与
 	//    单个 *, 不做部分通配」, 理由是「匹配器是安全 bug 的产地」。网关这边一直没跟上。
-	RESTPublicPaths string `env:"GEASS_GATEWAY_REST_PUBLIC_PATHS" envDefault:"/api/auth/login,/api/auth/register,/api/auth/register/send-code,/api/auth/forgot-password,/api/auth/reset-password,/api/auth/refresh,/api/auth/logout"`
+	//
+	// ⭐ 免登录的登录接口写在代码里 (publicAuthPaths): 哪个接口自带凭证是接口自己的事, 不随部署变; 部署里另抄一份的话,
+	// 新加的接口在每个环境都要先改配置才通。这一项只用来【另外】放行别的路径, 平时留空。
+	RESTPublicPaths string `env:"GEASS_GATEWAY_REST_PUBLIC_PATHS"`
 	// 成人内容: 需登录 + 具备 content:adult 权限。
 	//
 	// ⚠️ 环境变量名保持 ..._ROLE_PREFIXES 不变 —— 改名要同步改集群配置,
@@ -163,13 +176,6 @@ type Config struct {
 	// "吊销永远不生效", 而且两边各自看都健康。
 	RevocationKeyPrefix string `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
 
-	// RevocationTTL ⚠️ 必须 >= access token TTL, 并留余量应对时钟偏差。
-	//
-	// ⛔ 设得比 access TTL 短是一个真实的安全缺口: 纪元先过期,
-	// 而那些本该被拒的 token 还活着 —— 它们会【复活】。
-	// 默认 1h 覆盖 900s 的 access TTL 还有 3 倍余量。
-	RevocationTTL time.Duration `env:"GEASS_REVOCATION_TTL" envDefault:"1h"`
-
 	// TestRoutesEnabled 开放验证可观测性用的测试接口 (internal/gateway/testroutes, 全部在 /debug/ 下)。
 	// 默认关: 没设的部署里这些路径都是 404。只有测试环境才设 true。
 	TestRoutesEnabled bool `env:"GEASS_GATEWAY_TEST_ROUTES_ENABLED" envDefault:"false"`
@@ -191,6 +197,16 @@ type Config struct {
 	// 每个网关副本各数各的 (见 keywordguard.NewGuard)。
 	SearchPerMinute int `env:"GEASS_GATEWAY_SEARCH_PER_MINUTE" envDefault:"180"`
 	SearchBurst     int `env:"GEASS_GATEWAY_SEARCH_BURST" envDefault:"60"`
+
+	// ========== 登录相关接口的按来源限频率 (见 authlimit) ==========
+	//
+	// 写成「每分钟几次/最多连着几次」, 每组单独计, 每个网关副本各数各的。
+	// ⚠️ 一个来源不等于一个人: 公司、学校、运营商的出口后面有很多真实用户, 定得太低会挡住他们。
+	LimitLogin        sourcelimit.Quota `env:"GEASS_GATEWAY_LIMIT_LOGIN" envDefault:"60/60"`
+	LimitRegistration sourcelimit.Quota `env:"GEASS_GATEWAY_LIMIT_REGISTRATION" envDefault:"20/20"`
+	LimitRecovery     sourcelimit.Quota `env:"GEASS_GATEWAY_LIMIT_RECOVERY" envDefault:"20/20"`
+	// 点一次第三方登录经过两个地址, 所以是 60 次登录
+	LimitSocialStart sourcelimit.Quota `env:"GEASS_GATEWAY_LIMIT_SOCIAL_START" envDefault:"120/120"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -240,14 +256,35 @@ func (c Config) CORSOrigins() []string {
 	return out
 }
 
+// AuthQuotas 登录相关接口各组的额度。
+func (c Config) AuthQuotas() authlimit.Quotas {
+	return authlimit.Quotas{
+		Login: c.LimitLogin, Registration: c.LimitRegistration, Recovery: c.LimitRecovery, SocialStart: c.LimitSocialStart,
+	}
+}
+
 // RESTPublicPrefixList 解析 REST 公开前缀 (放行, 不验签)。
 func (c Config) RESTPublicPrefixList() []string {
 	return splitCommaList(c.RESTPublicPrefixes)
 }
 
-// RESTPublicPathList 免认证的精确路径。
+// publicAuthPaths 不用登录的登录接口, 判据见 RESTPublicPrefixes 的说明。
+// ⚠️ scripts/sync_auth_paths.py 从这里读, 给契约标上「不带令牌」; 改了要重新跑它。
+var publicAuthPaths = []string{
+	"/api/auth/login",
+	"/api/auth/register",
+	"/api/auth/register/send-code",
+	"/api/auth/forgot-password",
+	"/api/auth/reset-password",
+	"/api/auth/setup-password",
+	"/api/auth/options",
+	"/api/auth/refresh",
+	"/api/auth/logout",
+}
+
+// RESTPublicPathList 免认证的精确路径: 代码里的那几条, 加上配置另外放行的。
 func (c Config) RESTPublicPathList() []string {
-	return splitCommaList(c.RESTPublicPaths)
+	return append(slices.Clone(publicAuthPaths), splitCommaList(c.RESTPublicPaths)...)
 }
 
 // RESTRolePrefixList 解析成人内容前缀 (登录 + content:adult)。

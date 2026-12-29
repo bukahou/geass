@@ -17,17 +17,24 @@ import (
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/devicecookie"
 	"github.com/bukahou/geass/internal/gateway/shared"
+	"github.com/bukahou/geass/pkg/clientsource"
 	"github.com/bukahou/geass/pkg/server"
 )
 
+// RouteRegistrar 自己把路由挂到 mux 上的处理器 (浏览器导航的地址, 契约生成的 handler 表达不了)。
+type RouteRegistrar interface {
+	Register(mux *http.ServeMux)
+}
+
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
-// oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
-// 与"配置错了但端点还在"相比, 这个失败更直白。
+// socialLogin 挂第三方登录的浏览器地址 (走 akasha 的 OIDCHandler, 或转发给 user 服务的 SocialLoginForwarder);
+// 可为 nil (走 akasha 却没配置时) —— 那几个地址就不注册, 前端点了会 404, 与"配置错了但端点还在"相比, 这个失败更直白。
 //
-// 返回按完整路径模板注册了全部路由 (含手挂的第三方登录两条) 的 ServeMux ——
+// 返回按完整路径模板注册了全部路由 (含手挂的第三方登录) 的 ServeMux ——
 // 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
-func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
+func NewBFFHandler(user *client.UserClients, socialLogin RouteRegistrar, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -38,17 +45,19 @@ func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *
 	// 对内把原始错误完整记进日志, 两者用 traceId 关联。
 	respErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		status, code := mapConnectCode(connect.CodeOf(err))
-		traceID := traceIDFromContext(r.Context())
+		body := gatewayapi.Error{Code: code, Message: userMessage(status, err)}
+		explainAccountFailure(w.Header(), &body, err)
 		if status >= http.StatusInternalServerError {
-			// 原始错误【只到这里为止】: 下面写给客户端的是固定文案。
+			// 原始错误【只到这里为止】: 写给客户端的是固定文案。
 			logger.ErrorContext(r.Context(), "BFF 下游调用失败",
 				"path", r.URL.Path, "code", code, "err", err)
-			writeErrorJSON(w, status, code, userMessage(status, err), traceID)
-			return
+			// 4xx 不带 traceId: 客户端问题 (参数错/未登录/资源不存在) 不需要运维介入, 给了反而是噪声。
+			// 空串不给 (本地没启用 OTel 时), 不留一个空字段
+			if traceID := traceIDFromContext(r.Context()); traceID != "" {
+				body.TraceId = &traceID
+			}
 		}
-		// 4xx 不带 traceId: 客户端问题 (参数错/未登录/资源不存在) 不需要运维介入,
-		// 给了反而是噪声。
-		writeErrorJSON(w, status, code, userMessage(status, err), "")
+		writeErrorJSON(w, status, body)
 	}
 	// 参数绑定失败 (query/path/body 解析): 一律 400。
 	//
@@ -58,7 +67,7 @@ func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *
 	// 而前端是 setError(e.message) 原样显示给用户的。
 	bindErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.DebugContext(r.Context(), "请求参数绑定失败", "path", r.URL.Path, "err", err)
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", bindErrorMessage(err), "")
+		writeErrorJSON(w, http.StatusBadRequest, gatewayapi.Error{Code: "invalid_argument", Message: bindErrorMessage(err)})
 	}
 
 	// ⭐ v2 复用同一对错误处理器 —— 两版的错误形状必须一致,
@@ -74,13 +83,13 @@ func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *
 		},
 	)
 
-	// 第三方登录的两个端点手工挂在 BaseRouter 上, 不走 oapi-codegen ——
+	// 第三方登录的几个地址手工挂在 BaseRouter 上, 不走 oapi-codegen ——
 	// 它们是浏览器导航 (302 + Set-Cookie + 读 cookie), 而 StrictServerInterface
 	// 的签名是 (ctx, RequestObject), 拿不到 *http.Request 也就读不了 cookie。
 	// 规格里为此专门写了说明 (见 api/openapi/gateway.yaml 顶部)。
 	mux := http.NewServeMux()
-	if oidc != nil {
-		oidc.Register(mux)
+	if socialLogin != nil {
+		socialLogin.Register(mux)
 	}
 
 	gatewayapi.HandlerWithOptions(strictSI, gatewayapi.StdHTTPServerOptions{
@@ -92,15 +101,16 @@ func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
 // 从 *http.Request 取出, 存进 ctx, 供 handler 经 client.NewMediaRequest 透传给下游。
-// 同时解析客户端真实来源 IP (见 shared.WithClientIP)。
+// 同时解析客户端真实来源 IP (见 pkg/clientsource)。
 func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		ctx = client.WithForwardedMetadata(ctx, r.Header)
 		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
 		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
-		ctx = shared.WithClientIP(ctx, r)
-		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
-		ctx = shared.WithUserAgent(ctx, r)
+		ctx = clientsource.WithAddress(ctx, clientsource.Resolve(ctx, r))
+		// User-Agent (给登录设备起名) 与 Accept-Language (信用哪种语言) 同理, 不做安全判断
+		ctx = shared.WithClientHeaders(ctx, r)
+		ctx = devicecookie.Attach(ctx, w, r)
 		return f(ctx, w, r, request)
 	}
 }
@@ -122,6 +132,9 @@ func mapConnectCode(code connect.Code) (int, string) {
 		return http.StatusForbidden, "permission_denied"
 	case connect.CodeAlreadyExists:
 		return http.StatusConflict, "already_exists"
+	case connect.CodeAborted:
+		// 409: 做到一半停下了 (如登录之后还有待办, 而现在没有做待办的地方)
+		return http.StatusConflict, "aborted"
 	case connect.CodeResourceExhausted:
 		// 429: 发码限流 (地址 3/10min + 60s 冷却, IP 20/h) 与搜索太频繁 (见 keywordguard)。前端据此提示"稍后再试"。
 		return http.StatusTooManyRequests, "too_many_requests"
@@ -140,14 +153,8 @@ func mapConnectCode(code connect.Code) (int, string) {
 	}
 }
 
-// writeErrorJSON 写统一错误响应 Error{code,message,traceId?}。
-//
-// traceID 为空时字段被 omitempty 略去 —— 本地开发未启用 OTel 时不会出现空字段。
-func writeErrorJSON(w http.ResponseWriter, status int, code, message, traceID string) {
-	body := gatewayapi.Error{Code: code, Message: message}
-	if traceID != "" {
-		body.TraceId = &traceID
-	}
+// writeErrorJSON 写统一错误响应 Error{code,message,…}。
+func writeErrorJSON(w http.ResponseWriter, status int, body gatewayapi.Error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)

@@ -1,43 +1,28 @@
 package revocationstore
 
 import (
+	"bytes"
 	"context"
-	"errors"
-	"sync"
-	"sync/atomic"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/audit"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"github.com/bukahou/gokit/localauth"
+	previousstore "github.com/bukahou/gokit/localauth/redisstore"
 
+	"github.com/bukahou/geass/internal/testredis"
 	"github.com/bukahou/geass/pkg/redistarget"
 )
 
-// memStore 是测试用的内存纪元存储。
-type memStore struct {
-	mu     sync.Mutex
-	epochs map[string]time.Time
-}
-
-func (m *memStore) LoadEpoch(_ context.Context, userID string) (time.Time, bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	e, ok := m.epochs[userID]
-	return e, ok, nil
-}
-
-func (m *memStore) SaveEpoch(_ context.Context, userID string, epoch time.Time) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if cur, ok := m.epochs[userID]; !ok || epoch.After(cur) {
-		m.epochs[userID] = epoch
-	}
-	return nil
-}
+const testUser = "01a0ffff-0000-7000-8000-00000000e001"
 
 func TestOpenOptional_没配置返回nil(t *testing.T) {
-	for _, kind := range []string{"", "none"} {
-		s, err := OpenOptional(context.Background(), redistarget.Target{Kind: kind}, "p:", time.Hour)
+	for _, kind := range []string{"", "none", "noop"} {
+		s, err := OpenOptional(context.Background(), redistarget.Target{Kind: kind}, "geass:revoke:")
 		if err != nil || s != nil {
 			t.Fatalf("kind=%q: 期望 (nil, nil), 得到 (%v, %v)", kind, s, err)
 		}
@@ -45,121 +30,131 @@ func TestOpenOptional_没配置返回nil(t *testing.T) {
 }
 
 func TestOpenOptional_配置写错拒绝(t *testing.T) {
-	cases := []struct {
-		name string
-		tg   redistarget.Target
-		ttl  time.Duration
+	reachable := redistarget.Target{Kind: "redis", URL: "redis://127.0.0.1:1/0"}
+	for name, tc := range map[string]struct {
+		target redistarget.Target
+		prefix string
 	}{
-		{"URL 解析失败", redistarget.Target{Kind: "redis", URL: "://x"}, time.Hour},
-		{"Sentinel 缺地址", redistarget.Target{Kind: "redis-sentinel", MasterName: "m"}, time.Hour},
-		{"未知形态", redistarget.Target{Kind: "memcached"}, time.Hour},
-		{"TTL 非正", redistarget.Target{Kind: "redis", URL: "redis://127.0.0.1:1/0"}, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s, err := OpenOptional(context.Background(), tc.tg, "p:", tc.ttl)
-			if err == nil {
-				t.Fatalf("配置写错却装配成功: %v", s)
-			}
-		})
+		"URL 解析失败":     {redistarget.Target{Kind: "redis", URL: "://x"}, "geass:revoke:"},
+		"Sentinel 缺地址": {redistarget.Target{Kind: "redis-sentinel", MasterName: "m"}, "geass:revoke:"},
+		"未知形态":         {redistarget.Target{Kind: "memcached"}, "geass:revoke:"},
+		"前缀为空":         {reachable, ""},
+		"前缀没有分隔符":      {reachable, "geassrevoke"},
+	} {
+		if s, err := OpenOptional(context.Background(), tc.target, tc.prefix); err == nil || s != nil {
+			t.Errorf("%s: 应拒绝, 得到 (%v, %v)", name, s, err)
+		}
 	}
 }
 
-// 真实的 gokit 构造函数 + 连不上的地址: 照常返回存储, 读写报 ErrUnavailable,
-// 判定器放行并发出降级事件 (旧实现在这里返回 error, 服务拒绝启动)。
-func TestOpenOptional_连不上照常启动并放行(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s, err := OpenOptional(ctx, redistarget.Target{Kind: "redis", URL: "redis://127.0.0.1:1/0"}, "p:", time.Hour)
+// 配了但连不上: 照常给出存储 (服务起得来) 并留一条日志; 读写都如实报错, 网关据此放行并发降级事件。
+func TestOpenOptional_连不上也起得来(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	for name, target := range map[string]redistarget.Target{
+		"单实例":      {Kind: "redis", URL: "redis://127.0.0.1:1/0"},
+		"Sentinel": {Kind: "redis-sentinel", MasterName: "m", SentinelAddrs: []string{"127.0.0.1:1"}},
+	} {
+		logs.Reset()
+		ctx := context.Background()
+		store, err := OpenOptional(ctx, target, "geass:revoke:")
+		if err != nil || store == nil {
+			t.Fatalf("%s: 连不上不该拒绝启动: (%v, %v)", name, store, err)
+		}
+		if !strings.Contains(logs.String(), "连不上 Redis") {
+			t.Errorf("%s: 启动时应留一条日志, 实际 %q", name, logs.String())
+		}
+		started := time.Now()
+		if _, _, err := store.LoadEpoch(ctx, testUser); err == nil {
+			t.Errorf("%s: 读不到却没有报错, 会被当成「没有纪元」", name)
+		}
+		if name == "单实例" && time.Since(started) > 100*time.Millisecond {
+			t.Errorf("Redis 停着时一次读花了 %v, 每个已登录的请求都要跟着等", time.Since(started))
+		}
+		if err := store.AdvanceEpoch(ctx, testUser, time.Now()); err == nil {
+			t.Errorf("%s: 没写进去却没有报错", name)
+		}
+		var events []audit.Kind
+		checker := localaccount.NewRevocationChecker(store, localaccount.WithRevocationEvents(func(_ context.Context, e audit.Event) {
+			events = append(events, e.Kind)
+		}))
+		if checker.IsRevoked(ctx, account.UserID(testUser), time.Now()) || len(events) != 1 || events[0] != audit.SessionRevocationCheckUnavailable {
+			t.Errorf("%s: 应放行并留痕, 事件 %v", name, events)
+		}
+	}
+}
+
+// 换版期间新旧版本同时在跑: 键与值的格式互认 —— 旧版本吊销的新版本认, 新版本吊销的旧版本也认, 谁都不把对方的往回拨。
+func TestStore_与上一版互认(t *testing.T) {
+	url, client, prefix := testredis.Open(t)
+	ctx := context.Background()
+	current, err := OpenOptional(ctx, redistarget.Target{Kind: "redis", URL: url}, prefix)
 	if err != nil {
-		t.Fatalf("连不上不该是装配错误: %v", err)
+		t.Fatal(err)
 	}
-	if s == nil {
-		t.Fatal("配了 Redis 却返回 nil, 判定器会被当成未启用")
+	old, err := previousstore.NewRedisRevocationStore(url, prefix, time.Hour)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, _, err := s.LoadEpoch(ctx, "u1"); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("LoadEpoch 期望 ErrUnavailable, 得到 %v", err)
-	}
-	if err := s.SaveEpoch(ctx, "u1", time.Now()); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("SaveEpoch 期望 ErrUnavailable, 得到 %v", err)
+	newChecker := localaccount.NewRevocationChecker(current)
+	oldChecker := localauth.NewRevocationChecker(old)
+	base := time.Now().Truncate(time.Second)
+	agree := func(step, user string, issuedAt time.Time, want bool) {
+		t.Helper()
+		if got := newChecker.IsRevoked(ctx, account.UserID(user), issuedAt); got != want {
+			t.Errorf("%s: 新版本判 %v, 期望 %v", step, got, want)
+		}
+		if got := oldChecker.IsRevoked(ctx, user, issuedAt); got != want {
+			t.Errorf("%s: 旧版本判 %v, 期望 %v", step, got, want)
+		}
 	}
 
-	var events atomic.Int32
-	checker := localauth.NewRevocationChecker(s, localauth.WithRevocationAudit(
-		func(context.Context, localauth.AuditEvent) { events.Add(1) }))
-	if !checker.Enabled() {
-		t.Fatal("配了 Redis 的判定器应报告已启用")
+	agree("还没吊销过", testUser, base, false)
+	if err := oldChecker.RevokeIssuedThrough(ctx, testUser, base); err != nil {
+		t.Fatal(err)
 	}
-	if checker.IsRevoked(ctx, "u1", time.Now()) {
-		t.Fatal("连不上时应放行 (fail-open)")
+	agree("旧版本吊销之后, 之前签的", testUser, base, true)
+	agree("旧版本吊销之后, 之后签的", testUser, base.Add(time.Second), false)
+
+	if err := current.AdvanceEpoch(ctx, testUser, base.Add(10*time.Second)); err != nil {
+		t.Fatal(err)
 	}
-	if events.Load() != 1 {
-		t.Fatalf("放行必须留痕, 期望 1 条降级事件, 得到 %d", events.Load())
+	agree("新版本往前推之后", testUser, base.Add(9*time.Second), true)
+	if err := old.SaveEpoch(ctx, testUser, base.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := current.AdvanceEpoch(ctx, testUser, base.Add(3*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	agree("两边写更早的都不往回拨", testUser, base.Add(9*time.Second), true)
+	agree("别的用户不受影响", "01a0ffff-0000-7000-8000-00000000e002", base, false)
+
+	// 新版本写的要留得够久 (内核按会话的最长寿命核对)
+	if ttl := client.TTL(ctx, prefix+testUser).Val(); ttl < 90*24*time.Hour {
+		t.Errorf("纪元只留 %v", ttl)
 	}
 }
 
-// 前两次连不上、第三次连上: 连上后吊销立即生效, 之前的读写不影响之后。
-func TestOpenWith_后台重连连上后换入(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	real := &memStore{epochs: map[string]time.Time{}}
-	var calls atomic.Int32
-	build := func() (localauth.RevocationStore, error) {
-		if calls.Add(1) < 3 {
-			return nil, errors.New("dial tcp: connection refused")
-		}
-		return real, nil
+// 登出所有人: 全站纪元的键就是前缀本身; 一个人自己没有纪元时照样生效。
+func TestStore_全站纪元(t *testing.T) {
+	url, client, prefix := testredis.Open(t)
+	ctx := context.Background()
+	store, err := OpenOptional(ctx, redistarget.Target{Kind: "redis", URL: url}, prefix)
+	if err != nil {
+		t.Fatal(err)
 	}
-	s := openWith(ctx, build, time.Millisecond, 4*time.Millisecond, "redis")
-	if _, ok := s.(*reconnecting); !ok {
-		t.Fatalf("首次连不上应返回重连存储, 得到 %T", s)
+	base := time.Now().Truncate(time.Second)
+	if err := store.AdvanceEpoch(ctx, "", base); err != nil {
+		t.Fatal(err)
 	}
-
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if err := s.SaveEpoch(ctx, "u1", time.Unix(2000, 0)); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("2 秒内没有连上, build 调用 %d 次", calls.Load())
-		}
-		time.Sleep(time.Millisecond)
+	if n := client.Exists(ctx, prefix).Val(); n != 1 {
+		t.Error("全站纪元的键应是前缀本身")
 	}
-	checker := localauth.NewRevocationChecker(s)
-	if !checker.IsRevoked(ctx, "u1", time.Unix(1999, 0)) {
-		t.Fatal("连上之后, 纪元之前签发的 token 应判为已吊销")
-	}
-	if checker.IsRevoked(ctx, "u1", time.Unix(2000, 0)) {
-		t.Fatal("与纪元同一秒签发的 token 不应判为已吊销")
-	}
-	if got := calls.Load(); got != 3 {
-		t.Fatalf("连上后应停止重试, build 期望 3 次, 得到 %d", got)
-	}
-}
-
-func TestOpenWith_首次连上直接返回真存储(t *testing.T) {
-	real := &memStore{epochs: map[string]time.Time{}}
-	s := openWith(context.Background(), func() (localauth.RevocationStore, error) { return real, nil },
-		time.Millisecond, time.Millisecond, "redis")
-	if s != localauth.RevocationStore(real) {
-		t.Fatalf("首次连上应原样返回, 得到 %T", s)
-	}
-}
-
-func TestOpenWith_ctx结束停止重试(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	var calls atomic.Int32
-	build := func() (localauth.RevocationStore, error) {
-		calls.Add(1)
-		return nil, errors.New("dial tcp: connection refused")
-	}
-	openWith(ctx, build, time.Millisecond, time.Millisecond, "redis")
-	time.Sleep(20 * time.Millisecond)
-	cancel()
-	time.Sleep(10 * time.Millisecond)
-	after := calls.Load()
-	time.Sleep(20 * time.Millisecond)
-	if calls.Load() != after {
-		t.Fatalf("ctx 结束后仍在重试: %d → %d", after, calls.Load())
+	checker := localaccount.NewRevocationChecker(store)
+	if !checker.IsRevoked(ctx, account.UserID(testUser), base.Add(-time.Second)) || checker.IsRevoked(ctx, account.UserID(testUser), base) {
+		t.Error("早于全站纪元签的应失效, 同一刻签的不应")
 	}
 }

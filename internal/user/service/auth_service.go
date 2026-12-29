@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
-	authv1 "github.com/bukahou/geass/gen/auth/v1"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -16,28 +18,13 @@ import (
 	"github.com/bukahou/gokit/localauth"
 )
 
-// LoginInput Login 请求参数 (跟 proto 解耦, service 层用 Go 类型)。
+// LoginInput Login 请求参数 (跟 proto 解耦, service 层用 Go 类型)。来源地址与设备在 ctx 里 (RequestOrigin)。
 type LoginInput struct {
-	Username   string
+	// Identifier 用户名, 或验证过的邮箱
+	Identifier string
 	Password   string
-	ClientIP   string
-	DeviceInfo string
-	UserAgent  string
-}
-
-// LoginResult Login 返回。
-type LoginResult struct {
-	// Permissions 是该用户当前的权限集。
-	//
-	// ⚠️ 随登录响应一起返回是【给前端渲染用】的, ⛔ 不是门禁依据 ——
-	// 门禁每次都现查 (权限不进 token, 见 §22.4 决定④)。
-	// 前端拿它决定显不显示某个入口; 真正能不能进由网关说了算。
-	Permissions      []string
-	AccessToken      string
-	RefreshToken     string
-	AccessExpiresAt  time.Time
-	RefreshExpiresAt time.Time
-	User             *model.User
+	// Device 这台设备上存着的凭据; 没有时为空
+	Device localaccount.DeviceCredentials
 }
 
 // RegisterInput Register 请求参数。
@@ -47,13 +34,20 @@ type RegisterInput struct {
 	Nickname string // 可选, 不填用 username
 	Email    string
 	Code     string // 邮箱验证码 (6 位数字, SendRegisterCode 发到邮箱)
+	Device   localaccount.DeviceCredentials
 }
 
-// SendRegisterCodeInput 发注册验证码请求参数。
-type SendRegisterCodeInput struct {
-	Username string
-	Email    string
-	ClientIP string // 发码限流的 IP 维度; 空 = 来源不可信, 只做地址维度
+// Registered 注册好的账号, 与直接登录好的这台设备。
+type Registered struct {
+	User *model.User
+	PasswordSet
+}
+
+// PasswordSetupInput 凭设定码设口令。
+type PasswordSetupInput struct {
+	// Identifier 管理员转交设定码时一并告诉本人的登录名
+	Identifier, Code, Password string
+	Device                     localaccount.DeviceCredentials
 }
 
 // RefreshResult Refresh 返回。
@@ -68,18 +62,10 @@ type RefreshResult struct {
 	RefreshExpiresAt time.Time
 }
 
-// 业务错误 (api 层映射 connect.Code)。
+// 业务错误 (api 层映射 connect.Code)。注册、口令登录、找回这些由身份内核裁决的, 错误带着它的码 (localaccount.CodeOf), 不在这里另立一套。
 var (
-	// ErrInvalidCredentials 用户名或密码错 (统一返, 不暴露用户名是否存在 — OWASP 标准)。
-	ErrInvalidCredentials = errors.New("用户名或密码错误")
-	// ErrUserBanned 用户被封禁。
-	ErrUserBanned = errors.New("账号已被封禁")
-	// ErrUsernameTaken 注册时用户名已存在。
-	ErrUsernameTaken = errors.New("用户名已存在")
-	// ErrEmailTaken 注册时邮箱已被占用。
-	ErrEmailTaken = errors.New("邮箱已被注册")
-	// ErrInvalidCode 注册验证码错误或已过期。
-	ErrInvalidCode = errors.New("验证码错误或已过期")
+	// ErrUserBanned 账号现在不能登录 (停用、封禁, 或已删除)。
+	ErrUserBanned = errors.New("账号已停用")
 	// ErrInvalidRefreshToken refresh_token 无效或过期。
 	ErrInvalidRefreshToken = errors.New("refresh_token 无效或已过期")
 )
@@ -90,9 +76,16 @@ type AuthService interface {
 	// LoginWithIdentity 第三方身份登录 (见 federated_service.go)。
 	// 与 Login 并列而非嵌套: 它们是两条平等的认证路径, 共用同一个出口。
 	LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error)
-	SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error
-	// Register 返回新用户 + 注册口令的泄露评估 (警告放行, 必须带给前端)。
-	Register(ctx context.Context, input RegisterInput) (*model.User, localauth.PasswordAdvice, error)
+	// StartUpstreamSession 身份内核已经核对完上游、找到或建好账号之后的收尾 (见 upstream_session.go)。
+	StartUpstreamSession(ctx context.Context, input UpstreamSessionInput) (*LoginResult, error)
+	// SendRegisterCode 注册的第一步: 往邮箱发验证码。
+	SendRegisterCode(ctx context.Context, username, email string) error
+	// Register 注册的第二步: 建号, 接着登录这台设备。
+	Register(ctx context.Context, input RegisterInput) (*Registered, error)
+	// SetupPassword 凭管理员给的设定码设口令 (第一次设, 或重置), 接着登录这台设备。
+	SetupPassword(ctx context.Context, input PasswordSetupInput) (PasswordSet, error)
+	// AccountRules 注册、设口令的页面要的规则。
+	AccountRules() AccountRules
 	Logout(ctx context.Context, refreshToken string) error
 	// Refresh 轮换 refresh token。userAgent 只用于给没有设备名的老会话补一次 (可为空)。
 	Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error)
@@ -105,257 +98,136 @@ type SessionLookup interface {
 	FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error)
 }
 
-// AuthServiceConfig 是 AuthService 的运行时参数。
+// AuthServiceConfig 是 AuthService 的依赖, 都必填。
 type AuthServiceConfig struct {
-	// AccessTokenTTL access token 的有效期, 必须大于 0; 默认值只在 user 的配置里。
-	AccessTokenTTL time.Duration
+	// Local 本地账号的规则 (身份内核): 注册、口令登录
+	Local *localaccount.Accounts
+	Users repository.UserRepository
+	// SignIns 认证通过之后的收尾
+	SignIns *SignIns
+	// Devices 收回没有人持有的会话; Sessions 与 SessionLookup 背后是同一个会话存储, 后者只读, 给续期预查用
+	Devices       *DeviceSessions
+	Tokens        *AccessTokens
+	Sessions      *localauth.SessionGuard
+	SessionLookup SessionLookup
+	SessionRepo   repository.SessionRepository
+
+	// Identities、Admission 只有旧的第三方登录 (LoginWithIdentity) 用
+	Identities repository.IdentityRepository
+	Admission  localaccount.Admission
 }
 
 type authService struct {
-	sessions *localauth.SessionGuard
-	// sessionLookup 是续期预查用的只读口, 与 sessions 背后是同一个存储。
+	local         *localaccount.Accounts
+	signIns       *SignIns
+	devices       *DeviceSessions
+	tokens        *AccessTokens
+	sessions      *localauth.SessionGuard
 	sessionLookup SessionLookup
-	permRepo      repository.PermissionRepository
-	cfg           AuthServiceConfig
+	sessionRepo   repository.SessionRepository
 	userRepo      repository.UserRepository
 	identityRepo  repository.IdentityRepository
-	sessionRepo   repository.SessionRepository
-	loginRepo     repository.LoginRepository
-	authClient    client.AuthClient
-	// registration 编排「发码 → 验码 → 建号」(批次四 ③, 进模块)。
-	registration *localauth.RegistrationGuard
-
-	// admission 是【两条建号入口共用】的准入层: 自助注册与联邦 JIT 建号都过它。
-	//
-	// ⚠️ 它在 user 服务而【不在 gateway】—— 准入是领域规则, 按项目约定
-	// gateway 只做流量编排。放这里还有一个更实在的好处:
-	// 两条入口在这一层汇合, 所以 gateway 没有任何绕过它的路径。
-	admission localauth.Admission
-
-	// guard 是登录守卫: IP/账号两维退避 + 定时安全的口令校验。
-	// ⚠️ bcrypt 的调用点在它内部, 本文件不直接做口令哈希与校验。
-	guard *localauth.Guard
+	admission     localaccount.Admission
 }
 
-// NewAuthService 工厂构造。
-func NewAuthService(
-	cfg AuthServiceConfig,
-	userRepo repository.UserRepository,
-	identityRepo repository.IdentityRepository,
-	sessionRepo repository.SessionRepository,
-	loginRepo repository.LoginRepository,
-	authClient client.AuthClient,
-	registration *localauth.RegistrationGuard,
-	permRepo repository.PermissionRepository,
-	admission localauth.Admission,
-	guard *localauth.Guard,
-	sessions *localauth.SessionGuard,
-	sessionLookup SessionLookup,
-) (AuthService, error) {
-	if cfg.AccessTokenTTL <= 0 {
-		return nil, errors.New("必须给出大于 0 的 AccessTokenTTL")
+// NewAuthService 工厂构造。缺任何一样都不予构造: 没有哪一样有安全的隐含默认值 (缺会话守卫 = 没有轮换与重放检测,
+// 缺准入 = 谁都能建号……), 而缺了的症状往往是「看起来一切正常」。
+func NewAuthService(cfg AuthServiceConfig) (AuthService, error) {
+	for name, missing := range map[string]bool{
+		"本地账号的内核": cfg.Local == nil, "用户仓储": cfg.Users == nil, "登录的收尾": cfg.SignIns == nil, "建会话的": cfg.Devices == nil, "签令牌的": cfg.Tokens == nil,
+		"会话守卫": cfg.Sessions == nil, "续期预查": cfg.SessionLookup == nil, "会话仓储": cfg.SessionRepo == nil,
+		"身份仓储": cfg.Identities == nil, "准入": cfg.Admission == nil,
+	} {
+		if missing {
+			return nil, fmt.Errorf("登录服务缺少依赖: %s", name)
+		}
 	}
-	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
-	//
-	// 两个候选默认都是错的: 默认 AdmitAll 是把不安全悄悄变成常态;
-	// 默认 AdmitNone 会在没人察觉的情况下关掉注册。
-	// 所以这里既不猜也不兜底 —— 让这个决定必须在【装配处】显式写出来,
-	// 而那是唯一有人在想「谁能注册」的时刻。
-	//
-	// ⚠️ 这也是 NewAuthService 从「直接返回」改成「返回 error」的唯一原因:
-	// 运行期检查仍允许「代码写完、上线才发现起不来」, 而这一层要的是
-	// 装配时就必须做出选择。
-	if admission == nil {
-		return nil, errors.New("必须显式传入 localauth.Admission (开放注册请显式写 AdmitAll())")
-	}
-	// ⛔ 守卫同样没有安全的隐含默认值: 缺它就是完全没有爆破防护,
-	// 而那正是这一批改动要解决的问题。不予构造。
-	if guard == nil {
-		return nil, errors.New("必须显式传入 *localauth.Guard")
-	}
-	// ⛔ 会话守卫同样没有安全的隐含默认值 —— 缺它就没有轮换、没有重放检测,
-	// 而那两条正是批次二的全部内容。
-	if sessions == nil {
-		return nil, errors.New("必须显式传入 *localauth.SessionGuard")
-	}
-	// ⛔ 缺它续期就做不了预查 —— 只能退回「先轮换、后签发」, 签发失败时旧 refresh 已作废。
-	if sessionLookup == nil {
-		return nil, errors.New("必须显式传入 SessionLookup (续期预查)")
-	}
-
 	return &authService{
-		cfg:           cfg,
-		userRepo:      userRepo,
-		identityRepo:  identityRepo,
-		sessionRepo:   sessionRepo,
-		loginRepo:     loginRepo,
-		authClient:    authClient,
-		registration:  registration,
-		permRepo:      permRepo,
-		admission:     admission,
-		guard:         guard,
-		sessions:      sessions,
-		sessionLookup: sessionLookup,
+		local: cfg.Local, signIns: cfg.SignIns, devices: cfg.Devices, tokens: cfg.Tokens, sessions: cfg.Sessions, sessionLookup: cfg.SessionLookup,
+		sessionRepo: cfg.SessionRepo, userRepo: cfg.Users,
+		identityRepo: cfg.Identities, admission: cfg.Admission,
 	}, nil
 }
 
 // ============ Login ============
 
+// Login 口令登录。谁能登、锁没锁、口令对不对都由内核裁决 (回答不泄露用户名存不存在, 耗时也一样);
+// 失败的登录记录由内核的事件写 (见 identitykernel 的事件处理)。
 func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult, error) {
-	// 1~2. 查用户 + 验口令 —— 全部交给守卫。
-	//
-	// 守卫在一次调用里保证了几条这里自己写很容易写漏的性质:
-	//   · IP 维度在 bcrypt 之前拒绝 (否则限流器自己就是放大器)
-	//   · 用户不存在时【也跑满】一次等量运算, 消除枚举用户名的时序预言机
-	//   · 凭据类失败只有一个错误码, 查库故障单独一个码
-	//   · 成功优先于账号退避 (否则任何账号都可被廉价压住)
-	//
-	// ⚠️ lookup 闭包顺带把查到的 user 接出来 —— 守卫的契约只关心口令哈希,
-	// 它不该知道 geass 的 model.User 长什么样。
-	var user *model.User
-	lookup := func(ctx context.Context, username string) (string, bool, error) {
-		u, err := s.userRepo.GetByUsername(ctx, username)
-		if errors.Is(err, ErrUserNotFound) {
-			// ⚠️ 查不到返回 found=false 而【不是】错误 —— 那是正常业务路径。
-			// 并入错误会让一次数据库故障在监控里长得跟"所有人都输错密码"一样。
-			return "", false, nil
-		}
-		if err != nil {
-			return "", false, err
-		}
-		user = u
-		// ⚠️ OIDC 账号 (password_hash 为 NULL) 返回空串是【刻意的】:
-		// localauth.Verifier 对非法 hash 会代换 dummy 跑满等量运算并返回 false,
-		// 所以既不会 500, 也不会因为返回得快而被识别出来。
-		return u.HashOrEmpty(), true, nil
+	watched, checked := repository.WatchPassword(ctx)
+	step, err := s.local.SignIn.WithPassword(watched, localaccount.PasswordSignIn{Identifier: input.Identifier, Password: input.Password, Device: input.Device})
+	if err != nil {
+		return nil, err
 	}
-
-	// ⚠️ input.ClientIP 来自 gateway 解析的 CF-Connecting-IP。
-	// 空串 = 解析不出来 → 守卫把 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
-	out, gerr := s.guard.Login(ctx, input.ClientIP, input.Username, input.Password, lookup)
-	if gerr != nil {
-		if localauth.CodeOf(gerr) == localauth.CodeLookupUnavailable {
-			// 真的故障 —— ⛔ 不得伪装成凭据失败, 否则一次 DB 故障不可观测。
-			return nil, fmt.Errorf("查询用户失败: %w", gerr)
-		}
-		// 其余一律是凭据类失败: 密码错 / 用户不存在 / 处于退避中,
-		// 对外【不可区分】—— 可区分就等于泄漏"这个用户名近期被试过"。
-		if user != nil {
-			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
-		} else {
-			s.recordLoginAttempt(ctx, binuuid.Nil, input, model.LoginStatusFailed, "用户不存在")
-		}
-		return nil, ErrInvalidCredentials
-	}
-	if !out.Allowed || user == nil {
-		// 守卫说放行但没查出用户 —— 不该发生, 保守拒绝而不是继续。
-		return nil, ErrInvalidCredentials
-	}
-
-	// 3. 检查状态 —— ⭐ 白名单: 只有 active 能登录。
-	//
-	// ⚠️⚠️ ⛔ 不要写回 `user.Status == model.StatusBanned`。
-	// 那是黑名单, 而黑名单的失效方式是【安静的】: 2026-09-05 实测,
-	// status=0 (inactive) 的账号可以照常登录, 拿到 token 后
-	// /api/user/info 与 /api/history/list 全部可用 —— 因为网关只对
-	// 受限前缀现查权限, 普通已登录端点根本不会复查状态。
-	// 也就是说"停用"这个状态当时【只影响刷新, 不影响重新登录】。
-	//
-	// ⭐ CanLogin 是白名单, 将来新增任何状态都默认【不能】登录,
-	// 要放行必须显式去改它 —— 这正是 model.Status 那段注释的意思。
-	if !user.Status.CanLogin() {
-		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, loginRefusedReason(user.Status))
-		return nil, ErrUserBanned
-	}
-
-	// 4~6. 签票 + 建 session + 记日志 —— 与第三方登录【共用同一段】
-	return s.issueSession(ctx, user, input)
+	return s.signIns.Finish(ctx, step, checked)
 }
 
-// issueSession 认证已通过之后的收尾: 签 access_token → 建 session → 记日志。
-//
-// # 为什么抽出来
-//
-// geass 有两条认证路径 —— 本地密码 与 akasha 第三方 —— 但它们只应该有
-// 【一个出口】: 不管从哪条路进来, 用户拿到的都是 geass 自己签的同一种 token,
-// 网关也只认这一种格式。这正是"换票式"接入的核心。
-//
-// 抽成共用函数不只是省代码: 它让"出口只有一个"成为【结构上的事实】而非
-// 约定。将来给登录加东西 (比如风控、设备指纹) 时, 两条路径不可能漏掉一条。
-//
-// 调用前必须已经确认: 用户存在、状态正常、身份可信。本函数不做任何认证判断。
-func (s *authService) issueSession(ctx context.Context, user *model.User, input LoginInput) (*LoginResult, error) {
-	// ⭐ 会话由守卫建 —— token 生成、哈希、落库都在模块里,
-	// ⛔ 明文只在返回值里出现一次, 本函数之外不再存在。
-	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
-		UserID: user.ID.String(),
-		// ⭐ 可读名称 ("Chrome · macOS"), 由 UA 解析 —— 见 device_label.go
-		DeviceInfo: sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
-		// ⚠️ 解析后的可信 IP (CF-Connecting-IP), ⛔ 不是 XFF 整条链。
-		ClientIP: input.ClientIP,
+// ============ 注册 ============
+
+func (s *authService) SendRegisterCode(ctx context.Context, username, email string) error {
+	if err := s.usernameFree(ctx, username); err != nil {
+		return err
+	}
+	return s.local.Registration.Start(ctx, localaccount.RegistrationStart{Username: username, Email: email})
+}
+
+func (s *authService) Register(ctx context.Context, input RegisterInput) (*Registered, error) {
+	if err := s.usernameFree(ctx, input.Username); err != nil {
+		return nil, err
+	}
+	out, err := s.local.Registration.Complete(ctx, localaccount.Registration{
+		Username: input.Username, Email: input.Email, Code: input.Code, Password: input.Password, Name: input.Nickname, Device: input.Device,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("创建 session 失败: %w", err)
+		if out != nil {
+			// 账号已经占着用户名与邮箱, 而口令没写进去: 本人注册不了第二次、也找不回, 只能由管理员处理
+			slog.ErrorContext(ctx, "账号已经建好, 之后的步骤失败了", "user_id", string(out.UserID), "err", err)
+		}
+		return nil, err
 	}
-	refreshExpiresAt := sessionRec.ExpiresAt
-
-	signResult, err := s.authClient.Sign(ctx, AccessClaimsFor(user, sessionRec.ID), s.cfg.AccessTokenTTL)
+	registered := &Registered{PasswordSet: s.signIns.FinishAfterPassword(ctx, out.Step)}
+	if registered.Login != nil {
+		registered.User = registered.Login.User
+		return registered, nil
+	}
+	uid, err := binuuid.Parse(string(out.UserID))
 	if err != nil {
-		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
+		return nil, fmt.Errorf("新账号的编号不合法: %w", err)
 	}
-
-	s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusSuccess, "")
-	if err := s.userRepo.UpdateLastLogin(ctx, user.ID); err != nil {
-		// ⚠️ 非关键路径: 失败不阻塞登录。⛔ 但【必须记】——
-		//
-		// 这里原本是 `_ = err`, 也就是"仅记日志"这句注释描述的事情根本没发生。
-		// 于是 2026-09-05 的 login_count 缺陷(每次登录都 1054, last_login_at
-		// 从此不再更新)【完全没有症状】, 只在 GORM 自己的 stderr 里刷了一整天。
-		//
-		// ⭐ "非关键" 说的是不该阻塞请求, 不是不该被看见。
-		// 一个持续失败的非关键路径, 与一个偶发失败的非关键路径,
-		// 是完全不同的两件事 —— 而不记日志就分不出来。
-		slog.WarnContext(ctx, "更新最后登录时间失败", "err", err, "user_id", user.ID.String())
+	if registered.User, err = s.userRepo.GetByID(ctx, uid); err != nil {
+		return nil, fmt.Errorf("读回新账号失败: %w", err)
 	}
-
-	// ⚠️ 权限随响应返回是给前端【渲染】用的, 不是门禁依据。
-	// 读失败不阻断登录 —— 前端少显示一个入口, 好过登不进去;
-	// 而真正的门禁在网关, 它会自己现查。
-	perms, permErr := s.permRepo.ListByUserID(ctx, user.ID)
-	if permErr != nil {
-		slog.WarnContext(ctx, "登录时读取权限失败, 响应中权限集将为空",
-			"err", permErr, "user_id", user.ID.String())
-		perms = []string{}
-	}
-
-	return &LoginResult{
-		Permissions:      perms,
-		AccessToken:      signResult.Token,
-		RefreshToken:     refreshToken,
-		AccessExpiresAt:  signResult.ExpiresAt,
-		RefreshExpiresAt: refreshExpiresAt,
-		User:             user,
-	}, nil
+	return registered, nil
 }
 
-// recordLoginAttempt 写一条登录日志 (成功 / 失败都写, 失败时 userID 可能是 0)。
-func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID, input LoginInput, status, failureReason string) {
-	// 跟 Java 一致: 找不到用户时 (userID=0) 跳过, 因为 user_logins.user_id 是 NOT NULL
-	if userID.IsZero() {
-		return
+// SetupPassword 见接口。原来的口令 (有的话) 与全部会话就此失效, 由内核做。
+func (s *authService) SetupPassword(ctx context.Context, input PasswordSetupInput) (PasswordSet, error) {
+	step, err := s.local.Registration.AcceptSetup(ctx, localaccount.SetupAcceptance{
+		Identifier: input.Identifier, Code: input.Code, Password: input.Password, Device: input.Device,
+	})
+	if err != nil {
+		return PasswordSet{}, err
 	}
+	return s.signIns.FinishAfterPassword(ctx, step), nil
+}
 
-	rec := &model.LoginRecord{
-		UserID:        userID,
-		IPAddress:     input.ClientIP,
-		DeviceInfo:    sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
-		LoginStatus:   status,
-		FailureReason: failureReason,
+// usernameFree 用户名没有被【任何一种】账号占着 (软删的也算)。
+//
+// 为什么在内核之前先查一次: 两种账号共用唯一约束, 而内核看不见第三方账号 —— 不先查的话, 要到填完验证码、建号撞约束时
+// 才说名字被占, 那时验证码已经作废。没开放自助注册时不查, 由内核直接拒绝 (否则拒绝之前先说出了名字有没有人用)。
+func (s *authService) usernameFree(ctx context.Context, username string) error {
+	name := strings.TrimSpace(username)
+	if name == "" || s.local.Policy().Registration != localaccount.RegistrationOpen {
+		return nil
 	}
-	// 写不进只丢这一条登录记录, 不影响登录本身; 但要留痕
-	if err := s.loginRepo.Insert(ctx, rec); err != nil {
-		slog.WarnContext(ctx, "登录记录写入失败", "user_id", userID.String(), "login_status", status, "err", err)
+	taken, err := s.userRepo.ExistsByUsername(ctx, name)
+	if err != nil {
+		return fmt.Errorf("%w: %w", localaccount.NewError(localaccount.CodeLookupUnavailable, "查询用户名失败"), err)
 	}
+	if taken {
+		return localaccount.NewError(localaccount.CodeUsernameTaken, "用户名已被占用")
+	}
+	return nil
 }
 
 // ============ Logout ============
@@ -406,12 +278,8 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 	if !ready || out.Session.ID != prep.sessionID || out.Session.UserID != prep.userID {
 		// 契约上不会发生 (预查与轮换用同一组条件查同一张表); 发生了就是存储或编排出错。
 		// ⛔ 不交出预先签好的 access —— 它的 sid / userId 对不上这条会话。
-		// 轮换出的会话没人持有, 吊销它 (⭐ 脱离取消的 ctx: 调用方走了, 清理也得做完)。
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-		if lerr := s.sessions.Logout(cleanupCtx, out.NewRefreshToken); lerr != nil {
-			slog.WarnContext(ctx, "吊销对不上的会话失败", "session_id", out.Session.ID, "err", lerr)
-		}
+		// 轮换出的会话没人持有, 吊销它。
+		s.devices.Discard(ctx, out.NewRefreshToken, out.Session.ID)
 		slog.ErrorContext(ctx, "续期预查与轮换结果不一致",
 			"session_id", out.Session.ID, "prepared", ready)
 		return nil, errors.New("续期预查与轮换结果不一致")
@@ -452,20 +320,22 @@ func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (
 	if err != nil {
 		return preparedRefresh{}, false, fmt.Errorf("会话里的 user_id 非法: %w", err)
 	}
+	// ⭐ 先读纪元、后读账号: 恰好在这时封禁的, 要么下面读到不能用, 要么令牌早于它推出来的纪元
+	epochs := s.tokens.LoadEpochs(ctx, uid)
 	user, err := s.userRepo.GetByID(ctx, uid)
 	if err != nil && !errors.Is(err, ErrUserNotFound) {
 		return preparedRefresh{}, false, fmt.Errorf("查询用户失败: %w", err)
 	}
-	if err != nil || !user.Status.CanLogin() {
-		// ⭐ 不签: 这次轮换必被拒 (同一个 CanLogin 判据), 签了也交不出去;
+	if err != nil || !user.CanSignIn() {
+		// ⭐ 不签: 这次轮换必被拒 (同一个 CanSignIn 判据), 签了也交不出去;
 		// 而 auth 不可用时去签只会把本该的 401 变成 500。
 		return preparedRefresh{}, false, nil
 	}
 
 	// ⭐ 轮换后会话 id 不变 —— 会话是同一条, 变的只是凭证。
-	access, err := s.signWithRetry(ctx, AccessClaimsFor(user, rec.ID))
+	access, err := s.tokens.Sign(ctx, user, rec.ID, epochs, time.Time{})
 	if err != nil {
-		return preparedRefresh{}, false, fmt.Errorf("签发 access_token 失败: %w", err)
+		return preparedRefresh{}, false, err
 	}
 	return preparedRefresh{sessionID: rec.ID, userID: rec.UserID, access: access}, true, nil
 }
@@ -482,37 +352,6 @@ func refreshFailure(err error) error {
 		return ErrInvalidRefreshToken
 	}
 	return fmt.Errorf("刷新会话失败: %w", err)
-}
-
-// signRetryDelays 是签发失败后、下一次尝试前的等待 —— 共 len+1 次尝试。
-//
-// ⭐ 为什么值得重试: auth 有 2 个以上副本, 典型的失败是滚动发布 / 驱逐时连到了正在退出的那个 Pod
-// (connection refused, 立即失败), 下一次大概率落到健康的副本上。
-// ⚠️ 每次尝试另有 signAttemptTimeout 封顶 —— 不封的话会继承 client 的 10s 超时,
-// 一个挂住的 auth 会让续期请求等上半分钟。
-var signRetryDelays = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond}
-
-const signAttemptTimeout = 1500 * time.Millisecond
-
-// signWithRetry 签发 access token, 对短暂故障做有界重试 (最坏约 5 秒)。调用方取消则立即停止。
-func (s *authService) signWithRetry(ctx context.Context, claims *authv1.AccessClaims) (*client.SignResult, error) {
-	for attempt := 0; ; attempt++ {
-		attemptCtx, cancel := context.WithTimeout(ctx, signAttemptTimeout)
-		res, err := s.authClient.Sign(attemptCtx, claims, s.cfg.AccessTokenTTL)
-		cancel()
-		if err == nil {
-			return res, nil
-		}
-		if attempt >= len(signRetryDelays) || ctx.Err() != nil {
-			return nil, err
-		}
-		slog.WarnContext(ctx, "签发 access_token 失败, 重试", "attempt", attempt+1, "err", err)
-		select {
-		case <-ctx.Done():
-			return nil, err
-		case <-time.After(signRetryDelays[attempt]):
-		}
-	}
 }
 
 // backfillDeviceInfo 给登录时没留下设备名的会话补一次 device_info (用户 2026-10-11 裁定)。

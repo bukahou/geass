@@ -17,19 +17,23 @@ type RetentionKeep struct {
 	Verifications time.Duration
 	Sessions      time.Duration
 	Logins        time.Duration
+	Mail          time.Duration
 }
 
-// RetentionJobs 定期清理的任务清单: 每条规则配上自己的保留期。
+// RetentionJobs 定期清理的任务清单: 每条规则配上自己的保留期。身份内核的表由它自己清 (RunMaintenance)。
 func RetentionJobs(db *gorm.DB, keep RetentionKeep) []retention.Job {
-	rules := []struct {
+	type kept struct {
 		rule repository.RetentionRule
 		keep time.Duration
-	}{
-		{repository.FailureRetention(repository.TableFailureAccount), keep.Failures},
-		{repository.FailureRetention(repository.TableFailureIP), keep.Failures},
-		{repository.VerificationRetention(model.VerificationToken{}.TableName()), keep.Verifications},
+	}
+	rules := []kept{
+		{repository.RetiredVerifications(), keep.Verifications},
 		{repository.SessionRetention(model.Session{}.TableName()), keep.Sessions},
 		{repository.LoginRetention(model.LoginRecord{}.TableName()), keep.Logins},
+		{repository.MailDeliveryRetention(model.MailDelivery{}.TableName()), keep.Mail},
+	}
+	for _, rule := range repository.RetiredFailures() {
+		rules = append(rules, kept{rule, keep.Failures})
 	}
 	jobs := make([]retention.Job, 0, len(rules))
 	for _, r := range rules {

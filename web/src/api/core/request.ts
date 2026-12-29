@@ -5,10 +5,18 @@
  */
 import axios, { AxiosInstance, AxiosResponse, AxiosRequestConfig } from "axios";
 import { apiConfig } from "./config";
-import { ApiError, isApiErrorBody } from "./error";
+import { apiErrorOf } from "./error";
 import { clearAccountStorage } from "./accountStorage";
 import { AUTH_STORAGE_KEY } from "./authStorageKey";
-import { renewAccessToken, storedToken } from "./renewal";
+import { hasStoredLogin, renewAccessToken, storedToken } from "./renewal";
+import { unansweredPasswordChange } from "./unansweredPasswordChange";
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** 这个请求发出时已经占着续期的锁 (withCrossTabLock), 只有让整套登录作废的那两个请求有 */
+    holdsRenewalLock?: boolean;
+  }
+}
 
 /**
  * Create base Axios instance
@@ -47,23 +55,23 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
 
     // 认证端点 (/api/auth/*) 的 401 多半是凭据错误 (密码错、验证码错), 不走刷新/登出,
-    // 以 ApiError 抛给业务层 (登录框用 toUserMessage 展示后端的 message)。
+    // 以 ApiError 抛给业务层 (登录、注册这些页面按 reason 选文字, 见 components/auth/failure)。
     // ⚠️ 但同一组端点里也有要带 token 的 (登录设备列表、退出): token 过期时后端带
     //   X-Token-Expired: true —— 那种 401 要照常走下面的刷新, 否则过期后进「登录设备」页永远不会续期。
     if (error.response?.status === 401 && originalRequest?.url?.includes("/api/auth/") && !isTokenExpired(error)) {
-      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
+      throw apiErrorOf(error.response) ?? error;
     }
 
     // ⭐ 访客 (没带 token) 的 401: 只是"这个要登录", ⛔ 不走刷新 / 过期流程 ——
     //   过期流程会清登录态并跳回首页, 若首页本身触发了这个请求就成了无限刷新。
     if (error.response?.status === 401 && !originalRequest?.headers?.Authorization) {
-      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
+      throw apiErrorOf(error.response) ?? error;
     }
 
     // ⚠️ keepalive = 页面正在离开时发的最后一次上报: ⛔ 不去续期 —— 续到的新令牌来不及存下, 手里的旧令牌却已经作废,
     //   下次打开再用它会被当成被盗。丢的只是这一次上报 (播放中每 10 秒、暂停时都已报过)。
     if (error.response?.status === 401 && originalRequest?.fetchOptions?.keepalive) {
-      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data, error.response.status) : error;
+      throw apiErrorOf(error.response) ?? error;
     }
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
@@ -73,11 +81,13 @@ axiosInstance.interceptors.response.use(
           ? originalRequest.headers.Authorization.replace("Bearer ", "")
           : null;
       // 没续成但登录还有效时这里直接抛出: 只有这次请求失败, 不登出
-      const newToken = await renewAccessToken(oldToken);
+      const newToken = await renewAccessToken(oldToken, originalRequest.holdsRenewalLock);
       if (newToken) {
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return axiosInstance(originalRequest);
       }
+      // 已经退出了 (刚在这里或别的标签页点了退出、改了密码): 只有这次请求失败, 页面照没登录的样子画, ⛔ 不整页跳回首页
+      if (!hasStoredLogin()) throw apiErrorOf(error.response) ?? error;
       // 服务器说这次登录不再有效 → 清除登录状态
       handleTokenExpired("Session expired, please login again");
       throw new Error("Session expired");
@@ -95,11 +105,7 @@ axiosInstance.interceptors.response.use(
     //   那是旧站的约定 (每个 API 封装自己用 isApiErrorBody 检查)。改版后页面直接调生成的函数,
     //   没有人做那层检查, 于是: 取数失败被显示成"这里还没有作品", 收藏失败时按钮不回滚,
     //   404 的错误体被当成作品数据去渲染 —— 所有失败处理都形同虚设, 且零报错。
-    if (isApiErrorBody(error.response?.data)) {
-      throw new ApiError(error.response.data, error.response.status);
-    }
-
-    throw error;
+    throw apiErrorOf(error.response) ?? error;
   }
 );
 
@@ -122,7 +128,8 @@ function handleTokenExpired(message: string) {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     clearAccountStorage();
     console.warn("[Auth]", message || "Session expired");
-    window.location.href = "/";
+    // 刚改过密码而没等到回答的, 回到那一页: 没登录进不去, 外壳带去登录页, 那里说清楚
+    window.location.href = unansweredPasswordChange() ?? "/";
   }
 
   setTimeout(() => {

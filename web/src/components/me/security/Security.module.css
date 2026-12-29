@@ -1,0 +1,25 @@
+/* 账号与安全: 一行一样东西, 要改的在那一行下面展开表单 */
+.page { max-width: 760px; margin-top: 30px; }
+.list { list-style: none; margin: 0; padding: 6px; border-radius: 24px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); }
+.row { padding: 14px; border-radius: 18px; }
+.row + .row { margin-top: 2px; }
+.open { background: var(--s2); }
+.item { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--s2); color: var(--tx2); }
+.open .icon { background: var(--s3); }
+.icon svg { width: 20px; height: 20px; }
+.item b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.item small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--tx3); overflow-wrap: anywhere; }
+.below { display: grid; gap: 16px; max-width: 420px; margin: 18px 0 4px 56px; }
+/* 展开的那一行底色与输入框原来的底色相同 */
+.open .below input { background: var(--s1); }
+.lead { font-size: 14.5px; line-height: 1.7; color: var(--tx2); }
+.lead b { color: var(--tx); overflow-wrap: anywhere; }
+.note { font-size: 13px; line-height: 1.6; color: var(--tx3); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+
+@media (max-width: 560px) {
+  .item { grid-template-columns: 42px minmax(0, 1fr); }
+  .item > :nth-child(3) { grid-column: 2; justify-self: start; }
+  .below { margin-left: 0; }
+}

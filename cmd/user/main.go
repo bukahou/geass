@@ -1,34 +1,33 @@
 // Command user 启动 user 服务进程。
 //
-// 比其他服务多 2 个步骤:
-//
-//	3.1 按 env 选 verification.Store 实现 (memory / redis / redis-sentinel)
-//	3.2 按 env 选 mailer.Mailer 实现 (noop / smtp)
+// 比其他服务多的: 按 env 选发信 (noop / smtp) 与泄露口令检查, 接吊销纪元的 Redis, 关停时等在途的信发完。
 package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
+	"os/signal"
+	"sync/atomic"
+	"syscall"
 	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/internal/user"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/config"
+	"github.com/bukahou/geass/internal/user/identitykernel"
 	"github.com/bukahou/geass/internal/user/mailer"
 	"github.com/bukahou/geass/internal/user/retention"
-	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/redistarget"
 	"github.com/bukahou/geass/pkg/revocationstore"
 	"github.com/bukahou/geass/pkg/server"
-	"github.com/bukahou/gokit/localauth"
 
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -78,15 +77,15 @@ func run() int {
 
 	authClient := client.NewAuthClient(cfg.AuthGRPCURL)
 
-	// ---- mailer.Mailer 选实现 (按 env) ----
-	mailerSvc, err := buildMailer(cfg)
+	// ---- 发信选实现 (按 env) ----
+	messageSender, err := buildMailer(cfg)
 	if err != nil {
 		slog.Error("初始化 mailer 失败", "err", err)
 		return 1
 	}
 
 	// ---- 准入策略 (谁能建号) ----
-	admission, err := buildAdmission(cfg.RegisterAdmission)
+	admission, err := identitykernel.ParseAdmission(cfg.RegisterAdmission)
 	if err != nil {
 		slog.Error("解析注册准入策略失败", "err", err, "value", cfg.RegisterAdmission)
 		return 1
@@ -108,27 +107,21 @@ func run() int {
 	}
 
 	// ---- 吊销纪元 (批次三 D1) ----
-	// Redis 可选: 没配不启用; 配了连不上带后台重连继续; 配置写错拒绝启动 (见 pkg/revocationstore)。
+	// Redis 可选: 没配不启用; 配了连不上照常启动、用到时再连; 配置写错拒绝启动 (见 pkg/revocationstore)。
 	// ⚠️ 与 gateway 必须选到同一个 Redis 与同一个 key 前缀 (GEASS_REVOCATION_KEY_PREFIX 两侧共用)。
 	backgroundCtx, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
-	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+	epochs, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
 		Kind: cfg.RevocationStore, URL: cfg.RedisURL,
 		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
-	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	}, cfg.RevocationKeyPrefix)
 	if err != nil {
 		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
 		return 1
 	}
-	revocation := localauth.NewRevocationChecker(revocationStore,
-		localauth.WithRevocationAudit(func(ctx context.Context, e localauth.AuditEvent) {
-			slog.WarnContext(ctx, "吊销纪元查询不可用",
-				"event", string(e.Kind), "user_id", e.UserID, "detail", e.Detail)
-		}))
-	slog.Info("吊销纪元已装配", "store", cfg.RevocationStore,
-		"enabled", revocation.Enabled(), "prefix", cfg.RevocationKeyPrefix)
+	slog.Info("吊销纪元已装配", "store", cfg.RevocationStore, "enabled", epochs != nil, "prefix", cfg.RevocationKeyPrefix)
 	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
-	if !revocation.Enabled() {
+	if epochs == nil {
 		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效",
 			"access_ttl_s", cfg.AccessTokenTTLSeconds)
 	}
@@ -154,31 +147,37 @@ func run() int {
 	}
 	slog.Info("权限缓存已装配", "cache", cfg.PermCache, "enabled", permCacheEnabled)
 
-	if err := user.Register(mux, user.Deps{
-		DB:         gormDB,
-		AuthClient: authClient,
-		// ⭐ 批次四: 验证码 pepper (凭证, 来自 K8s Secret / 本地 env)
+	background, err := user.Register(backgroundCtx, mux, user.Deps{
+		DB:              gormDB,
+		AuthClient:      authClient,
+		Messages:        messageSender,
+		MailContact:     cfg.MailContact,
+		MailHeaderImage: cfg.MailHeaderImage,
+		MailHourlyLimit: cfg.MailHourlyLimit,
+		// 验证码的 HMAC 密钥 (凭证)
 		VerificationPepper: []byte(cfg.VerificationPepper),
-		Mailer:             mailerSvc,
-		AuthSvcCfg: service.AuthServiceConfig{
-			AccessTokenTTL: time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
-		},
-		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
-		RefreshReuseGrace: cfg.RefreshReuseGrace,
-		Admission:         admission,
-		BreachChecker:     breachChecker,
-		Revocation:        revocation,
-		PermCache:         permCache,
-		LoginsKeptFor:     cfg.RetentionLogins,
-	}); err != nil {
+		AccessTokenTTL:     time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
+		RefreshTokenTTL:    time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
+		RefreshReuseGrace:  cfg.RefreshReuseGrace,
+		Admission:          admission,
+		BreachChecker:      breachChecker,
+		Epochs:             epochs,
+		PermCache:          permCache,
+		LoginsKeptFor:      cfg.RetentionLogins,
+		SocialLogin:        socialLoginConfig(cfg, admission),
+		FrontendBaseURL:    cfg.FrontendBaseURL,
+		AuthRootSecret:     cfg.AuthRootSecret,
+	})
+	if err != nil {
 		slog.Error("业务装配失败", "err", err)
 		return 1
 	}
+	background.Start(backgroundCtx)
 
-	// ---- 定期清理 (登录失败计数 / 验证码 / 失效会话 / 登录历史) ----
+	// ---- 定期清理 (失效会话 / 登录历史, 与换内核之前留下的登录失败计数、验证码) ----
 	sweeper, err := retention.NewSweeper(cfg.RetentionInterval, user.RetentionJobs(gormDB, user.RetentionKeep{
 		Failures: cfg.RetentionFailures, Verifications: cfg.RetentionVerifications,
-		Sessions: cfg.RetentionSessions, Logins: cfg.RetentionLogins,
+		Sessions: cfg.RetentionSessions, Logins: cfg.RetentionLogins, Mail: cfg.RetentionMail,
 	})...)
 	if err != nil {
 		slog.Error("装配定期清理失败", "err", err)
@@ -189,23 +188,75 @@ func run() int {
 	go sweeper.Run(sweeperCtx)
 	slog.Info("定期清理已装配", "interval", cfg.RetentionInterval.String(),
 		"failures", cfg.RetentionFailures.String(), "verifications", cfg.RetentionVerifications.String(),
-		"sessions", cfg.RetentionSessions.String(), "logins", cfg.RetentionLogins.String())
+		"sessions", cfg.RetentionSessions.String(), "logins", cfg.RetentionLogins.String(), "mail", cfg.RetentionMail.String())
 
 	// ---- 启动 + 优雅关停 ----
-	if err := server.Run(
+	stopping := noteStopSignal()
+	runErr := server.Run(
 		context.Background(),
 		server.Config{Addr: cfg.GRPCPort},
 		mux,
 		server.WithKind(server.Kind(cfg.ServerKind)),
-	); err != nil {
-		slog.Error("服务运行失败", "err", err)
+	)
+	// 已经不接请求了 (不管是不是正常停下的): 等在途的信发完, 不等就丢了
+	drainCtx, cancelDrain := context.WithTimeout(context.Background(), drainBudget(stopping()))
+	defer cancelDrain()
+	background.Drain(drainCtx)
+	if runErr != nil {
+		slog.Error("服务运行失败", "err", runErr)
 		return 1
 	}
 	return 0
 }
 
-// buildMailer 按 env 选 mailer 实现。
-func buildMailer(cfg config.Config) (mailer.Mailer, error) {
+const (
+	// maxDrain 关停时最多等在途的信多久
+	maxDrain = 20 * time.Second
+	// afterSignal 从收到停止信号起, 到开始刷出日志与追踪为止一共能用多久。
+	//
+	// Pod 的宽限是 30 秒, 里面先有 5 秒的 preStop, 收到信号之后只剩 25 秒; 停止接请求最多 10 秒 (pkg/server 的
+	// ShutdownTimeout), 再给 OTel 刷缓冲区留 4 秒。⛔ 不能不看已经过了多久就固定等 20 秒: 停得慢时会超过宽限, 被强制结束。
+	afterSignal = 21 * time.Second
+)
+
+// drainBudget 现在还能等多久; since 是收到停止信号之后过了多久。
+func drainBudget(since time.Duration) time.Duration {
+	return max(0, min(maxDrain, afterSignal-since))
+}
+
+// noteStopSignal 记下停止信号是什么时候来的; 返回的函数给出那之后过了多久 (没来过是 0)。
+// 停止本身仍由 pkg/server 处理, 这里只是另听一份。
+func noteStopSignal() (since func() time.Duration) {
+	var at atomic.Pointer[time.Time]
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		<-signals
+		now := time.Now()
+		at.Store(&now)
+	}()
+	return func() time.Duration {
+		if t := at.Load(); t != nil {
+			return time.Since(*t)
+		}
+		return 0
+	}
+}
+
+// socialLoginConfig 第三方登录的配置; 没配 Google 客户端时是 nil (配了一半在 LoadConfig 就拒绝启动)。
+func socialLoginConfig(cfg config.Config, admission identitykernel.Admission) *identitykernel.SocialConfig {
+	if !cfg.SocialLoginConfigured() {
+		slog.Info("第三方登录没有装配: 没配 Google 客户端 (GEASS_USER_GOOGLE_CLIENT_ID / GEASS_USER_GOOGLE_CLIENT_SECRET), 登录入口按暂时不可用处理")
+		return nil
+	}
+	return &identitykernel.SocialConfig{
+		PublicURL: cfg.PublicURL, FrontendBaseURL: cfg.FrontendBaseURL, RootSecret: cfg.AuthRootSecret,
+		Upstream: identitykernel.GoogleUpstream(cfg.GoogleClientID, cfg.GoogleClientSecret), Admission: admission,
+	}
+}
+
+// buildMailer 按 env 选发信的实现。
+func buildMailer(cfg config.Config) (localaccount.MessageSender, error) {
 	switch cfg.Mailer {
 	case "smtp":
 		if cfg.SMTPUsername == "" || cfg.SMTPPassword == "" {
@@ -219,7 +270,7 @@ func buildMailer(cfg config.Config) (mailer.Mailer, error) {
 			From:     cfg.SMTPFrom,
 		}), nil
 	case "noop", "":
-		return mailer.NewNoopMailer(slog.Default()), nil
+		return mailer.NewNoopMailer(), nil
 	default:
 		return nil, fmtError("不支持的 mailer: " + cfg.Mailer)
 	}
@@ -233,54 +284,20 @@ type configError struct{ msg string }
 
 func (e *configError) Error() string { return e.msg }
 
-// buildAdmission 把配置串解析成准入策略。
+// buildBreachChecker 按配置选实现。
 //
-// 取值: "all" / "none" / "domains:a.com,b.com"
-//
-// ⛔ 无法识别的取值【报错而不是回退到某个默认】。
-// 回退是这类开关最典型的失效方式: 一个拼错的策略名会静默变成"谁都能注册",
-// 而配置文件里明明白白写着一条看起来很严的规则 —— 没有任何症状提示它没生效。
-// 报错则让拼错在启动时立刻可见。
-func buildAdmission(spec string) (localauth.Admission, error) {
-	switch {
-	case spec == "all":
-		return localauth.AdmitAll(), nil
-	case spec == "none":
-		return localauth.AdmitNone(), nil
-	case strings.HasPrefix(spec, "domains:"):
-		list := strings.Split(strings.TrimPrefix(spec, "domains:"), ",")
-		// ⚠️ 空列表 = 拒绝所有 (见 AdmitEmailDomains)。这里提前拦一道并说清楚,
-		// 否则 "domains:" 这个明显是写漏了的配置会安静地把注册全关掉。
-		var n int
-		for _, d := range list {
-			if strings.TrimSpace(d) != "" {
-				n++
-			}
-		}
-		if n == 0 {
-			return nil, errors.New(`"domains:" 后面没有任何域名 —— 想关闭注册请显式写 "none"`)
-		}
-		return localauth.AdmitEmailDomains(list...), nil
-	default:
-		return nil, fmt.Errorf("无法识别的准入策略 %q (可选: all / none / domains:a.com,b.com)", spec)
-	}
-}
-
-// buildBreachChecker 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。
-//
-// ⚠️ 返回 nil 是合法的 —— Deps.BreachChecker 为 nil 时模块内部
-// 换成 no-op。⛔ 但那与"构造失败"是两回事: 前者是选择, 后者是错误。
-func buildBreachChecker(cfg config.Config) (localauth.BreachChecker, error) {
+// ⚠️ 返回 nil 是合法的 (不检查, 启动日志写明); ⛔ 但那与"构造失败"是两回事: 前者是选择, 后者是错误。
+func buildBreachChecker(cfg config.Config) (localaccount.BreachChecker, error) {
 	switch cfg.BreachChecker {
 	case "", "noop":
-		return nil, nil // 模块内部换 no-op
+		return nil, nil
 	case "pwned":
-		return localauth.NewPwnedRangeChecker(), nil
+		return localaccount.NewPwnedBreachChecker(), nil
 	case "local":
 		if cfg.BreachDataPath == "" {
 			return nil, fmt.Errorf("BreachChecker=local 但没配 GEASS_USER_BREACH_DATA_PATH")
 		}
-		return localauth.NewLocalBreachChecker(cfg.BreachDataPath)
+		return localaccount.NewLocalBreachList(cfg.BreachDataPath)
 	default:
 		return nil, fmt.Errorf("不支持的 BreachChecker: %s", cfg.BreachChecker)
 	}

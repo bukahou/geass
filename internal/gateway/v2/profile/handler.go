@@ -1,4 +1,4 @@
-// Package profile 实现 API v2 的账号层 —— "我是谁"。
+// Package profile 实现 API v2 的账号层 —— "我是谁" (handler.go), 与账号与安全 (security.go)。
 //
 // ⭐ 为什么单独成包而不放进 me: me 包的定位是【我与内容的关系】(历史 / 收藏 /
 // 今天一部), 全部落在 history / favorite 两个下游上。账号身份是另一个下游 (user),
@@ -70,6 +70,7 @@ func toAuthUser(u *userv1.User) api.AuthUser {
 		Status:        ptr(u.GetStatus()),
 		EmailVerified: ptr(u.GetEmailVerified()),
 		CreatedAt:     timePtr(u.GetCreatedAt()),
+		AuthType:      authTypeOf(u.GetAuthType()),
 	}
 }
 
@@ -96,4 +97,12 @@ func emptyIfNil(perms []string) []string {
 		return []string{}
 	}
 	return perms
+}
+
+// authTypeOf 不认识的不给: 页面分不清是哪种账号时, 宁可先不显示「账号与安全」。
+func authTypeOf(v string) *api.AuthType {
+	if t := api.AuthType(v); t.Valid() {
+		return &t
+	}
+	return nil
 }

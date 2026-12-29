@@ -110,10 +110,11 @@ func newRefreshEnv(t *testing.T, open func(*testing.T, binuuid.ID) localauth.Ses
 		t.Fatal(err)
 	}
 	env.guard = guard
+	tokens := newTestTokens(t, auth, nil)
 	env.svc = &authService{
-		cfg:           AuthServiceConfig{AccessTokenTTL: time.Hour},
+		tokens:        tokens,
+		devices:       testDevices(t, guard, env.users, tokens),
 		userRepo:      env.users,
-		authClient:    auth,
 		sessions:      guard,
 		sessionLookup: env.store,
 	}

@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
@@ -38,6 +41,14 @@ type fakeAccounts struct {
 	logins  *userv1.ListLoginAttemptsRequest
 	release *userv1.ReleaseLockoutRequest
 	locked  *userv1.ListLockoutsResponse
+	mail    *userv1.GetMailReportResponse
+	created *userv1.CreateAccountRequest
+	issued  *userv1.IssueSetupCodeRequest
+	code    *userv1.SetupCode
+}
+
+func (f *fakeAccounts) GetMailReport(context.Context, *connect.Request[userv1.GetMailReportRequest]) (*connect.Response[userv1.GetMailReportResponse], error) {
+	return connect.NewResponse(f.mail), nil
 }
 
 func (f *fakeAccounts) refuse() error {
@@ -60,11 +71,24 @@ func (f *fakeAccounts) RevokeAccountDevices(context.Context, *connect.Request[us
 	return connect.NewResponse(&userv1.RevokeAccountDevicesResponse{Revoked: 2, AccessMinutes: 15}), f.refuse()
 }
 
+func (f *fakeAccounts) CreateAccount(_ context.Context, r *connect.Request[userv1.CreateAccountRequest]) (*connect.Response[userv1.CreateAccountResponse], error) {
+	f.created = r.Msg
+	return connect.NewResponse(&userv1.CreateAccountResponse{Account: &userv1.AccountBrief{Id: accountTwo, Username: "two", Name: "乙"}, SetupCode: f.code}), nil
+}
+func (f *fakeAccounts) IssueSetupCode(_ context.Context, r *connect.Request[userv1.IssueSetupCodeRequest]) (*connect.Response[userv1.IssueSetupCodeResponse], error) {
+	f.issued = r.Msg
+	out := &userv1.IssueSetupCodeResponse{SetupCode: f.code}
+	if r.Msg.GetSuspectedCompromise() {
+		out.Revoked = &userv1.RevokeAccountDevicesResponse{Revoked: 2, AtOnce: true, AccessMinutes: 15}
+	}
+	return connect.NewResponse(out), f.refuse()
+}
+
 func (f *fakeAccounts) ListAccounts(_ context.Context, r *connect.Request[userv1.ListAccountsRequest]) (*connect.Response[userv1.ListAccountsResponse], error) {
 	f.list = r.Msg
 	return connect.NewResponse(&userv1.ListAccountsResponse{Total: 2, PageCount: 1, Accounts: []*userv1.Account{
-		{Profile: &userv1.AccountBrief{Id: accountOne, Name: "甲"}, Permissions: []string{"*"}, Status: "active"},
-		{Profile: &userv1.AccountBrief{Id: accountTwo, Name: "乙"}, Status: "banned"},
+		{Profile: &userv1.AccountBrief{Id: accountOne, Name: "甲"}, Permissions: []string{"*"}, Status: "active", PasswordSet: true, SetupCodeNote: "不能重置的原因", ProviderName: "Google"},
+		{Profile: &userv1.AccountBrief{Id: accountTwo, Name: "乙"}, Status: "banned", CanIssueSetupCode: true},
 	}}), nil
 }
 
@@ -139,6 +163,10 @@ func TestProtected_原因翻成错误码(t *testing.T) {
 		if got, ok := ban.(api.UpdateUserStatusdefaultJSONResponse); err != nil || !ok || got.Body.Code != code {
 			t.Errorf("封禁: %+v %v", ban, err)
 		}
+		setup, err := h.IssueAdminSetupCode(ctx, api.IssueAdminSetupCodeRequestObject{UserId: id, Body: &api.IssueAdminSetupCodeJSONRequestBody{}})
+		if got, ok := setup.(api.IssueAdminSetupCodedefaultJSONResponse); err != nil || !ok || got.StatusCode != 412 || got.Body.Code != code {
+			t.Errorf("发设定码: %+v %v", setup, err)
+		}
 		all, err := h.RevokeAdminAccountSessions(ctx, api.RevokeAdminAccountSessionsRequestObject{UserId: id})
 		if got, ok := all.(api.RevokeAdminAccountSessionsdefaultJSONResponse); err != nil || !ok || got.Body.Code != code {
 			t.Errorf("全部退出: %+v %v", all, err)
@@ -163,6 +191,9 @@ func TestListAdminAccounts(t *testing.T) {
 	if page.Items[0].WatchedSeconds != 0 || page.Items[1].WatchedSeconds != 77 || page.RecentViewers != 1 || page.Items[0].Permissions[0] != (api.AdminHeldPermission{Key: "*", Label: "全部权限"}) || page.Items[1].Permissions == nil {
 		t.Errorf("合起来的不对: %+v", page)
 	}
+	if a, b := page.Items[0], page.Items[1]; !a.PasswordSet || a.CanIssueSetupCode || a.SetupCodeNote == nil || *a.SetupCodeNote != "不能重置的原因" || b.PasswordSet || !b.CanIssueSetupCode || b.SetupCodeNote != nil || a.ProviderName == nil || *a.ProviderName != "Google" || b.ProviderName != nil {
+		t.Errorf("能不能发设定码没有照下游说的给: %+v", page.Items)
+	}
 	for _, p := range []api.ListAdminAccountsParams{{Filter: ptr(api.AdminAccountFilter("x"))}, {Page: ptr(int32(0))}} {
 		if _, err := h.ListAdminAccounts(ctx, api.ListAdminAccountsRequestObject{Params: p}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%+v 应 400, 实际 %v", p, err)
@@ -173,6 +204,54 @@ func TestListAdminAccounts(t *testing.T) {
 		if err != nil || (got.(api.FindAdminAccount200JSONResponse).UserId != nil) != want {
 			t.Errorf("按名字找 %q: %+v %v", name, got, err)
 		}
+	}
+}
+
+// 建号与发设定码: 选项原样下传, 回答带 no-store; 下游没给码时建号照样成功 (没有码), 发码则算失败。
+func TestSetupCode_回答(t *testing.T) {
+	ctx, id := context.Background(), uuid.MustParse(accountTwo)
+	users := &fakeAccounts{code: &userv1.SetupCode{Username: "two", Code: "ABCD", ExpiresAt: timestamppb.New(time.Unix(1_900_000_000, 0))}}
+	h := NewHandler(users, nil)
+	create := func() *httptest.ResponseRecorder {
+		t.Helper()
+		resp, err := h.CreateAdminAccount(ctx, api.CreateAdminAccountRequestObject{Body: &api.CreateAdminAccountJSONRequestBody{Username: "two", Email: ptr("two@example.test"), EmailVerified: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		if err := resp.VisitCreateAdminAccountResponse(w); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	issue := func(suspected bool) (*httptest.ResponseRecorder, error) {
+		resp, err := h.IssueAdminSetupCode(ctx, api.IssueAdminSetupCodeRequestObject{UserId: id, Body: &api.IssueAdminSetupCodeJSONRequestBody{SuspectedCompromise: suspected}})
+		if err != nil {
+			return nil, err
+		}
+		w := httptest.NewRecorder()
+		return w, resp.VisitIssueAdminSetupCodeResponse(w)
+	}
+
+	w := create()
+	if w.Code != 201 || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), `"code":"ABCD"`) || !strings.Contains(w.Body.String(), `"username":"two"`) {
+		t.Errorf("建号: %d %v %s", w.Code, w.Header(), w.Body)
+	}
+	if users.created.GetEmail() != "two@example.test" || !users.created.GetEmailVerified() || users.created.GetName() != "" {
+		t.Errorf("没有原样下传: %v", users.created)
+	}
+	for _, suspected := range []bool{false, true} {
+		w, err := issue(suspected)
+		if err != nil || w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), `"revoked"`) != suspected || users.issued.GetSuspectedCompromise() != suspected {
+			t.Errorf("发码 (怀疑被盗 %v): %v %+v", suspected, err, w)
+		}
+	}
+	users.code = nil
+	if w := create(); w.Code != 201 || strings.Contains(w.Body.String(), "setupCode") {
+		t.Errorf("没有码的建号: %d %s", w.Code, w.Body)
+	}
+	if _, err := issue(false); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("没有码却说发出去了: %v", err)
 	}
 }
 

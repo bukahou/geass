@@ -1,0 +1,19 @@
+/* 颜色是 Google 规范里定死的, 不跟着外观变 */
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #747775;
+  color: #1f1f1f;
+  font: 700 16px/1.3 var(--f);
+  text-align: center;
+  transition: background-color 0.2s;
+}
+.google:hover { background: #eef0f3; }
+.google:focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
+.google svg { flex: none; width: 20px; height: 20px; }

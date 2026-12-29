@@ -6,11 +6,12 @@ import (
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// 后台的运维页: 缓存与操作记录, 下游 admin 服务。
+// 后台的运维页: 缓存与操作记录, 下游 admin 服务; 发信, 下游 user 服务。
 
 // cacheKeyTag 标签库, 各类共用的那一份; 其余的 key 就是媒体类型。
 const cacheKeyTag = "tag"
@@ -54,6 +55,35 @@ func (h *Handler) GetAdminCache(ctx context.Context, _ api.GetAdminCacheRequestO
 		out.Groups = append(out.Groups, api.AdminCacheGroup{Key: key, Entries: g.Keys, LatestAddedAt: timePtr(g.GetLatestAddedAt())})
 	}
 	return api.GetAdminCache200JSONResponse(out), nil
+}
+
+// GetAdminMail GET /api/v2/admin/mail —— 发信的情况, 下游 user 服务。
+func (h *Handler) GetAdminMail(ctx context.Context, _ api.GetAdminMailRequestObject) (api.GetAdminMailResponseObject, error) {
+	resp, err := h.user.GetMailReport(ctx, client.NewMediaRequest(ctx, &userv1.GetMailReportRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	m := resp.Msg
+	out := api.AdminMailReport{
+		GeneratedAt: m.GetGeneratedAt().AsTime(), Enabled: m.GetEnabled(), WindowDays: m.GetWindowDays(), Sent: m.GetSent(), Failed: m.GetFailed(),
+		LastSentAt: timePtr(m.GetLastSentAt()), RecentFailures: make([]api.AdminUndeliveredLetter, 0, len(m.GetRecentFailures())),
+	}
+	for _, l := range m.GetRecentFailures() {
+		out.RecentFailures = append(out.RecentFailures, toUndelivered(l))
+	}
+	return api.GetAdminMail200JSONResponse(out), nil
+}
+
+func toUndelivered(l *userv1.UndeliveredLetter) api.AdminUndeliveredLetter {
+	return api.AdminUndeliveredLetter{At: l.GetAt().AsTime(), Letter: l.GetLetter(), Reason: l.GetReason()}
+}
+
+// toMailFailures 总览的「需要处理」用; 近几天没有没寄出的就是 nil。
+func toMailFailures(m *userv1.GetMailReportResponse) *api.AdminMailFailures {
+	if m.GetFailed() == 0 || len(m.GetRecentFailures()) == 0 {
+		return nil
+	}
+	return &api.AdminMailFailures{WindowDays: m.GetWindowDays(), Count: m.GetFailed(), Latest: toUndelivered(m.GetRecentFailures()[0])}
 }
 
 func (h *Handler) purgeCache(ctx context.Context, resource string) (api.AdminCachePurged, error) {

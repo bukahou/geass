@@ -90,7 +90,7 @@ func TestModelTagsMatchSchema(t *testing.T) {
 		{"Permission", "user_permissions", reflect.TypeOf(model.Permission{})},
 		{"LoginRecord", "user_logins", reflect.TypeOf(model.LoginRecord{})},
 		{"Identity", "identities", reflect.TypeOf(model.Identity{})},
-		{"VerificationToken", "verification_tokens", reflect.TypeOf(model.VerificationToken{})},
+		{"MailDelivery", "mail_deliveries", reflect.TypeOf(model.MailDelivery{})},
 	}
 
 	for _, m := range models {
@@ -125,18 +125,12 @@ func TestColumnConstantsMatchSchema(t *testing.T) {
 				"用到它的查询会在运行时 1054", c)
 		}
 	}
-	vcols := liveColumns(t, db, "verification_tokens")
-	for _, c := range model.VerificationTokenColumns() {
-		if !vcols[c] {
-			t.Errorf("⛔ 列名常量 %q 在 verification_tokens 表里【不存在】", c)
-		}
-	}
 }
 
 // TestWritePathsActuallyWrite 第三条: 写路径【真的写进去了】。
 //
 // ⚠️ 前两道网证明"列名对得上", 但证明不了"这条 UPDATE 真的改了那一行" ——
-// 而事故里 UpdatePassword 恰恰是【报错并回滚】, 库里的值纹丝不动。
+// 而事故里改口令恰恰是【报错并回滚】, 库里的值纹丝不动 (口令的写现在由 LocalAccountStore 的契约测试守着)。
 // ⭐ 所以这条测试断言的是【库里的值变了】, 不是"没返回 error"。
 func TestWritePathsActuallyWrite(t *testing.T) {
 	db := openSchemaTestDB(t)
@@ -149,7 +143,7 @@ func TestWritePathsActuallyWrite(t *testing.T) {
 		name := "schematest_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 		mail := name + "@example.invalid"
 		hash := "$2a$04$originaloriginalorigin"
-		u := &model.User{ID: id, Username: name, Email: &mail,
+		u := &model.User{Kind: model.KindLocal, ID: id, Username: name, Email: &mail,
 			PasswordHash: &hash, DisplayName: "原昵称", Status: model.StatusActive}
 		if err := repo.Insert(ctx, u); err != nil {
 			t.Fatalf("建测试用户失败: %v", err)
@@ -157,22 +151,6 @@ func TestWritePathsActuallyWrite(t *testing.T) {
 		t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = ?", id) })
 		return u
 	}
-
-	t.Run("⭐ UpdatePassword 真的改了 password_hash", func(t *testing.T) {
-		u := mk(t)
-		const want = "$2a$04$brandnewbrandnewbrand"
-		if err := repo.UpdatePassword(ctx, u.ID, want); err != nil {
-			t.Fatalf("⛔ UpdatePassword 报错 —— 改密与找回密码两条路径都会 500: %v", err)
-		}
-		got, err := repo.GetByID(ctx, u.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.PasswordHash == nil || *got.PasswordHash != want {
-			t.Fatalf("⛔ 没报错但库里没变 —— 更静默的坏法。got=%v want=%q",
-				got.PasswordHash, want)
-		}
-	})
 
 	t.Run("⭐ UpdateInfo 真的改了 display_name, 不动 email", func(t *testing.T) {
 		u := mk(t)

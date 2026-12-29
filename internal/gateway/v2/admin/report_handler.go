@@ -18,6 +18,7 @@ func (h *Handler) GetAdminOverview(ctx context.Context, _ api.GetAdminOverviewRe
 	var (
 		overview *connect.Response[adminv1.GetOverviewResponse]
 		lockouts *connect.Response[userv1.ListLockoutsResponse]
+		mail     *connect.Response[userv1.GetMailReportResponse]
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
@@ -30,6 +31,10 @@ func (h *Handler) GetAdminOverview(ctx context.Context, _ api.GetAdminOverviewRe
 		lockouts, err = h.user.ListLockouts(gctx, client.NewMediaRequest(gctx, &userv1.ListLockoutsRequest{}))
 		return err
 	})
+	g.Go(func() (err error) {
+		mail, err = h.user.GetMailReport(gctx, client.NewMediaRequest(gctx, &userv1.GetMailReportRequest{}))
+		return err
+	})
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
@@ -39,6 +44,7 @@ func (h *Handler) GetAdminOverview(ctx context.Context, _ api.GetAdminOverviewRe
 	}
 	out.FailedLogins.LockedAccounts = int32(len(lockouts.Msg.GetAccounts()))
 	out.FailedLogins.LockedAddresses = int32(len(lockouts.Msg.GetAddresses()))
+	out.MailFailures = toMailFailures(mail.Msg)
 	return api.GetAdminOverview200JSONResponse(out), nil
 }
 

@@ -1,0 +1,27 @@
+{{- define "sentence"}}{{.Before}}{{with .Contact}}{{$.Open}}{{.}}{{$.Close}}{{end}}{{.After}}{{end -}}
+{{.HeadingLine}}
+{{range .Blocks}}
+{{if or (eq .Kind "text") (eq .Kind "hint")}}{{.Text}}
+{{else if eq .Kind "code"}}    {{.Value}}
+
+{{.Valid}}
+{{else if eq .Kind "setup_code"}}{{.Label}}
+
+    {{range $i, $group := .Groups}}{{if $i}} {{end}}{{$group}}{{end}}
+
+{{.Valid}}
+{{else if eq .Kind "row"}}{{.Label}}
+
+    {{.Value}}
+{{else}}{{with .Text}}{{.}}
+{{end}}{{.Label}}
+
+    {{.URL}}
+{{with .Valid}}
+{{.}}
+{{end}}{{end}}{{end}}{{with .Foot}}
+{{template "sentence" .}}
+{{end}}
+--
+{{.Automatic}}{{with .SiteURL}}
+{{.}}{{end}}

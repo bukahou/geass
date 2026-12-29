@@ -1,7 +1,10 @@
 package model
 
 import (
+	"errors"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -12,18 +15,23 @@ import (
 //
 //	① id 从自增 int 改为 BINARY(16) 的 UUIDv7 —— 用户理由「tidb 跳号严重」
 //	② ⛔ 没有 role 列 —— 权限全部在 user_permissions（§22.4）
-//	③ password_hash 可为 NULL —— NULL 表示纯 OIDC 账号
+//	③ password_hash 可为 NULL —— NULL 表示没有口令
 //
-// # ⛔ 不再有 auth_type 列
+// # 账号种类看 kind
 //
-// 旧表用 auth_type 显式区分 password/federated。新模型用
-// `password_hash IS NULL` 表达同一件事 —— 因为它不是「另一个字段的副作用」，
-// 它就是那个事实本身：没有口令哈希的账号，定义上就做不了任何口令操作。
-// 两个字段各存一半的真相，才是会漂移的那种设计。
+// 本地还是第三方是建号时就定下的事实 (见 AccountKind); password_hash 只说有没有口令, 两者不是一回事:
+// 本地账号也可能还没设口令。用什么登录一律看 kind。
 type User struct {
 	ID       binuuid.ID `gorm:"column:id;primaryKey"`
 	Username string     `gorm:"column:username"`
 	Status   Status     `gorm:"column:status"`
+
+	// Kind 账号种类。建号时定下、之后不变; 没写的建不成号 (见 BeforeCreate)。
+	Kind AccountKind `gorm:"column:kind"`
+	// InternalID 第三方账号的稳定键, 由身份内核给, 只存不用。没有就是 nil (存 NULL)。
+	//
+	// ⛔ 不外泄、不进日志; ⛔ 不存空串: 唯一索引只豁免 NULL, 第二个空串会撞。
+	InternalID *string `gorm:"column:internal_id"`
 
 	// PasswordHash 为 nil 表示【纯 OIDC 账号】。
 	//
@@ -33,6 +41,8 @@ type User struct {
 	// 依赖的正是「读出来是什么」。别让存储层制造一个假的空口令。
 	PasswordHash      *string    `gorm:"column:password_hash"`
 	PasswordChangedAt *time.Time `gorm:"column:password_changed_at"`
+	// MustChange 下次登录必须先改口令。
+	MustChange bool `gorm:"column:must_change"`
 
 	// Email 用户【向 geass 证明过】的联系方式（注册时验过码）。
 	//
@@ -46,6 +56,11 @@ type User struct {
 	// 违反的后果：攻击者在邮箱验证宽松的上游注册并填入受害者邮箱，即可通过
 	// 「找回密码」拿到受害者【密码账号】的重置链接，不认亲的隔离被整个抹掉。
 	UpstreamEmail string `gorm:"column:upstream_email"`
+	// UpstreamEmailVerified 上游说 UpstreamEmail 验证过没有。
+	//
+	// ⛔ 与 EmailVerified 是两回事: 那一个说的是用户向 geass 证明过 Email。混用的话, 第三方账号会在资料里
+	// 显示成「邮箱已验证」而 Email 是空的。
+	UpstreamEmailVerified bool `gorm:"column:upstream_email_verified"`
 
 	// 以下是展示性字段，空串与 NULL 无语义差别，故用 string。
 	DisplayName string `gorm:"column:display_name"`
@@ -65,17 +80,24 @@ type User struct {
 
 func (User) TableName() string { return "users" }
 
-// IsOIDCOnly 报告这是不是一个纯第三方账号。
-//
-// 它【不可】做任何口令相关操作：不能设置密码、不能找回密码。
-// （用户 2026-09-05：「oidc登录不需要找回，修改密码等功能」）
-func (u *User) IsOIDCOnly() bool { return u.PasswordHash == nil }
+// errKindMissing 建号时没写账号种类。
+var errKindMissing = errors.New("建号时没写账号种类 (model.User.Kind)")
 
-// HashOrEmpty 返回口令哈希，OIDC 账号返回空串。
+// BeforeCreate 由 GORM 在插入之前调: 没写种类的不让建。
 //
-// ⚠️ 空串交给 localauth.Verifier 是【安全的且是刻意的】：
-// 它对非法 hash 会代换 dummy 跑满等量运算并返回 false，
-// 所以 OIDC 账号走密码登录既不会 500，也不会因为返回得快而被识别出来。
+// 种类是 0 的账号两种登录都看不见, 本人永远登不进, 而建号那一刻没有任何症状 —— 新加一条建号的路时
+// 漏写就在这里失败。
+func (u *User) BeforeCreate(*gorm.DB) error {
+	if u.Kind == KindUnknown {
+		return errKindMissing
+	}
+	return nil
+}
+
+// CanSignIn 这个账号现在能不能登录: 状态正常, 且没有软删。
+func (u *User) CanSignIn() bool { return u.Status.CanLogin() && u.DeletedAt == nil }
+
+// HashOrEmpty 返回口令哈希，没有口令返回空串 (身份内核按「没有口令」处理)。
 func (u *User) HashOrEmpty() string {
 	if u.PasswordHash == nil {
 		return ""
@@ -90,6 +112,19 @@ func (u *User) EmailOrEmpty() string {
 	}
 	return *u.Email
 }
+
+// ============ 账号种类 ============
+
+// AccountKind 是账号种类。两种账号不互通: 本地账号用口令登录, 第三方账号经上游登录; 同一个人两种都用时是两个账号。
+//
+// ⭐ 零值刻意是「未知」, 理由与 Status 相同: 漏赋值不能恰好等于某一种。
+type AccountKind int8
+
+const (
+	KindUnknown    AccountKind = 0
+	KindLocal      AccountKind = 1
+	KindThirdParty AccountKind = 2
+)
 
 // ============ 账号状态 ============
 

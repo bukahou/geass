@@ -47,6 +47,8 @@ var operationRules = map[string]operationRule{
 	operationlog.ActionDeviceRevoke:     {operationAccount, deviceSentence, deviceChanges},
 	operationlog.ActionDeviceRevokeAll:  {operationAccount, allDevicesSentence, deviceChanges},
 	operationlog.ActionLockoutRelease:   {operationAccount, lockoutSentence, lockoutChanges},
+	operationlog.ActionAccountCreate:    {operationAccount, accountCreateSentence, accountCreateChanges},
+	operationlog.ActionSetupCodeIssue:   {operationAccount, setupCodeSentence, setupCodeChanges},
 	cachePurgeAction:                    {operationCache, cacheSentence, cacheChanges},
 }
 
@@ -237,10 +239,51 @@ func deviceChanges(row operationRow) []OperationChange {
 	return []OperationChange{{"设备", text, "已退出"}}
 }
 
-func lockoutSentence(operationRow, []string) (string, string) { return "解开了", "的登录锁定" }
+// 解锁先记后做: 没解成的另有一条, 改后仍是锁着的。
+func lockoutSentence(first operationRow, _ []string) (string, string) {
+	if decodeState[operationlog.LockoutState](first.AfterState).Locked {
+		return "没能解开", "的登录锁定 (出错了)"
+	}
+	return "解开了", "的登录锁定"
+}
 
 func lockoutChanges(row operationRow) []OperationChange {
-	return []OperationChange{{"登录锁定", fmt.Sprintf("锁着 (输错 %d 次)", decodeState[operationlog.LockoutState](row.BeforeState).Failures), "已解开"}}
+	after := "已解开"
+	if decodeState[operationlog.LockoutState](row.AfterState).Locked {
+		after = "没有解开"
+	}
+	return []OperationChange{{"登录锁定", fmt.Sprintf("锁着 (输错 %d 次)", decodeState[operationlog.LockoutState](row.BeforeState).Failures), after}}
+}
+
+func accountCreateSentence(operationRow, []string) (string, string) { return "新建了账号", "" }
+
+func accountCreateChanges(row operationRow) []OperationChange {
+	return []OperationChange{{"用户名", "", clipText(decodeState[operationlog.AccountState](row.AfterState).Username)}}
+}
+
+// 发设定码也是先记后做: 没发成的另有一条, 改后仍是没发。
+func setupCodeSentence(first operationRow, _ []string) (string, string) {
+	switch state := decodeState[operationlog.SetupCodeState](first.AfterState); {
+	case !state.Issued:
+		return "没能给", "发出设定码 (出错了)"
+	case state.Revoked:
+		return "重置了", "的密码: 旧密码作废, 全部设备退出登录, 并发了设定码"
+	default:
+		return "给", "发了设定码"
+	}
+}
+
+func setupCodeChanges(row operationRow) []OperationChange {
+	state := decodeState[operationlog.SetupCodeState](row.AfterState)
+	issued := "没有发出"
+	if state.Issued {
+		issued = "已发出, 等本人设密码"
+	}
+	out := []OperationChange{{"设定码", "", issued}}
+	if state.Issued && state.Revoked {
+		out = append(out, OperationChange{"旧密码", "", "已作废"})
+	}
+	return out
 }
 
 // ---- 运维 ----

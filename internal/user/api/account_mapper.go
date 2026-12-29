@@ -2,6 +2,7 @@ package api
 
 import (
 	"strconv"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -18,8 +19,10 @@ func briefToProto(b repository.AccountBrief) *userv1.AccountBrief {
 func accountToProto(a service.Account) *userv1.Account {
 	return &userv1.Account{
 		Profile: briefToProto(a.AccountBrief), Self: a.Self, Permissions: a.Permissions,
-		HasPassword: a.HasPassword, HasThirdParty: a.HasThirdParty, Devices: a.Devices, Status: a.Status.String(),
+		HasPassword: a.Kind == model.KindLocal, HasThirdParty: a.Kind == model.KindThirdParty, Devices: a.Devices, Status: a.Status.String(),
 		LastLoginAt: timestampPtrOrNil(a.LastLoginAt), CreatedAt: timestampOrNil(a.CreatedAt),
+		PasswordSet: a.PasswordSet, CanIssueSetupCode: a.SetupCodeNote == "", SetupCodeNote: a.SetupCodeNote,
+		ProviderName: a.ProviderName,
 	}
 }
 
@@ -84,17 +87,35 @@ func loginAttemptPageToProto(p service.LoginAttemptPage) *userv1.ListLoginAttemp
 	return out
 }
 
+func setupCodeToProto(c *service.SetupCode) *userv1.SetupCode {
+	if c == nil {
+		return nil
+	}
+	return &userv1.SetupCode{Username: c.Username, Code: c.Code, ExpiresAt: timestampOrNil(c.ExpiresAt)}
+}
+
+func mailReportToProto(r service.MailReport) *userv1.GetMailReportResponse {
+	out := &userv1.GetMailReportResponse{
+		Enabled: r.Enabled, WindowDays: int32(service.MailReportWindow / (24 * time.Hour)), Sent: r.Sent, Failed: r.Failed,
+		LastSentAt: timestampOrNil(r.LastSentAt), GeneratedAt: timestampOrNil(r.GeneratedAt),
+	}
+	for _, f := range r.RecentFailures {
+		out.RecentFailures = append(out.RecentFailures, &userv1.UndeliveredLetter{At: timestampOrNil(f.At), Letter: f.Letter, Reason: f.Reason})
+	}
+	return out
+}
+
 func lockoutsToProto(l service.Lockouts) *userv1.ListLockoutsResponse {
 	out := &userv1.ListLockoutsResponse{UnknownNames: l.UnknownNames}
 	for _, a := range l.Accounts {
 		out.Accounts = append(out.Accounts, &userv1.AccountLockout{
-			Account: briefToProto(a.Account), Failures: int32(a.State.Count),
-			LastFailedAt: timestampOrNil(a.State.LastFailAt), ReleasedAt: timestampPtrOrNil(a.ReleasedAt),
+			Account: briefToProto(a.Account), Failures: int32(a.Failures),
+			LastFailedAt: timestampOrNil(a.LastFailedAt), ReleasedAt: timestampOrNil(a.ReleasedAt),
 		})
 	}
 	for _, a := range l.Addresses {
 		out.Addresses = append(out.Addresses, &userv1.AddressLockout{
-			Ip: a.IP, Failures: int32(a.State.Count), LastFailedAt: timestampOrNil(a.State.LastFailAt), ReleasedAt: timestampPtrOrNil(a.ReleasedAt),
+			Ip: a.Address, Failures: int32(a.Failures), LastFailedAt: timestampOrNil(a.LastFailedAt), ReleasedAt: timestampOrNil(a.ReleasedAt),
 		})
 	}
 	return out

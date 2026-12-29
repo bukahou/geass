@@ -22,10 +22,15 @@ const writtenElsewhere = (state: Record<string, unknown>) => stored.set(AUTH_STO
 async function openTab() {
   vi.resetModules();
   const heard: ((e: { key: string | null }) => void)[] = [];
-  vi.stubGlobal("window", { addEventListener: (type: string, fn: (e: { key: string | null }) => void) => type === "storage" && heard.push(fn), location: {} });
+  const shown: ((e: { persisted: boolean }) => void)[] = [];
+  const listeners: Record<string, unknown[]> = { storage: heard, pageshow: shown };
+  vi.stubGlobal("window", { addEventListener: (type: string, fn: unknown) => listeners[type]?.push(fn), location: {} });
   const { useAuthStore } = await import("./authStore");
   /** 浏览器告诉这一页: 别的标签页动了存储 */
-  return { state: () => useAuthStore.getState(), hear: (key: string | null = AUTH_STORAGE_KEY) => heard.forEach((fn) => fn({ key })) };
+  return { state: () => useAuthStore.getState(), hear: (key: string | null = AUTH_STORAGE_KEY) => heard.forEach((fn) => fn({ key })), /** 后退回来: 整页从缓存里恢复 (persisted), 或重新打开 */ show: async (persisted: boolean) => {
+      shown.forEach((fn) => fn({ persisted }));
+      await new Promise((resolve) => setTimeout(resolve));
+    } };
 }
 
 beforeEach(() => {
@@ -79,6 +84,20 @@ describe("几个标签页共用一份登录态", () => {
     expect(tab.state().isAuthenticated).toBe(false);
   });
 
+  it("改好密码退出: 只有这一页记得为什么退出, 不写进存储; 别的页跟着退出, 什么都不说; 登录之后就忘掉", async () => {
+    const [tab, other] = [await openTab(), await openTab()];
+    tab.state().login(user(), "a", "r");
+    other.hear();
+    tab.state().logout({ breached: true });
+    other.hear();
+    expect(tab.state()).toMatchObject({ isAuthenticated: false, passwordChanged: { breached: true } });
+    expect(other.state()).toMatchObject({ isAuthenticated: false, refreshToken: null, passwordChanged: null });
+    expect(stored.get(AUTH_STORAGE_KEY)).not.toContain("passwordChanged");
+    tab.state().login(user(), "a2", "r2");
+    tab.state().logout();
+    expect(tab.state().passwordChanged).toBeNull();
+  });
+
   it("别的页换了账号, 这一页晚到的旧账号资料不混进新账号", async () => {
     const tab = await openTab();
     tab.state().login(user(), "a", "r");
@@ -93,6 +112,22 @@ describe("几个标签页共用一份登录态", () => {
     writtenElsewhere({ ...saved(), token: "a2" });
     tab.hear("geass-theme");
     expect(tab.state().token).toBe("a");
+  });
+});
+
+describe("后退回来时整页从缓存里恢复", () => {
+  it("离开的时候登录了: 恢复之后是登录着的; 退出了: 恢复之后也退出。只读不写", async () => {
+    const tab = await openTab();
+    writtenElsewhere({ user: user(), token: "a", refreshToken: "r", isAuthenticated: true });
+    // 不在事件处理的途中读: Next 的路由也在这个事件里恢复, 那时发起的跳转会被它丢掉
+    const settled = tab.show(true);
+    expect(tab.state().isAuthenticated).toBe(false);
+    await settled;
+    expect(tab.state()).toMatchObject({ isAuthenticated: true, token: "a", user: { id: "u1" } });
+    stored.delete(AUTH_STORAGE_KEY);
+    await tab.show(true);
+    expect(tab.state()).toMatchObject({ isAuthenticated: false, user: null, token: null, refreshToken: null });
+    expect(writes).not.toHaveBeenCalled();
   });
 });
 

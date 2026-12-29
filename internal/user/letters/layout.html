@@ -1,0 +1,38 @@
+{{- /* 能直接寄的 HTML: 表格排版 + 行内样式 (多数邮箱只认这些), 深色与窄屏写在 <style> 里, 认得的邮箱才生效。
+每一格自己写字体: 有的邮箱里层的表格不继承外层的。信头的纯色与背景图分开写: 不认背景图的邮箱会丢掉写在一起的整条。 */ -}}
+{{- define "gap"}}<tr><td style="height:{{.}}px;line-height:{{.}}px;font-size:0">&nbsp;</td></tr>{{end}}
+
+{{- define "button"}}<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="cta" bgcolor="#0d0f15" style="border-radius:999px;background:#0d0f15"><a class="cta" href="{{.URL}}" style="display:inline-block;padding:16px 30px;border-radius:999px;background:#0d0f15;color:#ffffff;font-family:{{.Font}};font-weight:700;font-size:16px;line-height:1.2;text-decoration:none">{{.Label}}</a></td></tr></table>{{end}}
+
+{{- define "valid"}}<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:8px"><div class="dot" style="width:8px;height:8px;border-radius:50%;background:#e6204f;font-size:0;line-height:0">&nbsp;</div></td><td class="tx2" style="font-family:{{.Font}};font-weight:600;font-size:13px;line-height:1.5;color:#4a5061">{{.Valid}}</td></tr></table>{{end}}
+
+{{- define "sentence"}}{{.Before}}{{with .Contact}}{{$.Open}}<a class="tx2" href="mailto:{{.}}" style="color:#4a5061;text-decoration:underline;text-underline-offset:3px">{{.}}</a>{{$.Close}}{{end}}{{.After}}{{end}}
+
+{{- define "block"}}
+{{- if eq .Kind "text"}}<tr><td class="tx" style="font-family:{{.Font}};font-size:16px;line-height:1.75;color:#0d0f15">{{.Text}}</td></tr>{{template "gap" 24}}
+{{- else if eq .Kind "hint"}}<tr><td class="tx2" style="font-family:{{.Font}};font-size:15px;line-height:1.7;color:#4a5061">{{.Text}}</td></tr>{{template "gap" 14}}
+{{- else if eq .Kind "code"}}<tr><td class="box" style="border-radius:16px;background:#eceef2;padding:24px 28px 20px"><div class="tx" style="font:700 44px/1.1 'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;letter-spacing:.14em;color:#0d0f15;white-space:nowrap">{{.Value}}</div><div style="height:14px;font-size:0">&nbsp;</div>{{template "valid" .}}</td></tr>{{template "gap" 24}}
+{{- else if eq .Kind "setup_code"}}<tr><td class="box" style="border-radius:16px;background:#eceef2;padding:20px 28px 20px"><div class="tx3" style="font-family:{{.Font}};font-size:13px;line-height:1.5;color:#5f6779">{{.Label}}</div><div class="tx" style="margin-top:6px;font:700 21px/1.6 'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;letter-spacing:.04em;color:#0d0f15">{{range .Groups}}<span style="display:inline-block;padding-right:12px">{{.}}</span>{{end}}</div><div style="height:12px;font-size:0">&nbsp;</div>{{template "valid" .}}</td></tr>{{template "gap" 24}}
+{{- else if eq .Kind "row"}}<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="line" style="padding:0 0 14px;border-bottom:1px solid #e3e5ea"><div class="tx3" style="font-family:{{.Font}};font-size:13px;line-height:1.5;color:#5f6779">{{.Label}}</div><div class="tx" style="margin-top:2px;font-family:{{.Font}};font-weight:700;font-size:18px;line-height:1.4;color:#0d0f15;word-break:break-all">{{.Value}}</div></td></tr></table></td></tr>{{template "gap" 20}}
+{{- else if eq .Kind "button"}}<tr><td>{{template "button" .}}</td></tr>{{if .Valid}}{{template "gap" 14}}<tr><td><div class="tx3" style="font-family:{{.Font}};font-size:13px;line-height:1.5;color:#5f6779">{{.Valid}}</div></td></tr>{{template "gap" 28}}{{else}}{{template "gap" 24}}{{end}}
+{{- else if eq .Kind "more"}}<tr><td style="font-family:{{.Font}};font-weight:600;font-size:15px;line-height:1.6"><a class="tx2" href="{{.URL}}" style="color:#4a5061;text-decoration:underline;text-underline-offset:3px">{{.Label}}</a></td></tr>{{template "gap" 24}}
+{{- else if eq .Kind "alert"}}<tr><td class="line" style="border-top:1px solid #e3e5ea;padding-top:24px"><div class="tx" style="font-family:{{.Font}};font-weight:700;font-size:16px;line-height:1.6;color:#0d0f15;padding-bottom:14px">{{.Text}}</div>{{template "button" .}}</td></tr>{{template "gap" 8}}
+{{- end}}{{end -}}
+
+<!doctype html>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>{{.Subject}}</title>
+<style>
+body{margin:0}
+@media (prefers-color-scheme:dark){.bg{background:#0a0b0e!important}.card{background:#13151a!important}.tx{color:#f3f4f6!important}.tx2{color:#a9aeba!important}.tx3{color:#8b91a0!important}.box{background:#1b1e25!important}.cta{background:#ffffff!important;color:#0a0b0e!important}.line{border-color:rgba(255,255,255,.1)!important}.dot{background:#f0305e!important}}
+@media (max-width:620px){.pad{padding-left:24px!important;padding-right:24px!important}.out{padding:0!important}.card,.top{border-radius:0!important}.h{font-size:30px!important}}
+</style></head>
+<body class="bg" style="margin:0;background:#f5f6f8"><div style="display:none;max-height:0;overflow:hidden">{{.Preview}}</div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6f8"><tr><td class="out" align="center" style="padding:32px 16px">
+<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-radius:20px;background:#ffffff;text-align:left">
+<tr><td class="pad top" bgcolor="#07080b" style="background-color:#07080b;{{with .HeaderImage}}background-image:url('{{.}}');background-position:right center;background-size:cover;background-repeat:no-repeat;{{end}}border-radius:20px 20px 0 0;padding:32px 40px 34px">
+<div style="font:800 25px/1 'Bricolage Grotesque',Helvetica,Arial,sans-serif;letter-spacing:-.05em;color:#ffffff">geass<span style="display:inline-block;width:7px;height:7px;margin-left:3px;border-radius:50%;background:#f0305e"></span></div>
+<h1 class="h" style="margin:30px 0 0;font-family:{{.Font}};font-weight:900;font-size:36px;line-height:1.2;letter-spacing:-.025em;color:#ffffff">{{range $i, $line := .Heading}}{{if $i}}<br>{{end}}{{$line}}{{end}}</h1></td></tr>
+<tr><td class="pad" style="padding:32px 40px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{{range .Blocks}}{{template "block" .}}{{end}}
+{{- with .Foot}}<tr><td class="line tx3" style="border-top:1px solid #e3e5ea;padding-top:20px;font-family:{{$.Font}};font-size:14px;line-height:1.7;color:#5f6779">{{template "sentence" .}}</td></tr>{{end}}</table></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;text-align:left"><tr><td class="pad tx3" style="padding:20px 40px 32px;font-family:{{.Font}};font-size:13px;line-height:1.7;color:#5f6779">{{.Automatic}}{{with .SiteURL}} <a class="tx2" href="{{.}}" style="color:#4a5061;text-decoration:underline;text-underline-offset:3px">{{$.SiteLabel}}</a>{{end}}</td></tr></table>
+</td></tr></table></body></html>

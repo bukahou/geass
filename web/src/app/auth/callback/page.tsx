@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * akasha 第三方登录的落地页。
+ * 第三方登录的落地页 (成功与失败都到这里)。
  *
- * 网关完成换票后把浏览器送到这里, token 放在 URL fragment 里:
+ * 登录完成后浏览器被送到这里, token 放在 URL fragment 里:
  *
  *     /auth/callback#access_token=...&refresh_token=...&expires_in=3600&next=/
  *
@@ -18,35 +18,34 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { GateWall, Logo, gateStyles as g } from "@/components/auth/GateWall";
 import { cn } from "@/components/desk/cn";
-import { fetchProfileWithToken } from "@/api/auth";
+import { nextAfterTrip, takeReauthTrip, type ReauthTrip } from "@/components/auth/reauthTrip";
+import { fetchProfileWithToken, revokeSession } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
 import { safeNext } from "@/components/shell/safeNext";
-
-/**
- * 只认白名单里的失败原因码。
- * ⛔ 不直接回显 query 参数 —— 否则任何人都能构造 /auth/callback?oidc_error=<任意文案>,
- *   借可信域名伪造提示 (例如「账号异常，请致电 XXX 解锁」)。
- */
-const KNOWN_ERRORS = ["cancelled", "state", "upstream", "application"] as const;
+import { failureReasonOf, type FailureReason } from "./failureReason";
 
 export default function OIDCCallbackPage() {
   const t = useTranslations("auth.callback");
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
-  const [error, setError] = useState<string | null>(null);
+  // ⚠️ 存原因码, 渲染时再取文案: 界面语言在首次渲染之后才切过来, 这时就取好的文案会停在默认语言上
+  const [trip, setTrip] = useState<ReauthTrip | null>(null);
+  const [failure, setFailure] = useState<{ reason: FailureReason | "unknown" | "profile" } | { message: string } | null>(null);
   // ⚠️ React StrictMode 在开发环境把 effect 跑两次; 第二次时 hash 已被清空会误判失败
   const handled = useRef(false);
 
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
+    // 是不是从站里去「再认证一次」的; 没成的话, 按钮回到原来的地方而不是登录页 (原来的登录还在)
+    const trip = takeReauthTrip();
+    setTrip(trip);
 
     const errCode = new URLSearchParams(window.location.search).get("oidc_error");
     if (errCode) {
-      setError(
-        (KNOWN_ERRORS as readonly string[]).includes(errCode) ? t(`errors.${errCode}`) : t("errors.unknown"),
-      );
+      // ⚠️ 停在这一页, 不自动跳走: 发起方可能是 App 的登录窗口, 它要靠用户自己关掉
+      setFailure({ reason: failureReasonOf(errCode) });
       return;
     }
 
@@ -54,7 +53,7 @@ export default function OIDCCallbackPage() {
     const accessToken = frag.get("access_token");
     const refreshToken = frag.get("refresh_token");
     if (!accessToken || !refreshToken) {
-      setError(t("errors.unknown"));
+      setFailure({ reason: "unknown" });
       return;
     }
     const next = safeNext(frag.get("next"));
@@ -66,25 +65,29 @@ export default function OIDCCallbackPage() {
         // ⚠️ 拿到用户【之前】绝不碰 store —— 否则 isAuthenticated=true 而 user 为空,
         // 依赖 user 的组件立刻渲染并崩掉。成功之后【一次性】写入。
         const user = await fetchProfileWithToken(accessToken);
+        const before = useAuthStore.getState();
         login(user, accessToken, refreshToken);
-        router.replace(next);
+        // 同一个人在这个浏览器里原来那条登录用不到了, 退掉它, 免得「登录设备」里越积越多。先存好新的再退, 退不掉也没关系
+        if (before.user?.id === user.id && before.refreshToken !== refreshToken) void revokeSession(before.refreshToken);
+        router.replace(nextAfterTrip(trip, user.id, next));
       } catch (e) {
-        setError(toUserMessage(e, t("errors.profile")));
+        const message = toUserMessage(e, "");
+        setFailure(message ? { message } : { reason: "profile" });
       }
     })();
-  }, [login, router, t]);
+  }, [login, router]);
 
   // ⭐ 与登录页同一个整屏版式; 回调页在外壳之外 (AppShell 的 BARE_PATHS), 所以不抵消主区留白
   return (
     <GateWall standalone>
       <Logo />
-      {error ? (
+      {failure ? (
         <>
           <h1>{t("failedTitle")}</h1>
-          <p>{error}</p>
+          <p>{"reason" in failure ? t(`errors.${failure.reason}`) : failure.message}</p>
           <div className={g.acts}>
-            <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace("/login")}>
-              {t("backToLogin")}
+            <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace(trip ? safeNext(trip.next) : "/login")}>
+              {t(trip ? "backToPage" : "backToLogin")}
             </button>
           </div>
         </>

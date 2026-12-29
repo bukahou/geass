@@ -99,4 +99,36 @@ describe("续期", () => {
     expect((await get()).ok).toBe("Bearer 刚登录的");
     expect(saved().refreshToken).toBe("r9");
   });
+
+  /** 浏览器的 Web Locks: 一个做完才轮到下一个 */
+  const lockable = () => {
+    let last: Promise<unknown> = Promise.resolve();
+    const request = (_: string, fn: () => Promise<unknown>) => (last = last.catch(() => {}).then(fn));
+    vi.stubGlobal("window", { location, navigator: { locks: { request } } });
+  };
+
+  it("正在改密 (整套登录就要换掉): 别的请求等新的存好直接用, 不拿旧的去续", async () => {
+    lockable();
+    save("过期", "r1");
+    const { get, renewals } = await api(() => ({ status: 401, data: { code: "unauthenticated", message: "请重新登录" } }));
+    const { withCrossTabLock } = await import("./renewal");
+    let changed = () => {};
+    const changing = withCrossTabLock(() => new Promise<void>((done) => (changed = done)));
+    const other = get();
+    await new Promise((soon) => setTimeout(soon, 20));
+    save("改密后的", "r9");
+    changed();
+    await changing;
+    expect((await other).ok).toBe("Bearer 改密后的");
+    expect(renewals).toEqual([]);
+    expect(location.href).toBe("/music");
+  });
+
+  it("改密的请求自己碰上短令牌过期: 照样续, 不等自己占着的锁", async () => {
+    lockable();
+    save("过期", "r1");
+    const { get } = await api(() => ({ status: 200, data: { accessToken: "new", refreshToken: "r2" } }));
+    const { withCrossTabLock } = await import("./renewal");
+    expect((await withCrossTabLock(() => get({ holdsRenewalLock: true }))).ok).toBe("Bearer new");
+  });
 });

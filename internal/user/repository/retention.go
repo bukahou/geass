@@ -56,9 +56,22 @@ func countPlaceholders(where string) int {
 	return n
 }
 
+// 已经不再写的表: 登录失败计数与验证码换成了身份内核自己的 (它自己清)。这几张只剩旧数据, 清完就空了, 之后删表。
+const (
+	retiredFailuresByAccount = "login_failures_account"
+	retiredFailuresByIP      = "login_failures_ip"
+	retiredVerifications     = "verification_tokens"
+)
+
+// RetiredFailures 旧的登录失败计数 (键里有别人提交的登录名, 不能一直留着)。
+func RetiredFailures() []RetentionRule {
+	return []RetentionRule{FailureRetention(retiredFailuresByAccount), FailureRetention(retiredFailuresByIP)}
+}
+
+// RetiredVerifications 旧的验证码。
+func RetiredVerifications() RetentionRule { return VerificationRetention(retiredVerifications) }
+
 // FailureRetention 登录失败计数: 最后一次失败早于 cutoff 的行。
-//
-// ⚠️ 保留期必须显著长于最长退避窗口 (见 PurgeFailuresBefore 的注释), 由配置校验兜底。
 func FailureRetention(table string) RetentionRule {
 	return RetentionRule{Name: "登录失败计数(" + table + ")", Table: table, Where: "last_fail_at < ?"}
 }
@@ -73,6 +86,11 @@ func VerificationRetention(table string) RetentionRule {
 // 删掉之后再拿它的 refresh token 来续期, 结果与失效 / 过期时一样是拒绝。
 func SessionRetention(table string) RetentionRule {
 	return RetentionRule{Name: "失效会话", Table: table, Where: "(is_valid = 0 AND last_active_at < ?) OR expires_at < ?"}
+}
+
+// MailDeliveryRetention 寄信的记录: 寄的时刻早于 cutoff 的行。
+func MailDeliveryRetention(table string) RetentionRule {
+	return RetentionRule{Name: "寄信记录", Table: table, Where: "sent_at < ?"}
 }
 
 // LoginRetention 登录历史: 登录时间早于 cutoff 的行 (用户在登录记录页看得到, 保留期单独配置)。

@@ -25,7 +25,7 @@ func TestDecode_只接受本服务签发的形态(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	issued, err := c.Encode(map[string]any{"sub": "u1"}, time.Hour)
+	issued, err := c.Encode(map[string]any{"sub": "u1"}, time.Hour, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

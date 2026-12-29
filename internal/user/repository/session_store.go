@@ -44,6 +44,26 @@ type sessionStore struct {
 	reuseGrace time.Duration
 }
 
+// SessionOrigin 一条会话是怎么登录来的。前两项建会话时一起写进那一行。
+type SessionOrigin struct {
+	// AuthenticatedAt 认证完成的时刻; 零值 = 不知道 (存 NULL)
+	AuthenticatedAt time.Time
+	// Upstream 经哪个上游; 空 = 不是第三方登录 (存 NULL)
+	Upstream string
+	// Password 口令登录比对的是哪一份口令, 写完会话还要再比一次; nil = 不比 (不是凭口令登录, 或口令是这个人刚刚设的)
+	Password *CheckedPassword
+}
+
+type sessionOriginKey struct{}
+
+// WithSessionOrigin 让接下来在这个 ctx 上建的会话带上来历。
+//
+// 走 ctx 是因为会话由 localauth.SessionGuard 建, 它交给存储的记录没有这两个字段。⛔ 不改成建完再补一次更新:
+// 补的那一次失败, 就留下一条说不清来历的会话。
+func WithSessionOrigin(ctx context.Context, origin SessionOrigin) context.Context {
+	return context.WithValue(ctx, sessionOriginKey{}, origin)
+}
+
 // liveSession 「登录中」的条件 (一个参数: 现在)。列设备、按令牌查、数设备数都用它。
 const liveSession = "is_valid = 1 AND expires_at > ?"
 
@@ -81,6 +101,10 @@ func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, 
 		CreatedAt:    rec.CreatedAt,
 		LastActiveAt: rec.LastActiveAt,
 		IsValid:      true,
+	}
+	if origin, ok := ctx.Value(sessionOriginKey{}).(SessionOrigin); ok {
+		// 往下取整: 四舍五入的话, 认证时刻会跑到将来去
+		row.AuthenticatedAt, row.Upstream = wholeSecond(origin.AuthenticatedAt), nilIfEmpty(origin.Upstream)
 	}
 	if err := s.db.WithContext(ctx).Create(row).Error; err != nil {
 		return localauth.SessionRecord{}, fmt.Errorf("建会话失败: %w", err)
@@ -155,20 +179,23 @@ func (s *sessionStore) Rotate(
 		return rec, localauth.RotateRotated, nil
 	}
 
-	// ⭐ 没轮换到。先查【上一个】哈希 —— 命中它说明这个 token 已经被换走过,
-	// 也就是存在第二方在用同一条链, 那才是重放。
+	// ⭐ 没轮换到。先查【上一个】哈希 —— 命中它说明这个 token 已经被换走过; 会话还有效的话, 就是有第二方在用同一条链,
+	// 那才是重放。
 	//
-	// ⛔ 这里【不加 is_valid = 1】: 一条已被吊销的会话, 它的 prev 哈希
-	// 同样能告诉我们归属, 而"已吊销"恰恰是重放最可能命中的状态。
+	// ⛔ 会话已经不在了 (退出、改密之后踢掉、过期) 的不算: 那条链已经死了, 没有要踢出去的人。判成重放会把这个人的全部会话
+	// 吊掉 —— 一个标签页改了密码、换上新登录, 另一个标签页拿着更早的令牌来续期, 就把刚换上的也踢了。
 	//
 	// ⚠️ 顺序不能反 —— 必须先 prev 后当前。两列在 256 bit 随机下不会撞,
 	// 但把"被换走过"判在前面, 保证了歧义时倒向更保守的那一侧。
-	var replayed model.Session
+	var replaced model.Session
 	err = s.db.WithContext(ctx).
-		Where("prev_refresh_hash = ?", oldHash).Take(&replayed).Error
+		Where("prev_refresh_hash = ?", oldHash).Take(&replaced).Error
 	if err == nil {
-		return localauth.SessionRecord{UserID: replayed.UserID.String()},
-			localauth.RotateReplayed, nil
+		outcome := localauth.RotateRevoked
+		if replaced.IsValid && replaced.ExpiresAt.After(now) {
+			outcome = localauth.RotateReplayed
+		}
+		return localauth.SessionRecord{UserID: replaced.UserID.String()}, outcome, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return localauth.SessionRecord{}, localauth.RotateUnknown,

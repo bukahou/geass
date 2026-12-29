@@ -5,13 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bukahou/gokit/localauth"
-
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
-// 后台「登录记录」页的查询: 全部账号的 user_logins, 与现在的登录失败计数。
+// 后台「登录记录」页的查询: 全部账号的 user_logins。现在的登录失败计数见 login_counter_repository.go。
 
 // LoginFilter 列哪些登录记录。零值 = 全部。
 type LoginFilter struct {
@@ -110,63 +108,4 @@ func (r *AccountAdminRepository) ListLoginAccounts(ctx context.Context, limit in
 		return nil, fmt.Errorf("查询有登录记录的账号失败: %w", err)
 	}
 	return rows, nil
-}
-
-// notSendLimit 失败计数的两张表里还放着发验证码的次数限制 (localauth 的 VerificationGuard 写, 键带 send: 前缀),
-// 那不是登录失败, 规则也不同, ⛔ 不能拿登录的退避规则去判断它们。
-const notSendLimit = "f.`key` NOT LIKE 'send:%'"
-
-// AccountFailureRow 一个被试过的用户名的失败计数。Account 为 nil = 对不上任何账号。
-// ⛔ 不取出用户名的原文: 那是别人在登录框里填的, 常有误填的密码。
-type AccountFailureRow struct {
-	State   localauth.FailureState
-	Account *AccountBrief
-}
-
-// ListAccountFailures 最后一次失败不早于 since 的, 新的在前。
-func (r *AccountAdminRepository) ListAccountFailures(ctx context.Context, since time.Time, limit int) ([]AccountFailureRow, error) {
-	var rows []struct {
-		Count       int
-		FirstFailAt time.Time
-		LastFailAt  time.Time
-		UserID      *binuuid.ID
-		Username    string
-		Name        string
-		AvatarURL   string
-	}
-	// 用户名与账号的对应交给库按 username 的排序规则判断 (不分大小写), 与登录时查账号是同一种比较
-	err := r.db.WithContext(ctx).Raw(`
-SELECT f.count, f.first_fail_at, f.last_fail_at, u.id AS user_id, u.username, COALESCE(NULLIF(u.display_name,''), u.username) AS name, COALESCE(u.avatar_url,'') AS avatar_url
-FROM `+TableFailureAccount+` f LEFT JOIN users u ON u.username = f.`+"`key`"+`
-WHERE f.last_fail_at >= ? AND `+notSendLimit+` ORDER BY f.last_fail_at DESC LIMIT ?`, since, limit).Scan(&rows).Error
-	if err != nil {
-		return nil, fmt.Errorf("查询账号的失败计数失败: %w", err)
-	}
-	out := make([]AccountFailureRow, len(rows))
-	for i, row := range rows {
-		out[i].State = localauth.FailureState{Count: row.Count, FirstFailAt: row.FirstFailAt, LastFailAt: row.LastFailAt}
-		if row.UserID != nil {
-			out[i].Account = &AccountBrief{ID: *row.UserID, Username: row.Username, Name: row.Name, AvatarURL: row.AvatarURL}
-		}
-	}
-	return out, nil
-}
-
-// AddressFailureRow 一个 IP 的失败计数。
-type AddressFailureRow struct {
-	IP    string
-	State localauth.FailureState
-}
-
-func (r *AccountAdminRepository) ListAddressFailures(ctx context.Context, since time.Time, limit int) ([]AddressFailureRow, error) {
-	var rows []failureRow
-	err := r.db.WithContext(ctx).Raw("SELECT * FROM "+TableFailureIP+" f WHERE f.last_fail_at >= ? AND "+notSendLimit+" ORDER BY f.last_fail_at DESC LIMIT ?", since, limit).Scan(&rows).Error
-	if err != nil {
-		return nil, fmt.Errorf("查询 IP 的失败计数失败: %w", err)
-	}
-	out := make([]AddressFailureRow, len(rows))
-	for i, row := range rows {
-		out[i] = AddressFailureRow{IP: row.Key, State: row.state()}
-	}
-	return out, nil
 }

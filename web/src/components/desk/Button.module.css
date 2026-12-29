@@ -31,6 +31,7 @@
 .danger:hover:not(:disabled) { opacity: 0.88; }
 .sm { height: 36px; padding: 0 15px; font-size: 13px; }
 .sm svg { width: 15px; height: 15px; }
+.lg { height: 50px; font-size: 16px; font-weight: 700; }
 .round { width: 46px; padding: 0; }
 .sm.round { width: 36px; }
 .block { width: 100%; }

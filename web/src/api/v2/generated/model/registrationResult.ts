@@ -7,14 +7,17 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { AuthResult } from './authResult';
 import type { AuthUser } from './authUser';
 
 /**
  * 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+ * session: 这台设备直接登录好了, 与登录的回答相同。没有 = 账号建好了但没登录上, 请用刚设的密码登录。
  */
 export interface RegistrationResult {
   user: AuthUser;
   passwordBreached: boolean;
   breachCount?: number;
   breachChecked: boolean;
+  session?: AuthResult;
 }

@@ -27,6 +27,9 @@ function readStored(): { state?: StoredLogin } | null {
 export const storedToken = (): string | null => readStored()?.state?.token || null;
 const storedRefreshToken = (): string | null => readStored()?.state?.refreshToken || null;
 
+/** 这个浏览器现在有没有登录 (看存着的那一份, 不看这一页内存里的) */
+export const hasStoredLogin = (): boolean => storedRefreshToken() !== null;
+
 let onRenewed: (() => void) | null = null;
 
 /** 存储里换上新令牌之后通知 authStore。⛔ 这里不直接 import 它 —— store → api → renewal 会成环 */
@@ -57,8 +60,13 @@ const RENEWAL_LOCK = "geass-auth-refresh";
  */
 const RENEWAL_TIMEOUT_MS = 30_000;
 
-/** 整个浏览器同时只有一次续期。没有 Web Locks 的环境直接执行 */
-async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
+/**
+ * 整个浏览器同时只有一次续期。没有 Web Locks 的环境直接执行。
+ *
+ * ⭐ 换邮箱、改密也占着它 (到新的登录存好、或本机退出为止): 服务器一做完, 手里的旧令牌就全部作废, 别的标签页 (正在放视频的那个)
+ *   这时不能拿旧的去续期; 等到做完, 有新的就直接用新的, 已经退出的不再续。占着它的那个请求自己要续期时传 holdsLock。
+ */
+export async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = window.navigator?.locks;
   return locks?.request ? locks.request(RENEWAL_LOCK, fn) : fn();
 }
@@ -88,11 +96,13 @@ let inFlight: Promise<string | null> | null = null;
  * 短令牌过期了, 换一把。同一页里同时来的共用一次。
  *
  * @param oldToken 被拒的那个请求带的短令牌; 存储里已经不是它 = 别处续过了, 直接用
+ * @param holdsLock 发这个请求的人已经占着续期的锁 : 不再等锁, 否则就是等自己
  * @returns 新的短令牌; null = 这次登录不再有效, 该退出。没续成但不代表失效时抛出错误
  */
-export async function renewAccessToken(oldToken: string | null): Promise<string | null> {
+export async function renewAccessToken(oldToken: string | null, holdsLock = false): Promise<string | null> {
   const current = storedToken();
   if (current && oldToken && current !== oldToken) return current;
+  if (holdsLock) return renew(oldToken);
   inFlight ??= withCrossTabLock(() => renew(oldToken)).finally(() => {
     inFlight = null;
   });

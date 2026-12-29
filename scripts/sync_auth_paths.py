@@ -57,17 +57,14 @@ def public_paths():
     v1 契约的问题③就是"哪些端点要 token 只写在配置里, 契约答不了"。
     这里如果再手写一份, 就是【第三份】清单, 而三份必然有一天不一致 ——
     不一致的症状是 iOS 给 login 带上了 token, 或给 sessions 漏了 token。
-    ⇒ 直接从 RESTPublicPaths 的 envDefault 推导, 与网关同一个来源。
-
-    ⚠️ 集群 ConfigMap 会【覆盖】这个默认值 (见 config.go 的注释)。
-    两边一直是一致的; 若哪天不一致, 以 ConfigMap 为准, 契约会失真 ——
-    ⛔ 所以改 ConfigMap 的公开清单时必须同步改 config.go 的默认值。
+    ⇒ 直接从 publicAuthPaths 读, 与网关同一个来源。
     """
     src = open(GATEWAY_CONFIG, encoding="utf-8").read()
-    m = re.search(r'RESTPublicPaths\s+string\s+`env:"[^"]+"\s+envDefault:"([^"]*)"`', src)
-    if not m:
-        sys.exit("⛔ 在 config.go 里找不到 RESTPublicPaths 的 envDefault —— 字段改名了?")
-    return {p.strip() for p in m.group(1).split(",") if p.strip()}
+    m = re.search(r'var publicAuthPaths = \[\]string\{(.*?)\n\}', src, re.S)
+    paths = set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
+    if not paths:
+        sys.exit("⛔ 在 config.go 里找不到 publicAuthPaths —— 改名了?")
+    return paths
 
 
 def rewrite(node):

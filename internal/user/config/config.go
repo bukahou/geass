@@ -8,9 +8,14 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/mail"
+	"net/url"
+	"strings"
 	"time"
 
+	"github.com/bukahou/akasha/pkg/idp/federation"
 	"github.com/caarlos0/env/v11"
 )
 
@@ -34,7 +39,7 @@ type Config struct {
 	// 要盖过客户端等回答的时限加上重试的间隔, ⛔ 也不要更长: 越长, 重放检测越迟钝。
 	RefreshReuseGrace time.Duration `env:"GEASS_USER_REFRESH_REUSE_GRACE" envDefault:"60s"`
 
-	// ========== 验证码 (批次四: 存 verification_tokens 表, 不再用 Redis) ==========
+	// ========== 验证码 (存身份内核的表 idp_local_codes) ==========
 	//
 	// VerificationPepper 6 位码的 HMAC-SHA256 密钥。⛔ 凭证: 无默认值, 必填。
 	// 10^6 的码在库泄漏时裸哈希秒破; pepper 在 K8s Secret 不在库里。
@@ -57,13 +62,10 @@ type Config struct {
 
 	// ========== 泄露口令检查 (§14) ==========
 	//
-	// ⚠️ 默认 "noop" —— 模块层面不该假设消费者愿意出网。
-	// ⭐ 但 geass 生产【开在线实现】(用户裁决 2026-09-05: 检测 + 警告放行),
-	// 由集群 ConfigMap 覆盖成 "pwned"。
+	// 命中泄露库只警告、照样放行。生产用在线实现 (pwned)。
 	//
-	// ⛔ 谁把生产改回 noop, 症状是"永远不再有泄露警告"——
-	// 与"所有人的口令都很好"完全无法区分。所以启动日志会打出
-	// 当前实现名(见 register.go 的 "口令策略已装配"), 那是唯一的可见性。
+	// ⛔ 改回 noop 的症状是"永远不再有泄露警告", 与"所有人的口令都很好"完全无法区分;
+	// 当前用的是哪一个看启动日志 (event=localaccount.breach_checker)。
 	//
 	//	"noop"   不检查
 	//	"pwned"  在线 HIBP Range API (k-anonymity, 只发 SHA-1 前 5 位)
@@ -84,10 +86,9 @@ type Config struct {
 	//	"none" / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
 	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE,required,notEmpty"`
 
-	// ⚠️ 这两个与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
+	// ⚠️ 与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
 	// 就是为了让"两侧必须一致"这件事在配置层面【难以写错】。
-	RevocationKeyPrefix string        `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
-	RevocationTTL       time.Duration `env:"GEASS_REVOCATION_TTL"        envDefault:"1h"`
+	RevocationKeyPrefix string `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
 
 	// PermCache 权限缓存开关。
 	//
@@ -109,6 +110,13 @@ type Config struct {
 	SMTPUsername string `env:"GEASS_SMTP_USERNAME"`
 	SMTPPassword string `env:"GEASS_SMTP_PASSWORD"`
 	SMTPFrom     string `env:"GEASS_SMTP_FROM"     envDefault:"Geass <noreply@bukahou.com>"`
+	// MailHourlyLimit 注册与换邮箱每小时全站合计最多寄几封验证码的信, 必须大于 0。到了上限, 这一小时里再要验证码的人都会看到「太频繁, 稍后再试」。
+	// 找回密码、登录着的人改密码不归它管 (上限写在 identitykernel 的 mailQuota)。
+	MailHourlyLimit int `env:"GEASS_USER_MAIL_HOURLY_LIMIT" envDefault:"60"`
+	// MailContact 信里「请联系管理员」后面写的邮箱; 不给就只写「请联系管理员」
+	MailContact string `env:"GEASS_USER_MAIL_CONTACT"`
+	// MailHeaderImage 信头背景图的完整地址 (收信的人从公网取, 只能是 https); 不给就是纯深色
+	MailHeaderImage string `env:"GEASS_USER_MAIL_HEADER_IMAGE"`
 
 	// ========== 注册准入 ==========
 	// RegisterAdmission 决定【谁能建号】—— 自助注册与联邦 JIT 建号共用。
@@ -122,6 +130,22 @@ type Config struct {
 	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
 	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
 
+	// ========== 第三方登录 (身份内核, 直连 Google) ==========
+	//
+	// 都不是必填。配了 Google 客户端就开, 这时五项都要有, 缺哪个拒绝启动并说明 (见 validateSocialLogin);
+	// 没配 Google 客户端 = 不开, 其余几项可以先放着。
+	//
+	// PublicURL 浏览器看到的接口地址 (网关的对外地址, 不带路径), ⛔ 不是本服务自己的:
+	// 在 Google 登记的回调地址是 <它>/api/auth/federation/google/callback, 要逐字一致。
+	PublicURL string `env:"GEASS_USER_PUBLIC_URL"`
+	// FrontendBaseURL 登录结束后把浏览器送回哪个网站; 信里的按钮也指向它 (没配时信里没有按钮与链接)。⚠️ 必须与用户实际访问的站点同源: 令牌存在浏览器按源隔离的地方,
+	// 差一个子域, 登录完回到主站仍是没登录。
+	FrontendBaseURL    string `env:"GEASS_USER_FRONTEND_BASE_URL"`
+	GoogleClientID     string `env:"GEASS_USER_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret string `env:"GEASS_USER_GOOGLE_CLIENT_SECRET"`
+	// AuthRootSecret 登录相关密钥的根, 至少 32 字节的随机值; 各用途的密钥由它派生。每个环境一份, 多个副本相同。
+	AuthRootSecret string `env:"GEASS_USER_AUTH_ROOT_SECRET"`
+
 	// ========== 定期清理 (只增不减的表要有上限) ==========
 	//
 	// 由进程内的清理器按 RetentionInterval 跑 (见 internal/user/retention)。
@@ -133,6 +157,8 @@ type Config struct {
 	RetentionSessions      time.Duration `env:"GEASS_USER_RETENTION_SESSIONS"      envDefault:"720h"`
 	// 登录历史用户在「登录记录」页看得到, 保留期单独定
 	RetentionLogins time.Duration `env:"GEASS_USER_RETENTION_LOGINS" envDefault:"4320h"`
+	// 寄信的记录: 后台说「近 7 天」寄出几封, 不能比那短
+	RetentionMail time.Duration `env:"GEASS_USER_RETENTION_MAIL" envDefault:"720h"`
 }
 
 // maxReuseGrace 重用宽限的上限: 再长就等于没有重放检测。
@@ -140,6 +166,9 @@ const maxReuseGrace = 2 * time.Minute
 
 // minRetention 是各表保留期的下限。
 const minRetention = 24 * time.Hour
+
+// minMailRetention 寄信记录的下限, 与后台看的天数相同 (service.MailReportWindow)。
+const minMailRetention = 7 * 24 * time.Hour
 
 func LoadConfig() (Config, error) {
 	cfg := Config{}
@@ -153,11 +182,6 @@ func LoadConfig() (Config, error) {
 	if cfg.RefreshReuseGrace < 0 || cfg.RefreshReuseGrace > maxReuseGrace {
 		return cfg, fmt.Errorf("GEASS_USER_REFRESH_REUSE_GRACE (%s) 必须在 0 到 %s 之间", cfg.RefreshReuseGrace, maxReuseGrace)
 	}
-	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
-	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
-		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
-			cfg.RevocationTTL, access)
-	}
 	for name, keep := range map[string]time.Duration{
 		"GEASS_USER_RETENTION_FAILURES":      cfg.RetentionFailures,
 		"GEASS_USER_RETENTION_VERIFICATIONS": cfg.RetentionVerifications,
@@ -168,5 +192,63 @@ func LoadConfig() (Config, error) {
 			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
 		}
 	}
+	if cfg.RetentionMail < minMailRetention {
+		return cfg, fmt.Errorf("GEASS_USER_RETENTION_MAIL (%s) 短于 %s: 后台的「近 7 天」会数少", cfg.RetentionMail, minMailRetention)
+	}
+	if cfg.MailHourlyLimit <= 0 {
+		return cfg, fmt.Errorf("GEASS_USER_MAIL_HOURLY_LIMIT (%d) 必须大于 0", cfg.MailHourlyLimit)
+	}
+	if cfg.MailContact != "" {
+		if addr, err := mail.ParseAddress(cfg.MailContact); err != nil || addr.Address != cfg.MailContact {
+			return cfg, errors.New("GEASS_USER_MAIL_CONTACT 必须是一个邮箱地址 (不带名字)")
+		}
+	}
+	if cfg.MailHeaderImage != "" {
+		if u, err := url.Parse(cfg.MailHeaderImage); err != nil || u.Scheme != "https" || u.Host == "" {
+			return cfg, errors.New("GEASS_USER_MAIL_HEADER_IMAGE 必须是完整的 https 地址")
+		}
+	}
+	if err := cfg.validateSocialLogin(); err != nil {
+		return cfg, err
+	}
 	return cfg, nil
+}
+
+// minRootSecretBytes 根密钥的最短长度: 派生出的密钥至少与 HMAC-SHA256 的输出等长才不被它削弱。
+const minRootSecretBytes = 32
+
+// SocialLoginConfigured 配没配第三方登录: 看 Google 客户端。LoadConfig 返回之后, 配了就是五项齐全的。
+func (c Config) SocialLoginConfigured() bool { return c.GoogleClientID != "" }
+
+// validateSocialLogin 第三方登录的配置: 不能只配一半, 给了的不能写错。⛔ 报错里不带值 (有密钥)。
+func (c Config) validateSocialLogin() error {
+	if c.GoogleClientID != "" || c.GoogleClientSecret != "" {
+		var missing []string
+		for _, item := range []struct{ name, value string }{
+			{"GEASS_USER_PUBLIC_URL", c.PublicURL},
+			{"GEASS_USER_FRONTEND_BASE_URL", c.FrontendBaseURL},
+			{"GEASS_USER_GOOGLE_CLIENT_ID", c.GoogleClientID},
+			{"GEASS_USER_GOOGLE_CLIENT_SECRET", c.GoogleClientSecret},
+			{"GEASS_USER_AUTH_ROOT_SECRET", c.AuthRootSecret},
+		} {
+			if item.value == "" {
+				missing = append(missing, item.name)
+			}
+		}
+		if len(missing) > 0 {
+			return fmt.Errorf("第三方登录只配了一半, 还缺: %s", strings.Join(missing, ", "))
+		}
+	}
+	for name, value := range map[string]string{"GEASS_USER_PUBLIC_URL": c.PublicURL, "GEASS_USER_FRONTEND_BASE_URL": c.FrontendBaseURL} {
+		if value == "" {
+			continue
+		}
+		if err := federation.CheckOrigin(value); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	if n := len(c.AuthRootSecret); n > 0 && n < minRootSecretBytes {
+		return fmt.Errorf("GEASS_USER_AUTH_ROOT_SECRET 只有 %d 字节, 至少要 %d 字节", n, minRootSecretBytes)
+	}
+	return nil
 }

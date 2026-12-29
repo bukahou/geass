@@ -6,6 +6,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/bukahou/akasha/pkg/idp/account"
+
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -23,24 +25,19 @@ func TestAccessClaimsFor(t *testing.T) {
 	}
 }
 
-// loginUsers / nopLogins 补上登录收尾用到的两处写入。
+// loginUsers 补上登录收尾用到的那处写入。
 type loginUsers struct{ *refreshUsers }
 
 func (loginUsers) UpdateLastLogin(context.Context, binuuid.ID) error { return nil }
-
-type nopLogins struct{ repository.LoginRepository }
-
-func (nopLogins) Insert(context.Context, *model.LoginRecord) error { return nil }
 
 // 登录与续期签的是同一份内容, 会话 id 就是刚建的那条会话。
 func Test登录与续期签的内容相同(t *testing.T) {
 	auth := &flakyAuth{}
 	env := newRefreshEnv(t, refreshStores[0].open, auth)
-	env.svc.userRepo, env.svc.loginRepo, env.svc.permRepo = loginUsers{env.users}, nopLogins{}, nopPermRepo{}
+	signIns := testSignIns(t, env.svc.devices, loginUsers{env.users}, nopPermRepo{}, NewLoginRecorder(nopLoginRepo{}, env.users))
 	ctx := context.Background()
 
-	user := env.users.user
-	res, err := env.svc.issueSession(ctx, &user, LoginInput{})
+	res, err := signIns.Start(ctx, account.UserID(env.uid), repository.SessionOrigin{})
 	if err != nil {
 		t.Fatal(err)
 	}

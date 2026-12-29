@@ -19,6 +19,9 @@ const (
 	HeaderUserID = "X-User-Id"
 	// HeaderSessionID 调用者当前会话 id (来自 access token), 改密 / 改邮箱后重签当前设备时用。
 	HeaderSessionID = "X-Session-Id"
+	// HeaderClientIP 网关解析好的来源地址, 只随原样转发的浏览器请求 (第三方登录的三个 GET) 带给下游。
+	// 接口调用不用它: 那些把来源地址放在请求字段里。认不出时不带这个头。
+	HeaderClientIP = "X-Geass-Client-Ip"
 )
 
 // HasUser 报告请求是否带着调用者 (网关为已登录请求注入了用户 id 头)。

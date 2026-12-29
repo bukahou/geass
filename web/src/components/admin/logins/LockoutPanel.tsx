@@ -2,7 +2,7 @@
 
 /**
  * 现在锁着的账号与 IP, 可以提前解开。什么算锁着、什么时候自动解开都是后端说的。
- * ⭐ 两种锁的后果不同, 要写清: 账号锁着只挡猜密码的, 密码输对照样能登; IP 锁着时从那里谁都登不上。
+ * ⭐ 两种锁着时密码输对也登不上, 要写清各挡住谁: 账号锁着时本人也登不进来, IP 锁着时从那里谁都登不上。
  * ⛔ 对不上账号的用户名只给个数: 那里面常有人误填的密码。
  */
 import { useState, type ReactNode } from "react";
@@ -62,7 +62,7 @@ export function LockoutPanel({ lockouts: { accounts, addresses, unknownNames } }
           {failure}
         </p>
       )}
-      <p className={s.note}>密码连续输错太多次会锁一阵子。账号锁着时，密码输对仍然能登录；IP 锁着时，从那里谁都登不上。</p>
+      <p className={s.note}>密码连续输错太多次会锁一阵子，这时密码输对也登不上：账号锁着，本人也登不进来；IP 锁着，从那里谁都登不上。已经登录着的不受影响。</p>
     </Panel>
   );
 }

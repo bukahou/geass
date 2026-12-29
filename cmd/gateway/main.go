@@ -17,9 +17,13 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/bukahou/akasha/pkg/idp/audit"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	contract "github.com/bukahou/geass/api/openapi"
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
+	"github.com/bukahou/geass/internal/gateway/authlimit"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/contractcheck"
@@ -31,7 +35,6 @@ import (
 	"github.com/bukahou/geass/pkg/redistarget"
 	"github.com/bukahou/geass/pkg/revocationstore"
 	"github.com/bukahou/geass/pkg/server"
-	"github.com/bukahou/gokit/localauth"
 
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -80,32 +83,11 @@ func run() int {
 	libraryClient := client.NewLibraryClient(cfg.LibraryURL)    // 调 library 下游 (仅 v2)
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
 
-	// ---- 第三方登录 (akasha) ----
-	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
-	// 那时缺配置是正常状态, 不该让整个网关起不来。
-	// 但配置【全了却连不上】必须启动失败 —— 那是配错了, 拖到用户点登录才暴露更糟。
-	var oidcHandler *account.OIDCHandler
-	oidcCfg := account.OIDCConfig{
-		Issuer:          cfg.AkashaIssuer,
-		ClientID:        cfg.AkashaClientID,
-		ClientSecret:    cfg.AkashaClientSecret,
-		RedirectURL:     cfg.AkashaRedirectURL,
-		CookieSecret:    cfg.AkashaCookieSecret,
-		CookieSecure:    cfg.AkashaCookieSecure,
-		FrontendBaseURL: cfg.FrontendBaseURL,
-	}
-	if oidcCfg.Enabled() {
-		// ⚠️ 【不因 akasha 不可用而退出】。
-		//
-		// akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖 ——
-		// 各应用保留自己完整的本地密码登录, 不接 akasha 也能独立运行。
-		// 让 geass 因为它没起就退出, 等于把可选增强变成了硬依赖:
-		// 那时受影响的不是"第三方登录不能用", 而是整个站点起不来。
-		//
-		// 构造函数内部会试一次并记日志; 拉不到就懒初始化, akasha 一起来就自动可用。
-		oidcHandler = account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default())
-	} else {
-		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
+	// ---- 第三方登录 ----
+	socialLogin, err := newSocialLogin(cfg, userClients)
+	if err != nil {
+		slog.Error("第三方登录装配失败, 拒绝启动", "mode", cfg.SocialLogin, "err", err)
+		return 1
 	}
 
 	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件与 v2 BFF 共用一个
@@ -116,7 +98,7 @@ func run() int {
 	slog.Info("搜索限流已装配", "per_minute", cfg.SearchPerMinute, "burst", cfg.SearchBurst)
 
 	// ---- 登录 ----
-	bff := gateway.NewBFFHandler(userClients, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(userClients, socialLogin, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -127,30 +109,28 @@ func run() int {
 	// ---- 吊销纪元 (批次三 D1) ----
 	//
 	// Redis 可选 (见 pkg/revocationstore): 没配不启用; 配置写错拒绝启动;
-	// 配了但连不上 → 后台重连继续, 连上前判定放行并逐次留痕 (event=session.revocation_check_unavailable),
+	// 配了但连不上 → 照常启动, 连上前判定放行并逐次留痕 (event=session.revocation_check_unavailable),
 	// 改密 / 封禁 / 登出对已签发 access token 退回「最长一个 access TTL 后生效」, 连上后自动恢复。
 	backgroundCtx, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
-	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+	epochs, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
 		Kind: cfg.RevocationStore, URL: cfg.RevocationRedisURL,
 		MasterName: cfg.RevocationRedisMaster, SentinelAddrs: cfg.RevocationRedisSentinels, DB: cfg.RevocationRedisDB,
-	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	}, cfg.RevocationKeyPrefix)
 	if err != nil {
 		slog.Error("吊销纪元配置错误, 拒绝启动", "store", cfg.RevocationStore, "err", err)
 		return 1
 	}
-	revocationChecker := localauth.NewRevocationChecker(revocationStore,
-		localauth.WithRevocationAudit(revocationAuditToSlog))
-	slog.Info("吊销纪元已装配",
-		"store", cfg.RevocationStore,
-		"enabled", revocationChecker.Enabled(),
-		"prefix", cfg.RevocationKeyPrefix,
-		"ttl", cfg.RevocationTTL.String())
-	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
-	if !revocationChecker.Enabled() {
+	revocationOptions := []localaccount.RevocationOption{localaccount.WithRevocationEvents(logRevocationEvent)}
+	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动); 只在这里说一次, 不逐个请求报
+	if epochs == nil {
 		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效")
+		revocationOptions = nil
 	}
-	if !cfg.AkashaCookieSecure {
+	revocationChecker := localaccount.NewRevocationChecker(epochs, revocationOptions...)
+	slog.Info("吊销纪元已装配",
+		"store", cfg.RevocationStore, "enabled", epochs != nil, "prefix", cfg.RevocationKeyPrefix)
+	if cfg.SocialLogin == account.SocialLoginAkasha && !cfg.AkashaCookieSecure {
 		slog.Warn("第三方登录的 cookie 未设 Secure 标志: 只应出现在本地 http 开发")
 	}
 
@@ -197,11 +177,16 @@ func run() int {
 
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
+	// 登录与已登录的人再交密码: 先限频率再往下走 (放在 CORS 里面, 浏览器才读得到 429 与 Retry-After)
+	quotas := cfg.AuthQuotas()
+	slog.Info("登录相关接口的限流已装配", "login", quotas.Login.String(), "registration", quotas.Registration.String(),
+		"recovery", quotas.Recovery.String(), "social_start", quotas.SocialStart.String())
+	authLimit := authlimit.Middleware(quotas, gateway.ErrorWriters().WriteError)
 	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
 	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
-	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
-	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // 登录
+	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(authLimit(restAuthMW.Handler(contractCheck.Handler(bffV2))))))) // v2 BFF
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(authLimit(restAuthMW.Handler(bff)))))
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
 	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {
@@ -228,12 +213,39 @@ func run() int {
 	return 0
 }
 
-// revocationAuditToSlog 把降级事件记成【可计数】的结构化日志。
+// newSocialLogin 按开关选第三方登录走哪条 (见 config.SocialLogin); 返回 nil = 走 akasha 但没配置, 相关地址不注册。
+func newSocialLogin(cfg config.Config, userClients *client.UserClients) (gateway.RouteRegistrar, error) {
+	slog.Info("第三方登录走哪条", "mode", cfg.SocialLogin)
+	if cfg.SocialLogin == account.SocialLoginKernel {
+		return account.NewSocialLoginForwarder(cfg.UserURL, cfg.FrontendBaseURL)
+	}
+
+	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
+	// 那时缺配置是正常状态, 不该让整个网关起不来。
+	oidcCfg := account.OIDCConfig{
+		Issuer:          cfg.AkashaIssuer,
+		ClientID:        cfg.AkashaClientID,
+		ClientSecret:    cfg.AkashaClientSecret,
+		RedirectURL:     cfg.AkashaRedirectURL,
+		CookieSecret:    cfg.AkashaCookieSecret,
+		CookieSecure:    cfg.AkashaCookieSecure,
+		FrontendBaseURL: cfg.FrontendBaseURL,
+	}
+	if !oidcCfg.Enabled() {
+		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
+		return nil, nil
+	}
+	// ⚠️ 【不因 akasha 不可用而退出】: akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖。
+	// 构造函数内部会试一次并记日志; 拉不到就懒初始化, akasha 一起来就自动可用。
+	return account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default()), nil
+}
+
+// logRevocationEvent 把降级事件记成【可计数】的结构化日志。
 //
 // ⚠️ 全仓没有 metrics 设施, 所以"可计数"就落在 event 字段上 ——
 // 按分钟聚合 event=session.revocation_check_unavailable 即出曲线。
 // ⭐ 将来接 metrics 时在这里加一个 counter 即可, 调用方零改动。
-func revocationAuditToSlog(ctx context.Context, e localauth.AuditEvent) {
+func logRevocationEvent(ctx context.Context, e audit.Event) {
 	slog.WarnContext(ctx, "吊销纪元查询不可用, 已放行 (fail-open)",
-		"event", string(e.Kind), "user_id", e.UserID, "detail", e.Detail)
+		"event", string(e.Kind), "user_id", string(e.UserID), "detail", e.Detail)
 }

@@ -14,7 +14,7 @@ if (!DEPLOY_ENVS.includes(process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "")) {
 }
 
 /**
- * 全站每个响应都带的头 (页面、静态文件、404 一样), 只在这里定。
+ * 全站每个响应都带的头 (页面、静态文件、404 一样), 只在这里定。个别页面要更严的写在 headers() 里靠后的规则, 同名的后一条生效。
  *
  * ⛔ 不加 script-src: 页面是预先渲染的静态页, 首帧前有内联脚本 (明暗主题), Next 自己也往页面里写内联脚本,
  *    放行它们要么 'unsafe-inline' (等于没拦), 要么每次请求发一个新的 nonce (所有页面都变成每次请求现渲染)。
@@ -58,6 +58,8 @@ const nextConfig: NextConfig = {
       source: "/:path*",
       headers: process.env.NEXT_PUBLIC_DEPLOY_ENV === "local" ? RESPONSE_HEADERS : [...RESPONSE_HEADERS, STRICT_TRANSPORT_SECURITY],
     },
+    // 找回密码的链接带着一次性的随机串: 这一页发出去的请求一律不说自己从哪来
+    { source: "/recovery", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     // 首页在后台按时重做。Next 给这种页面的缺省值带 stale-while-revalidate (一年): 认它的浏览器可能先拿出很久以前的
     //   网页来用 —— 那份引用的脚本早已随发版没了。所以写明每次都要来问 (没变就是 304)。
     { source: "/", headers: [{ key: "Cache-Control", value: "private, no-cache" }] },

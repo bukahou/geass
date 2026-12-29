@@ -20,10 +20,18 @@ export interface AdminAccount {
   self: boolean;
   /** 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。 */
   permissions: AdminHeldPermission[];
-  /** 能用密码登录 */
+  /** 本站账号 (用密码登录的那一种) */
   hasPassword: boolean;
-  /** 能用第三方账号登录 */
+  /** 第三方账号 */
   hasThirdParty: boolean;
+  /** 本站账号设过密码了。false = 还没设过, 要发设定码才登得进来 */
+  passwordSet: boolean;
+  /** 能不能给它发设定码 (设过密码的就是重置密码) */
+  canIssueSetupCode: boolean;
+  /** 不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段 */
+  setupCodeNote?: string;
+  /** 第三方账号经哪家登录, 可以直接显示; 本站账号没有这个字段 */
+  providerName?: string;
   /** 登录中的设备数 */
   devices: number;
   status: UserStatus;

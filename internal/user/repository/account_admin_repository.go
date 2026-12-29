@@ -30,21 +30,24 @@ type AccountBrief struct {
 	AvatarURL string
 }
 
-// AccountRow 一个账号。⛔ 不含口令哈希, 只有「有没有」。
+// AccountRow 一个账号。
 type AccountRow struct {
-	AccountBrief  `gorm:"embedded"`
-	Status        model.Status
-	HasPassword   bool
-	HasThirdParty bool
-	LastLoginAt   *time.Time
-	CreatedAt     time.Time
+	AccountBrief `gorm:"embedded"`
+	Status       model.Status
+	// Kind 用什么登录。⛔ 不看有没有口令: 管理员刚建、本人还没设口令的本地账号也没有口令
+	Kind model.AccountKind
+	// Provider 第三方账号经哪个上游, 与 FindProvider 取的是同一行; 本站账号为空
+	Provider string
+	// PasswordSet 设过口令了
+	PasswordSet bool
+	LastLoginAt *time.Time
+	CreatedAt   time.Time
 }
 
 // accountBriefColumns 对应 AccountBrief (users 别名 u)。
 const accountBriefColumns = "u.id, u.username, COALESCE(NULLIF(u.display_name,''), u.username) AS name, COALESCE(u.avatar_url,'') AS avatar_url"
 
-const accountColumns = accountBriefColumns + `, u.status, u.password_hash IS NOT NULL AS has_password,
-       EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id) AS has_third_party, u.last_login_at, u.created_at`
+const accountColumns = accountBriefColumns + ", u.status, u.kind, COALESCE((SELECT i.provider FROM identities i WHERE i.user_id = u.id ORDER BY i.id DESC LIMIT 1),'') AS provider, COALESCE(u.password_hash,'') <> '' AS password_set, u.last_login_at, u.created_at"
 
 // AccountFilter 列哪些账号。
 type AccountFilter int
@@ -137,11 +140,17 @@ func (r *AccountAdminRepository) RunOperation(ctx context.Context, actor binuuid
 	})
 }
 
+// RecordOperation 单独记一次操作, 给写不进同一个事务的用 (解锁在身份内核里做)。返回错误 = 没记上。
+func (r *AccountAdminRepository) RecordOperation(ctx context.Context, actor binuuid.ID, action string, at time.Time, targets ...operationlog.Target) error {
+	return operationlog.Append(ctx, r.db, actor, action, at, targets...)
+}
+
 // LockedAccount 锁住之后读到的账号。
 type LockedAccount struct {
 	ID          binuuid.ID
 	Username    string
 	Status      model.Status
+	Kind        model.AccountKind
 	Permissions permission.Set `gorm:"-"`
 }
 
@@ -151,7 +160,7 @@ type LockedAccount struct {
 // ⚠️ 次序固定 (按编号), 两批有重叠时不互相等; 权限也用加锁读: TiDB 的普通读看到的是事务开始时的样子。
 func (t *AccountTx) LockAccounts(ctx context.Context, ids ...binuuid.ID) (map[binuuid.ID]LockedAccount, error) {
 	var rows []LockedAccount
-	if err := t.db.WithContext(ctx).Raw("SELECT id, username, status FROM users WHERE id IN ? ORDER BY id FOR UPDATE", ids).Scan(&rows).Error; err != nil {
+	if err := t.db.WithContext(ctx).Raw("SELECT id, username, status, kind FROM users WHERE id IN ? ORDER BY id FOR UPDATE", ids).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("锁住账号失败: %w", err)
 	}
 	var perms []model.Permission
@@ -187,21 +196,4 @@ func (t *AccountTx) LockDevices(ctx context.Context, userID binuuid.ID) ([]Locke
 		return nil, fmt.Errorf("锁住登录中的设备失败: %w", err)
 	}
 	return rows, nil
-}
-
-// LockFailure 锁住一条登录失败计数; 没有给零值。
-func (t *AccountTx) LockFailure(ctx context.Context, table, key string) (localauth.FailureState, error) {
-	var rows []failureRow
-	if err := t.db.WithContext(ctx).Raw("SELECT * FROM `"+table+"` WHERE `key` = ? FOR UPDATE", key).Scan(&rows).Error; err != nil {
-		return localauth.FailureState{}, fmt.Errorf("读取失败计数: %w", err)
-	}
-	if len(rows) == 0 {
-		return localauth.FailureState{}, nil
-	}
-	return rows[0].state(), nil
-}
-
-// ResetFailure 清掉一条登录失败计数。
-func (t *AccountTx) ResetFailure(ctx context.Context, table, key string) error {
-	return NewFailureStore(t.db, table).Reset(ctx, key)
 }

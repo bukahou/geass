@@ -8,9 +8,28 @@
  * OpenAPI spec version: 2.0.0
  */
 
+/**
+ * email 与 code 一起给, 或只给 link
+ */
 export interface ResetPasswordInput {
-  email: string;
-  /** 6 位邮箱验证码 */
-  code: string;
+  /**
+     * 申请找回时填的邮箱
+     * @maxLength 254
+     */
+  email?: string;
+  /**
+     * 邮箱收到的验证码
+     * @maxLength 64
+     */
+  code?: string;
+  /**
+     * 信里链接的地址中 token= 后面的那一串
+     * @maxLength 128
+     */
+  link?: string;
+  /**
+     * 规则见 getAccountRules
+     * @maxLength 512
+     */
   newPassword: string;
 }

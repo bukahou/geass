@@ -8,9 +8,11 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AccountRules,
   AuthResult,
   ForgotPasswordInput,
   LoginInput,
+  PasswordSetResult,
   RefreshInput,
   RefreshResult,
   RegisterInput,
@@ -19,6 +21,7 @@ import type {
   RevokeResult,
   SendRegisterCodeInput,
   SessionList,
+  SetupPasswordInput,
   StartOidcLoginParams
 } from '../model';
 
@@ -29,6 +32,9 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
   /**
+ * username 可以是用户名, 也可以是验证过的邮箱。
+ * 没有这个用户、密码不对、账号没有密码 (用第三方登录的) 都是同一个回答。
+ * 连着输错太多次会暂时锁住, 锁着时密码对了也登不上; 登录过的设备 (带着它的 cookie) 单独计, 不受别人影响。
  * @summary 登录
  */
 export const login = (
@@ -42,7 +48,9 @@ export const login = (
       options);
     }
   /**
- * @summary 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+ * 用户名被占用当场就说; 邮箱已经有账号时照样回 204 (不说出谁注册过), 改为给那个邮箱发一封通知。
+ * 信的语言按 Accept-Language (中 / 日 / 英)。
+ * @summary 发注册验证码到邮箱
  */
 export const sendRegisterCode = (
     sendRegisterCodeInput: SendRegisterCodeInput,
@@ -55,7 +63,7 @@ export const sendRegisterCode = (
       options);
     }
   /**
- * @summary 注册 (校验邮箱验证码)
+ * @summary 注册 (校验邮箱验证码), 接着直接登录
  */
 export const register = (
     registerInput: RegisterInput,
@@ -81,15 +89,45 @@ export const forgotPassword = (
       options);
     }
   /**
- * @summary 凭验证码重置密码 (成功后踢所有 session)
+ * email + code, 或 link (信里链接的地址中 token= 后面的那一串), 正好给一种; 都给或都不给是 400 (reason = invalid_request)。
+ * 链接打开时不消耗, 提交成功才用掉。用掉一种, 另一种也作废。
+ * 成功之后原来的密码与全部登录都失效; 带 session 时这台设备已经用新密码登录好了。
+ * @summary 找回的第二步 —— 凭验证码或信里的链接设新密码, 接着直接登录
  */
 export const resetPassword = (
     resetPasswordInput: ResetPasswordInput,
- options?: SecondParameter<typeof orvalMutator<void>>,) => {
-      return orvalMutator<void>(
+ options?: SecondParameter<typeof orvalMutator<PasswordSetResult>>,) => {
+      return orvalMutator<PasswordSetResult>(
       {url: `/api/auth/reset-password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: resetPasswordInput
+    },
+      options);
+    }
+  /**
+ * 管理员新建的账号第一次设密码、管理员重置之后重设, 都走这里。登录名由管理员连同设定码一起转交。
+ * 成功之后原来的密码 (有的话) 与全部登录都失效; 带 session 时这台设备已经登录好了。
+ * @summary 凭管理员给的设定码设密码, 接着直接登录
+ */
+export const setupPassword = (
+    setupPasswordInput: SetupPasswordInput,
+ options?: SecondParameter<typeof orvalMutator<PasswordSetResult>>,) => {
+      return orvalMutator<PasswordSetResult>(
+      {url: `/api/auth/setup-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: setupPasswordInput
+    },
+      options);
+    }
+  /**
+ * 不用登录。页面照着提示与预先检查, ⛔ 不在客户端另写一份; 最后以提交时服务端的回答为准。
+ * @summary 注册、设密码的页面要的规则
+ */
+export const getAccountRules = (
+
+ options?: SecondParameter<typeof orvalMutator<AccountRules>>,) => {
+      return orvalMutator<AccountRules>(
+      {url: `/api/auth/options`, method: 'GET'
     },
       options);
     }
@@ -162,18 +200,25 @@ export const logout = (
     }
   /**
  * 客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client 去请求。
- * 服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回
- * /api/auth/oidc/callback (不在契约里), 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。
+ * 服务端设置一个短期的状态 cookie, 把浏览器送到上游的登录页 (中间可能经过本站的另一个地址); 用户在那边完成登录后
+ * 被送回本站, 换出 geass 自己的 token, 再 302 到 next 指定的终点。用哪个上游由服务端决定, 客户端不用知道。
  *
  * 回到终点时:
  *   - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in` (access token 剩余秒数)。
  *     Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。
- *   - 失败: query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·
- *     upstream (akasha 不可用或换票失败) · application (本站建号 / 签发失败)。
+ *   - 失败: query 带 `oidc_error`, 取值:
+ *       - cancelled: 用户在上游取消 / 被拒
+ *       - state: 登录状态对不上或已过期, 重新发起即可
+ *       - upstream: 上游或登录服务暂时不可用, 稍后重试
+ *       - banned: 账号已停用, 重试没有用
+ *       - not_admitted: 现在不开放注册, 没有建号
+ *       - application: 本站处理失败
+ *     以后可能增加取值, 不认识的按「登录没成功」处理。
  *     原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query 不带回)。
- *     ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。
- * ⚠️ 网关未配置 akasha 时这条路径不注册 (404)。
- * @summary 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+ *     ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调,
+ *     那一页会请用户关掉窗口再试一次。
+ * ⚠️ 服务端没配置第三方登录时, 这条路径可能不注册 (404)。
+ * @summary 发起第三方登录 —— 浏览器导航, ⛔ 不是 JSON API
  */
 export const startOidcLogin = (
     params?: StartOidcLoginParams,
@@ -189,6 +234,8 @@ export type SendRegisterCodeResult = NonNullable<Awaited<ReturnType<typeof sendR
 export type RegisterResult = NonNullable<Awaited<ReturnType<typeof register>>>
 export type ForgotPasswordResult = NonNullable<Awaited<ReturnType<typeof forgotPassword>>>
 export type ResetPasswordResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+export type SetupPasswordResult = NonNullable<Awaited<ReturnType<typeof setupPassword>>>
+export type GetAccountRulesResult = NonNullable<Awaited<ReturnType<typeof getAccountRules>>>
 export type RefreshTokenResult = NonNullable<Awaited<ReturnType<typeof refreshToken>>>
 export type ListSessionsResult = NonNullable<Awaited<ReturnType<typeof listSessions>>>
 export type RevokeOtherSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeOtherSessions>>>

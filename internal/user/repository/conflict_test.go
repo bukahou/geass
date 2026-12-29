@@ -32,7 +32,7 @@ func TestDuplicateKey_IsTranslated(t *testing.T) {
 
 	mk := func(username, email string) *model.User {
 		return &model.User{
-			ID: binuuid.MustNew(), Username: username, PasswordHash: ptr("x"), DisplayName: "dup", Email: &email,
+			Kind: model.KindLocal, ID: binuuid.MustNew(), Username: username, PasswordHash: ptr("x"), DisplayName: "dup", Email: &email,
 			Status: model.StatusActive}
 	}
 

@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/pkg/binuuid"
-	"github.com/bukahou/gokit/localauth"
 
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
@@ -20,10 +21,11 @@ import (
 type UserAPI struct {
 	svc      service.UserService
 	accounts service.AccountAdminService
+	mail     *service.MailReporter
 }
 
-func NewUserAPI(svc service.UserService, accounts service.AccountAdminService) *UserAPI {
-	return &UserAPI{svc: svc, accounts: accounts}
+func NewUserAPI(svc service.UserService, accounts service.AccountAdminService, mail *service.MailReporter) *UserAPI {
+	return &UserAPI{svc: svc, accounts: accounts, mail: mail}
 }
 
 var _ userv1connect.UserServiceHandler = (*UserAPI)(nil)
@@ -79,78 +81,37 @@ func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.Update
 	return connect.NewResponse(&userv1.UpdateResponse{User: userToProto(user, perms)}), nil
 }
 
-// UpdatePassword 改口令 (⑤) 或首次设密 (⑥)。
-//
-// ⚠️ 响应体【必须】带回两样东西, 丢掉任何一样都会造成一个安静的故障:
-//
-//	① 泄露警告 —— geass 采用警告放行, 丢了等于这个检查根本不存在
-//	② 重签的新 token —— 改密吊销全部会话(含当前), 丢了用户下一次请求就掉线
+// RequestPasswordChange 改密码的第一步: 往本人的邮箱寄验证码。
+func (a *UserAPI) RequestPasswordChange(ctx context.Context, req *connect.Request[userv1.RequestPasswordChangeRequest]) (*connect.Response[userv1.RequestPasswordChangeResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	if err := a.svc.RequestPasswordChange(ctx, userID, localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials())); err != nil {
+		return nil, accountFailure(ctx, err, flowSignedIn)
+	}
+	return connect.NewResponse(&userv1.RequestPasswordChangeResponse{}), nil
+}
+
+// UpdatePassword 改密码的第二步: 凭验证码设新的, 全部设备退出。
 func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv1.UpdatePasswordRequest]) (*connect.Response[userv1.UpdatePasswordResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-
-	out, err := a.svc.UpdatePassword(ctx, service.PasswordChangeInput{
-		UserID:      userID,
-		OldPassword: req.Msg.GetOldPassword(),
-		NewPassword: req.Msg.GetNewPassword(),
-		// ⭐ sid 来自 access token, 由 gateway 注入 —— 用于改密后重签当前设备。
-		CurrentSessionID: extractSessionID(req),
-		UserAgent:        req.Msg.GetUserAgent(),
-		ClientIP:         req.Msg.GetClientIp(),
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	out, err := a.svc.ChangePassword(ctx, service.PasswordChangeInput{
+		UserID: userID, Code: req.Msg.GetCode(), New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
 	})
 	if err != nil {
-		return nil, mapPasswordError(ctx, err)
+		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
-
-	resp := &userv1.UpdatePasswordResponse{
-		PasswordBreached: out.Advice.Breached,
-		BreachCount:      int64(out.Advice.BreachCount),
-		BreachChecked:    out.Advice.Checked,
-		RevokedSessions:  int32(out.RevokedCount),
-	}
-	// ⚠️ 重签可能没发生(没传 sid, 或签发失败) —— 此时这几个字段留空,
-	// 前端据此提示"请重新登录"。⛔ 不要伪造一个空 token 让前端以为拿到了。
-	if out.NewRefreshToken != "" {
-		resp.RefreshToken = out.NewRefreshToken
-		resp.AccessToken = out.NewAccessToken
-		if !out.NewSession.ExpiresAt.IsZero() {
-			resp.RefreshExpiresAt = timestamppb.New(out.NewSession.ExpiresAt)
-		}
-		if !out.NewAccessExpiresAt.IsZero() {
-			resp.AccessExpiresAt = timestamppb.New(out.NewAccessExpiresAt)
-		}
-	}
-	return connect.NewResponse(resp), nil
-}
-
-// mapPasswordError 把 localauth 的错误码映射成 connect 码。
-//
-// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
-// internalErr 兜底变成 5xx —— 而超长这条无需任何凭据即可触发,
-// 且专门命中用长 passphrase 的人。
-func mapPasswordError(ctx context.Context, err error) error {
-	switch localauth.CodeOf(err) {
-	case localauth.CodeInvalidCredentials:
-		return unauthenticated(err)
-	case localauth.CodePasswordTooShort, localauth.CodePasswordTooLong:
-		return invalidArg(err)
-	case localauth.CodeLookupUnavailable:
-		return internalErr(ctx, err)
-	}
-	// ⚠️ 旧的 service 层错误仍可能从别处冒出来, 一并映射。
-	if errors.Is(err, service.ErrUserNotFound) {
-		return notFound(err)
-	}
-	if errors.Is(err, service.ErrInvalidCredentials) {
-		return unauthenticated(err)
-	}
-	// 第三方账号没有密码 —— "请求本身无意义"而非"凭证不对", 400 而非 401
-	if errors.Is(err, service.ErrPasswordOpOnFederated) {
-		return invalidArg(err)
-	}
-	return internalErr(ctx, err)
+	set := passwordSetToProto(service.PasswordSet{Advice: out.Advice})
+	return connect.NewResponse(&userv1.UpdatePasswordResponse{
+		DeviceCredentials: string(out.Device),
+		PasswordBreached:  set.GetPasswordBreached(), BreachCount: set.GetBreachCount(), BreachChecked: set.GetBreachChecked(),
+	}), nil
 }
 
 // GetPermissions 供 gateway 门禁调用。
@@ -230,17 +191,16 @@ func (a *UserAPI) RevokeAllSessions(ctx context.Context, req *connect.Request[us
 	return connect.NewResponse(&userv1.RevokeAllSessionsResponse{Revoked: int32(n)}), nil
 }
 
-// ============ 邮箱验证 ============
-
-// ============ 改邮箱 (批次四 ⑩) ============
+// ============ 改邮箱 ============
 
 func (a *UserAPI) RequestEmailChange(ctx context.Context, req *connect.Request[userv1.RequestEmailChangeRequest]) (*connect.Response[userv1.RequestEmailChangeResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.svc.RequestEmailChange(ctx, userID, req.Msg.GetNewEmail(), req.Msg.GetClientIp()); err != nil {
-		return nil, mapVerificationError(ctx, err)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	if err := a.svc.RequestEmailChange(ctx, userID, extractSessionID(req), req.Msg.GetNewEmail()); err != nil {
+		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
 	return connect.NewResponse(&userv1.RequestEmailChangeResponse{}), nil
 }
@@ -250,47 +210,82 @@ func (a *UserAPI) ConfirmEmailChange(ctx context.Context, req *connect.Request[u
 	if err != nil {
 		return nil, err
 	}
-	out, err := a.svc.ConfirmEmailChange(ctx, service.ConfirmEmailChangeInput{
-		UserID: userID, Code: req.Msg.GetCode(),
-		CurrentSessionID: extractSessionID(req),
-		UserAgent:        req.Msg.GetUserAgent(),
-		ClientIP:         req.Msg.GetClientIp(),
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
+		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
 	})
+	out, err := a.svc.ConfirmEmailChange(ctx, userID, extractSessionID(req), req.Msg.GetCode())
 	if err != nil {
-		return nil, mapVerificationError(ctx, err)
+		return nil, accountFailure(ctx, err, flowSignedIn)
 	}
-	resp := &userv1.ConfirmEmailChangeResponse{
-		OldEmail: out.OldEmail, NewEmail: out.NewEmail, RevokedSessions: int32(out.RevokedCount),
-	}
-	// ⚠️ 没能重签时留空 —— 前端据此提示"请重新登录"。⛔ 不填空串冒充。
-	if re := out.Reissued; re.RefreshToken != "" {
-		resp.RefreshToken, resp.AccessToken = re.RefreshToken, re.AccessToken
-		if !re.Session.ExpiresAt.IsZero() {
-			resp.RefreshExpiresAt = timestamppb.New(re.Session.ExpiresAt)
-		}
-		if !re.AccessExpiresAt.IsZero() {
-			resp.AccessExpiresAt = timestamppb.New(re.AccessExpiresAt)
-		}
-	}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(&userv1.ConfirmEmailChangeResponse{
+		OldEmail: out.OldAddress, NewEmail: out.NewAddress, RevokedSessions: int32(out.RevokedSessions), Session: loginToProto(out.Login),
+	}), nil
 }
 
-// ============ 找回密码 ============
+// ============ 近期认证 ============
+
+func (a *UserAPI) Reauthenticate(ctx context.Context, req *connect.Request[userv1.ReauthenticateRequest]) (*connect.Response[userv1.ReauthenticateResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp()})
+	validUntil, err := a.svc.Reauthenticate(ctx, service.ReauthInput{
+		UserID: userID, SessionID: extractSessionID(req), Password: req.Msg.GetPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
+	if errors.Is(err, service.ErrNoCurrentSession) {
+		// ⭐ 唯一回 unauthenticated 的一种: 这台设备的登录真的已经不在了 (在别处被退出), 客户端就该去续期、续不成就回登录页
+		return nil, unauthenticated(err)
+	}
+	if err != nil {
+		return nil, accountFailure(ctx, err, flowReauth)
+	}
+	return connect.NewResponse(&userv1.ReauthenticateResponse{ValidUntil: timestampOrNil(validUntil)}), nil
+}
+
+func (a *UserAPI) GetSignIn(ctx context.Context, req *connect.Request[userv1.GetSignInRequest]) (*connect.Response[userv1.GetSignInResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	info, err := a.svc.GetSignIn(ctx, userID, extractSessionID(req))
+	if err != nil {
+		return nil, accountFailure(ctx, err, flowSignedIn)
+	}
+	return connect.NewResponse(&userv1.GetSignInResponse{
+		Email:             info.Email,
+		CanChangePassword: info.CanChangePassword, CanChangeEmail: info.CanChangeEmail,
+		ReauthMethod: reauthMethods[info.ReauthMethod], ReauthValidUntil: timestampOrNil(info.ReauthValidUntil),
+		ReauthWindowSeconds: int64(info.ReauthWindow / time.Second), EmailVerified: info.EmailVerified,
+	}), nil
+}
+
+// ============ 找回密码 (未登录, 不需 metadata) ============
 
 func (a *UserAPI) ForgotPassword(ctx context.Context, req *connect.Request[userv1.ForgotPasswordRequest]) (*connect.Response[userv1.ForgotPasswordResponse], error) {
-	// 未登录, 不需 metadata。⭐ 对外永远成功 (除限流) —— 防枚举。
-	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail(), req.Msg.GetClientIp()); err != nil {
-		return nil, mapVerificationError(ctx, err)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{Address: req.Msg.GetClientIp(), AcceptLanguage: req.Msg.GetAcceptLanguage()})
+	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail(), localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials())); err != nil {
+		return nil, accountFailure(ctx, err, flowRecovery)
 	}
 	return connect.NewResponse(&userv1.ForgotPasswordResponse{}), nil
 }
 
 func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1.ResetPasswordRequest]) (*connect.Response[userv1.ResetPasswordResponse], error) {
-	// 未登录, 不需 metadata
-	if _, err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword()); err != nil {
-		return nil, mapVerificationError(ctx, err)
+	ctx = service.WithRequestOrigin(ctx, service.RequestOrigin{
+		Address: req.Msg.GetClientIp(), UserAgent: req.Msg.GetUserAgent(), AcceptLanguage: req.Msg.GetAcceptLanguage(),
+	})
+	set, err := a.svc.ResetPassword(ctx, service.PasswordResetInput{
+		Address: req.Msg.GetEmail(), Code: req.Msg.GetCode(), Link: localaccount.RecoveryLinkToken(req.Msg.GetLinkToken()),
+		New: req.Msg.GetNewPassword(), Device: localaccount.DeviceCredentials(req.Msg.GetDeviceCredentials()),
+	})
+	if err != nil {
+		flow := flowRecovery
+		if req.Msg.GetLinkToken() != "" {
+			flow = flowRecoveryLink
+		}
+		return nil, accountFailure(ctx, err, flow)
 	}
-	return connect.NewResponse(&userv1.ResetPasswordResponse{}), nil
+	return connect.NewResponse(&userv1.ResetPasswordResponse{Result: passwordSetToProto(set)}), nil
 }
 
 // ============ admin ============
@@ -329,31 +324,4 @@ func (a *UserAPI) ListUsers(ctx context.Context, req *connect.Request[userv1.Lis
 		},
 	})
 	return resp, nil
-}
-
-// mapVerificationError 把批次四模块的错误码映射成 connect 码。
-//
-// ⚠️ CodeInvalidCode 对外是一个笼统的 400: 「根本没有 / 码错 / 已过期 / 试太多次」
-// 都是它 —— 区分只发生在模块内部 (计不计 attempts)。
-func mapVerificationError(ctx context.Context, err error) error {
-	switch localauth.CodeOf(err) {
-	case localauth.CodeTooManyRequests:
-		return connect.NewError(connect.CodeResourceExhausted, err)
-	case localauth.CodeInvalidCode:
-		return invalidArg(err)
-	case localauth.CodeUsernameTaken, localauth.CodeEmailTaken:
-		return alreadyExists(err)
-	case localauth.CodeAdmissionDenied:
-		return permissionDenied(err)
-	case localauth.CodeInvalidCredentials:
-		return unauthenticated(err)
-	case localauth.CodePasswordTooShort, localauth.CodePasswordTooLong:
-		return invalidArg(err)
-	case localauth.CodeLookupUnavailable:
-		return internalErr(ctx, err)
-	}
-	if errors.Is(err, service.ErrUserNotFound) {
-		return notFound(err)
-	}
-	return internalErr(ctx, err)
 }

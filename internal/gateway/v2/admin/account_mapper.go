@@ -25,7 +25,9 @@ func toAccount(a *userv1.Account, w *adminv1.AccountWatching) api.AdminAccount {
 		Id: parseUUID(a.GetProfile().GetId()), Username: a.GetProfile().GetUsername(), Name: a.GetProfile().GetName(), AvatarUrl: shared.OptStr(a.GetProfile().GetAvatarUrl()),
 		Self: a.GetSelf(), Permissions: make([]api.AdminHeldPermission, 0, len(a.GetPermissions())),
 		HasPassword: a.GetHasPassword(), HasThirdParty: a.GetHasThirdParty(), Devices: a.GetDevices(),
-		Status: api.UserStatus(a.GetStatus()), LastLoginAt: timePtr(a.GetLastLoginAt()),
+		PasswordSet: a.GetPasswordSet(), CanIssueSetupCode: a.GetCanIssueSetupCode(), SetupCodeNote: shared.OptStr(a.GetSetupCodeNote()),
+		ProviderName: shared.OptStr(a.GetProviderName()),
+		Status:       api.UserStatus(a.GetStatus()), LastLoginAt: timePtr(a.GetLastLoginAt()),
 		WatchedSeconds: w.GetSeconds(), LastWatchedAt: timePtr(w.GetLastWatchedAt()),
 	}
 	for _, p := range a.GetPermissions() {
@@ -79,6 +81,20 @@ func toAccountDetail(m *userv1.GetAccountResponse, w *adminv1.GetAccountActivity
 		})
 	}
 	return out
+}
+
+func toSetupCode(c *userv1.SetupCode) *api.AdminSetupCode {
+	if c == nil {
+		return nil
+	}
+	return &api.AdminSetupCode{Username: c.GetUsername(), Code: c.GetCode(), ExpiresAt: c.GetExpiresAt().AsTime()}
+}
+
+func strOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func toAccountBrief(b *userv1.AccountBrief) api.AdminAccountBrief {

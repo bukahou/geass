@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// 这组测试连真库 (GEASS_TEST_DB_DSN, 见 failure_repository_test.go): 要验的是 DELETE ... LIMIT
+// 这组测试连真库 (GEASS_TEST_DB_DSN, 见 internal/testdb): 要验的是 DELETE ... LIMIT
 // 的分批与各条件在数据库里的实际效果。表名带 test_ 前缀, 用后即删。
 
 func createTestTable(t *testing.T, db *gorm.DB, table, cols string) {
@@ -94,10 +94,14 @@ func TestVerificationLoginFailureRetention(t *testing.T) {
 		t.Fatalf("登录历史应删 1 行, 实际 %d (%v)", n, err)
 	}
 
-	createFailureTable(t, db, "test_failures_retention", "")
-	store := NewFailureStore(db, "test_failures_retention")
-	_, _ = store.Bump(ctx, "old", now.Add(-31*24*time.Hour))
-	_, _ = store.Bump(ctx, "fresh", now)
+	createTestTable(t, db, "test_mail_retention", "sent_at DATETIME NOT NULL")
+	db.Exec("INSERT INTO test_mail_retention (sent_at) VALUES (?), (?)", now.Add(-31*24*time.Hour), now.Add(-29*24*time.Hour))
+	if n, err := MailDeliveryRetention("test_mail_retention").Purge(ctx, db, cutoff); err != nil || n != 1 {
+		t.Fatalf("寄信记录应删 1 行, 实际 %d (%v)", n, err)
+	}
+
+	createTestTable(t, db, "test_failures_retention", "last_fail_at DATETIME NOT NULL")
+	db.Exec("INSERT INTO test_failures_retention (last_fail_at) VALUES (?), (?)", now.Add(-31*24*time.Hour), now)
 	if n, err := FailureRetention("test_failures_retention").Purge(ctx, db, cutoff); err != nil || n != 1 {
 		t.Fatalf("失败计数应删 1 行, 实际 %d (%v)", n, err)
 	}

@@ -1,36 +1,21 @@
-// Package mailer 提供邮件发送的 Facade + 多实现。
+// Package mailer 把身份内核交出来的信投递出去。
 //
-// 实现:
-//   - SMTPMailer: 真发邮件 (Gmail / SendGrid / SES 等 SMTP 协议任意实现)
-//   - NoopMailer: 开发期占位, console 打印邮件内容 (含 token)
+// 什么时候寄、寄给谁、码是什么都在内核; 写成什么样在 letters 包。这里只管送:
+//   - SMTPMailer: 真发 (任意 SMTP 服务)
+//   - NoopMailer: 不发, 只留一条日志说「有这么一封信」
+//   - RecordingSender: 套在真发的外面, 每寄一封记一行成没成 (给后台看)
+//   - LetterSender: 套在最外面, 投递之前换上本站的文字与版式
 //
-// 配置切换 (cmd/user/main.go):
+// 前两个由 GEASS_USER_MAILER 选 (见 cmd/user/main.go)。
 //
-//	GEASS_USER_MAILER=noop  → NoopMailer (默认)
-//	GEASS_USER_MAILER=smtp  → SMTPMailer (需配 SMTP env)
-//
-// 模板:
-//   - templates/verify_email.html.tmpl (邮箱验证)
-//   - templates/reset_password.html.tmpl (密码重置)
-//   - 通过 go:embed 编译进二进制, 不依赖运行时文件系统
+// ⛔ 任何实现都不能把收件地址、正文、主题、验证码与链接写进日志或错误里 (没寄出的见 DeliveryError)。
 package mailer
 
 import (
-	"context"
-	"embed"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 )
 
-// Mailer 是邮件发送 Facade。
-//
-// 实现要求:
-//   - Send 同步发送 (调用方决定要不要异步包装)
-//   - htmlBody 是已渲染好的 HTML (调用方负责模板渲染)
-//   - 失败返 error, 调用方决定降级 / 重试
-type Mailer interface {
-	Send(ctx context.Context, to, subject, htmlBody string) error
-}
-
-// Templates 是内嵌的邮件模板文件系统 (go:embed).
-//
-//go:embed templates/*.tmpl
-var Templates embed.FS
+var (
+	_ localaccount.MessageSender = (*SMTPMailer)(nil)
+	_ localaccount.MessageSender = (*NoopMailer)(nil)
+)

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
@@ -74,7 +74,7 @@ func Test第三方登录_关联没查成不建号(t *testing.T) {
 		created int
 	}{{gorm.ErrRecordNotFound, 1}, {errStorageDown, 0}} {
 		ids := &missingIdentity{err: c.err}
-		svc := &authService{userRepo: missingUsers{err: ErrUserNotFound}, identityRepo: ids, admission: localauth.AdmitAll()}
+		svc := &authService{userRepo: missingUsers{err: ErrUserNotFound}, identityRepo: ids, admission: localaccount.AdmitAll()}
 		_, err := svc.LoginWithIdentity(context.Background(), FederatedLoginInput{Provider: model.ProviderAkasha, Subject: "s1", PreferredUsername: "someone"})
 		if !errors.Is(err, errStorageDown) || ids.created != c.created {
 			t.Errorf("关联查询返回 %v: 应建号 %d 次, 实际 %d 次 err=%v", c.err, c.created, ids.created, err)
@@ -95,7 +95,7 @@ func Test账号可用性_用户没了不是错误_没查成才是(t *testing.T) 
 	ctx := context.Background()
 	id := binuuid.ID{15: 1}
 	refresh := func(users repository.UserRepository) (bool, error) {
-		svc := &authService{userRepo: users, sessionLookup: oneSession{localauth.SessionRecord{ID: "1", UserID: id.String()}}}
+		svc := &authService{tokens: newTestTokens(t, stubAuthClient{}, nil), userRepo: users, sessionLookup: oneSession{localauth.SessionRecord{ID: "1", UserID: id.String()}}}
 		_, ready, err := svc.prepareRefresh(ctx, "token")
 		return ready, err
 	}
@@ -112,31 +112,5 @@ func Test账号可用性_用户没了不是错误_没查成才是(t *testing.T) 
 		if ok, err := usable(missingUsers{err: errStorageDown}); ok || !errors.Is(err, errStorageDown) {
 			t.Errorf("%s: 没查成应返回那个错误, 实际 %v %v", name, ok, err)
 		}
-	}
-}
-
-type missingByName struct {
-	repository.UserRepository
-	err error
-}
-
-func (r missingByName) GetByUsername(context.Context, string) (*model.User, error) { return nil, r.err }
-
-// ⭐ 登录: 没有这个用户 → 「用户名或密码错误」(与密码错不可区分); 没查成 → 内部错误, ⛔ 不说密码错。
-func Test登录_没有这个用户与没查成分得开(t *testing.T) {
-	login := func(lookupErr error) error {
-		guard, err := localauth.New(localauth.TrustCloudflare(), localauth.AdmitAll(), localauth.NewMemStore(), localauth.NewMemStore(), localauth.WithCost(bcrypt.MinCost))
-		if err != nil {
-			t.Fatal(err)
-		}
-		svc := &authService{userRepo: missingByName{err: lookupErr}, guard: guard, loginRepo: nopLoginRepo{}}
-		_, err = svc.Login(context.Background(), LoginInput{Username: "nobody", Password: "whatever", ClientIP: "203.0.113.7"})
-		return err
-	}
-	if err := login(ErrUserNotFound); !errors.Is(err, ErrInvalidCredentials) {
-		t.Errorf("没有这个用户应答 ErrInvalidCredentials, 实际 %v", err)
-	}
-	if err := login(errStorageDown); err == nil || errors.Is(err, ErrInvalidCredentials) {
-		t.Errorf("没查成应是内部错误, 实际 %v", err)
 	}
 }

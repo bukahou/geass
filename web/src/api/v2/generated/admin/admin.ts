@@ -17,10 +17,14 @@ import type {
   AdminCacheKey,
   AdminCachePurged,
   AdminCacheReport,
+  AdminCreateAccountInput,
+  AdminCreatedAccount,
   AdminDeviceRevoked,
   AdminDevicesRevoked,
+  AdminIssuedSetupCode,
   AdminLockoutReleased,
   AdminLoginPage,
+  AdminMailReport,
   AdminOperationDetail,
   AdminOperationPage,
   AdminOverview,
@@ -29,6 +33,7 @@ import type {
   AdminQualityPage,
   AdminQualitySelection,
   AdminSaveResult,
+  AdminSetupCodeInput,
   AdminShell,
   AdminTagLibrary,
   AdminUserPage,
@@ -60,7 +65,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
   /**
- * ⇒ admin.GetOverview。
+ * ⇒ admin.GetOverview + user.ListLockouts + user.GetMailReport。
  * @summary 后台总览页
  */
 export const getAdminOverview = (
@@ -272,6 +277,8 @@ export const listAdminUsers = (
  * ⇒ user.GrantPermission。⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
  * ⛔ permission 必须是白名单内的精确值 (content:adult / content:manage / user:manage / *),
  * 不接受通配前缀; 不认识的值 400。
+ * 给 user:manage (与包含它的 *) 时, 动手的人要最近认证过, 否则 403 (reason = reauth_required),
+ * reauthMethod 说明该怎么再认证。给别的、收回都不用。
  * @summary 授予一条权限 (幂等)
  */
 export const grantUserPermission = (
@@ -326,6 +333,23 @@ export const listAdminAccounts = (
       options);
     }
   /**
+ * ⇒ user.CreateAccount。管理员不替别人定密码: 把登录名与设定码转交本人, 由本人自己设 (POST /api/auth/setup-password)。
+ * ⛔ 设定码只在这一次的回答里出现, 不要存下来。
+ * 动手的人要最近认证过, 否则 403 (reason = reauth_required), reauthMethod 说明该怎么再认证。
+ * 用户名、邮箱不合规矩 400; 已被使用 409 (reason = username_taken / email_taken; 用第三方登录的账号占着的用户名也算)。
+ * @summary 新建一个本站账号, 并拿到它的设定码
+ */
+export const createAdminAccount = (
+    adminCreateAccountInput: AdminCreateAccountInput,
+ options?: SecondParameter<typeof orvalMutator<AdminCreatedAccount>>,) => {
+      return orvalMutator<AdminCreatedAccount>(
+      {url: `/api/v2/admin/accounts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminCreateAccountInput
+    },
+      options);
+    }
+  /**
  * ⇒ user.FindAccount。用户名或显示名与 name 完全相同 (不分大小写) 的那个; 没有, 或显示名有几个人重复时, 没有 userId。
  * @summary 按名字找一个账号
  */
@@ -347,6 +371,24 @@ export const getAdminAccount = (
  options?: SecondParameter<typeof orvalMutator<AdminAccountDetail>>,) => {
       return orvalMutator<AdminAccountDetail>(
       {url: `/api/v2/admin/accounts/${userId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.IssueSetupCode。能不能发看 AdminAccount.canIssueSetupCode。之前发过、还没用的设定码作废。
+ * ⛔ 设定码只在这一次的回答里出现, 不要存下来。
+ * 动手的人要最近认证过, 否则 403 (reason = reauth_required), reauthMethod 说明该怎么再认证。
+ * 自己、有全部权限的、管理员的 412 (account_protected_self / _wildcard / _manager); 第三方账号 403 (reason = method_not_allowed)。
+ * @summary 给一个本站账号发设定码 (设过密码的就是重置)
+ */
+export const issueAdminSetupCode = (
+    userId: string,
+    adminSetupCodeInput: AdminSetupCodeInput,
+ options?: SecondParameter<typeof orvalMutator<AdminIssuedSetupCode>>,) => {
+      return orvalMutator<AdminIssuedSetupCode>(
+      {url: `/api/v2/admin/accounts/${userId}/setup-code`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminSetupCodeInput
     },
       options);
     }
@@ -449,6 +491,18 @@ export const purgeAdminCacheGroup = (
       options);
     }
   /**
+ * ⇒ user.GetMailReport。「寄出」= 发信服务器收下了, 不等于对方收到。
+ * @summary 后台运维页的发信
+ */
+export const getAdminMail = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminMailReport>>,) => {
+      return orvalMutator<AdminMailReport>(
+      {url: `/api/v2/admin/mail`, method: 'GET'
+    },
+      options);
+    }
+  /**
  * ⇒ admin.ListOperations。一次批量操作合成一条; 新的在前。
  * @summary 后台的操作记录
  */
@@ -492,8 +546,10 @@ export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof gr
 export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>
 export type ListAdminAccountsResult = NonNullable<Awaited<ReturnType<typeof listAdminAccounts>>>
+export type CreateAdminAccountResult = NonNullable<Awaited<ReturnType<typeof createAdminAccount>>>
 export type FindAdminAccountResult = NonNullable<Awaited<ReturnType<typeof findAdminAccount>>>
 export type GetAdminAccountResult = NonNullable<Awaited<ReturnType<typeof getAdminAccount>>>
+export type IssueAdminSetupCodeResult = NonNullable<Awaited<ReturnType<typeof issueAdminSetupCode>>>
 export type RevokeAdminAccountSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSessions>>>
 export type RevokeAdminAccountSessionResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSession>>>
 export type ListAdminLoginsResult = NonNullable<Awaited<ReturnType<typeof listAdminLogins>>>
@@ -502,5 +558,6 @@ export type ReleaseAdminAddressLockoutResult = NonNullable<Awaited<ReturnType<ty
 export type GetAdminCacheResult = NonNullable<Awaited<ReturnType<typeof getAdminCache>>>
 export type PurgeAdminCacheResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCache>>>
 export type PurgeAdminCacheGroupResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCacheGroup>>>
+export type GetAdminMailResult = NonNullable<Awaited<ReturnType<typeof getAdminMail>>>
 export type ListAdminOperationsResult = NonNullable<Awaited<ReturnType<typeof listAdminOperations>>>
 export type GetAdminOperationResult = NonNullable<Awaited<ReturnType<typeof getAdminOperation>>>

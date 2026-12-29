@@ -1,12 +1,12 @@
 "use client";
 
-/** 需要处理: 画质上没处理的、每项资料缺多少 (都带按类型的数量), 点进去就是那些作品; 下面是近期登录失败的次数与现在锁着的。 */
+/** 需要处理: 画质上没处理的、每项资料缺多少 (都带按类型的数量), 点进去就是那些作品; 下面是近期登录失败的次数与现在锁着的, 有信没寄出时再加一条。 */
 import Link from "next/link";
-import { Check, ChevronRight, ShieldAlert } from "lucide-react";
-import type { AdminFailedLogins, AdminMetadataGap, AdminQualityTodo, AdminTypeCount } from "@/api/v2/generated/model";
+import { Check, ChevronRight, MailX, ShieldAlert } from "lucide-react";
+import type { AdminFailedLogins, AdminMailFailures, AdminMetadataGap, AdminQualityTodo, AdminTypeCount } from "@/api/v2/generated/model";
 import { useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { loginsHref, LOGINS_PATH, qualityHref, worksHref } from "../adminPath";
+import { loginsHref, LOGINS_PATH, opsHref, qualityHref, worksHref } from "../adminPath";
 import { adminTypeName, formatCount } from "../format";
 import { FIELD_NAME } from "../metadataFields";
 import { Panel } from "../Panel";
@@ -16,10 +16,12 @@ interface Props {
   quality: AdminQualityTodo;
   gaps: AdminMetadataGap[];
   failedLogins: AdminFailedLogins;
+  /** 没有 = 都寄出了, 或这个环境不发信 */
+  mailFailures?: AdminMailFailures;
   className?: string;
 }
 
-export function TodoPanel({ quality, gaps, failedLogins, className }: Props) {
+export function TodoPanel({ quality, gaps, failedLogins, mailFailures, className }: Props) {
   return (
     <Panel title="需要处理" sub="点进去就是那些作品" className={className}>
       <ul className={s.todo}>
@@ -30,6 +32,7 @@ export function TodoPanel({ quality, gaps, failedLogins, className }: Props) {
         ))}
       </ul>
       <LoginLine {...failedLogins} />
+      {mailFailures && <MailLine {...mailFailures} />}
     </Panel>
   );
 }
@@ -44,6 +47,20 @@ function LoginLine({ windowDays, count, lockedAccounts, lockedAddresses }: Admin
       <span>
         {quiet ? `近 ${windowDays} 天没有登录失败，现在也没有锁着的` : `近 ${windowDays} 天有 ${formatCount(count)} 次登录失败${locked && `，现在锁着 ${locked}`}`}
         <small>用户名写错的不在内</small>
+      </span>
+    </Link>
+  );
+}
+
+function MailLine({ windowDays, count, latest }: AdminMailFailures) {
+  return (
+    <Link href={opsHref({})} className={cn(s.logins, s.failed)}>
+      <MailX aria-hidden />
+      <span>
+        近 {windowDays} 天有 {formatCount(count)} 封信没寄出
+        <small>
+          最近一封是「{latest.letter}」，{latest.reason}
+        </small>
       </span>
     </Link>
   );

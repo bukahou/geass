@@ -97,6 +97,45 @@ func (h *Handler) FindAdminAccount(ctx context.Context, req api.FindAdminAccount
 	return api.FindAdminAccount200JSONResponse(api.AdminAccountMatch{UserId: optUUID(resp.Msg.GetUserId())}), nil
 }
 
+// noStore 带着设定码的回答: 哪一层都不许存。
+const noStore = "no-store"
+
+// CreateAdminAccount POST /api/v2/admin/accounts —— 新建一个本站账号, 并拿到它的设定码。
+func (h *Handler) CreateAdminAccount(ctx context.Context, req api.CreateAdminAccountRequestObject) (api.CreateAdminAccountResponseObject, error) {
+	resp, err := h.user.CreateAccount(ctx, client.NewMediaRequest(ctx, &userv1.CreateAccountRequest{
+		Username: req.Body.Username, Name: strOrEmpty(req.Body.Name), Email: strOrEmpty(req.Body.Email), EmailVerified: req.Body.EmailVerified,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateAdminAccount201JSONResponse{
+		Body:    api.AdminCreatedAccount{Account: toAccountBrief(resp.Msg.GetAccount()), SetupCode: toSetupCode(resp.Msg.GetSetupCode())},
+		Headers: api.CreateAdminAccount201ResponseHeaders{CacheControl: ptr(noStore)},
+	}, nil
+}
+
+// IssueAdminSetupCode POST /api/v2/admin/accounts/{userId}/setup-code —— 发设定码 (设过密码的就是重置)。
+func (h *Handler) IssueAdminSetupCode(ctx context.Context, req api.IssueAdminSetupCodeRequestObject) (api.IssueAdminSetupCodeResponseObject, error) {
+	resp, err := h.user.IssueSetupCode(ctx, client.NewMediaRequest(ctx, &userv1.IssueSetupCodeRequest{
+		UserId: req.UserId.String(), SuspectedCompromise: req.Body.SuspectedCompromise,
+	}))
+	if protected := toProtected(err); protected != nil {
+		return api.IssueAdminSetupCodedefaultJSONResponse{Body: *protected, StatusCode: protectedStatusCode}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	code := toSetupCode(resp.Msg.GetSetupCode())
+	if code == nil { // 下游没给码却说成功: 不能装作发出去了
+		return nil, connect.NewError(connect.CodeInternal, errors.New("下游没有给设定码"))
+	}
+	out := api.AdminIssuedSetupCode{SetupCode: *code}
+	if r := resp.Msg.GetRevoked(); r != nil {
+		out.Revoked = &api.AdminDevicesRevoked{Revoked: r.GetRevoked(), AtOnce: r.GetAtOnce(), AccessMinutes: r.GetAccessMinutes()}
+	}
+	return api.IssueAdminSetupCode200JSONResponse{Body: out, Headers: api.IssueAdminSetupCode200ResponseHeaders{CacheControl: ptr(noStore)}}, nil
+}
+
 // GetAdminAccount GET /api/v2/admin/accounts/{userId} —— 账号侧板。
 func (h *Handler) GetAdminAccount(ctx context.Context, req api.GetAdminAccountRequestObject) (api.GetAdminAccountResponseObject, error) {
 	var (

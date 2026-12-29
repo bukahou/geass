@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -76,5 +77,26 @@ func TestTestRoutesEnabled_默认关(t *testing.T) {
 	t.Setenv(key, "开")
 	if _, err = LoadConfig(); err == nil {
 		t.Error("不认识的值应启动失败")
+	}
+}
+
+// 免登录的登录接口跟着代码走: 部署里还写着旧的那几条时, 新加的照样放行; 配置只能另外加, 减不掉。
+func TestPublicPaths_跟着代码走(t *testing.T) {
+	setSwitches(t)
+	t.Setenv("GEASS_GATEWAY_REST_PUBLIC_PATHS", "/api/auth/login, /api/extra")
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cfg.RESTPublicPathList()
+	for _, path := range []string{"/api/auth/login", "/api/auth/setup-password", "/api/auth/options", "/api/auth/refresh", "/api/extra"} {
+		if !slices.Contains(got, path) {
+			t.Errorf("%s 没有放行: %v", path, got)
+		}
+	}
+	for _, path := range []string{"/api/auth/sessions", "/api/v2/me/password", "/api/v2/me/reauth"} {
+		if slices.Contains(got, path) {
+			t.Errorf("%s 不该免登录", path)
+		}
 	}
 }

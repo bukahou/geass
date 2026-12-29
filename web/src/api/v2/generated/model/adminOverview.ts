@@ -11,6 +11,7 @@ import type { AdminAddedWork } from './adminAddedWork';
 import type { AdminFailedLogins } from './adminFailedLogins';
 import type { AdminLibrarySummary } from './adminLibrarySummary';
 import type { AdminLibraryTypes } from './adminLibraryTypes';
+import type { AdminMailFailures } from './adminMailFailures';
 import type { AdminMetadataGap } from './adminMetadataGap';
 import type { AdminQualityTodo } from './adminQualityTodo';
 import type { AdminWatchedWork } from './adminWatchedWork';
@@ -24,6 +25,8 @@ export interface AdminOverview {
   /** 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。 */
   gaps: AdminMetadataGap[];
   failedLogins: AdminFailedLogins;
+  /** 近几天没寄出的信。没有这个字段 = 都寄出了, 或这个环境不发信 */
+  mailFailures?: AdminMailFailures;
   recentWatches: AdminWatchedWork[];
   /** 最近入库, 新的在前。只列公开片库的作品。 */
   recentAdditions: AdminAddedWork[];

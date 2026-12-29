@@ -7,6 +7,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { AuthType } from './authType';
 
 /**
  * 用户信息 (登录/注册返回)
@@ -25,4 +26,5 @@ export interface AuthUser {
   permissions: string[];
   /** @nullable */
   createdAt?: string | null;
+  authType?: AuthType;
 }

@@ -26,8 +26,8 @@ func TestV1契约_只有登录(t *testing.T) {
 			t.Errorf("%s 能带关键词, 而 v1 没有接 keywordguard", op.name)
 		}
 	}
-	if len(byGroup) != 1 || byGroup["/api/auth"] != 11 {
-		t.Errorf("应只有登录 11 个, 实际 %v", byGroup)
+	if len(byGroup) != 1 || byGroup["/api/auth"] != 13 {
+		t.Errorf("应只有登录 13 个, 实际 %v", byGroup)
 	}
 }
 

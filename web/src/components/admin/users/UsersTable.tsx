@@ -51,7 +51,7 @@ export function UsersTable({ page }: { page: AdminAccountPage }) {
               <td className={u.permissions.length === 0 ? table.wideOnly : undefined}>
                 <PermissionTags account={u} />
               </td>
-              <td data-label="登录">{loginMethodText(u)}</td>
+              <td data-label="登录">{u.passwordSet || u.providerName ? loginMethodText(u) : <span className={table.dim}>{loginMethodText(u)}</span>}</td>
               <td className={table.num} data-label="设备">
                 {u.devices > 0 ? formatCount(u.devices) : <span className={table.dim}>0</span>}
               </td>

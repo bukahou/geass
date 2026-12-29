@@ -2,8 +2,11 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/bukahou/geass/internal/user/service"
 )
 
 // setRequiredEnv 提供 LoadConfig 的必填项。
@@ -89,28 +92,6 @@ func TestVerificationPepperRequired(t *testing.T) {
 	}
 }
 
-// 启用了吊销纪元时, 它的 TTL 短于 access token TTL 就拒绝启动 (纪元先过期, 被吊销的 token 会复活)。
-// 阳性对照: TTL 足够、或吊销未启用 (none) 时照常加载。
-func TestRevocationTTLMustCoverAccessTTL(t *testing.T) {
-	setRequiredEnv(t)
-	t.Setenv("GEASS_USER_REVOCATION_STORE", "redis")
-	t.Setenv("GEASS_REVOCATION_TTL", "1h")
-
-	t.Setenv("GEASS_USER_ACCESS_TTL", "7200")
-	if _, err := LoadConfig(); err == nil {
-		t.Fatal("吊销 TTL 1h < access TTL 2h 应拒绝")
-	}
-	t.Setenv("GEASS_USER_ACCESS_TTL", "900")
-	if _, err := LoadConfig(); err != nil {
-		t.Fatalf("吊销 TTL 1h ≥ access TTL 15m 应通过: %v", err)
-	}
-	t.Setenv("GEASS_USER_ACCESS_TTL", "7200")
-	t.Setenv("GEASS_USER_REVOCATION_STORE", "none")
-	if _, err := LoadConfig(); err != nil {
-		t.Fatalf("吊销未启用时不校验 TTL: %v", err)
-	}
-}
-
 // 安全开关没有缺省值: 部署漏设任何一个都启动失败, ⛔ 不静默取弱的一边。
 // 阳性对照: 三个都设了能通过 (setRequiredEnv)。
 func TestSecuritySwitchesMustBeExplicit(t *testing.T) {
@@ -153,6 +134,16 @@ func TestRetentionMustBeAtLeastADay(t *testing.T) {
 				t.Fatalf("%s=1h 应拒绝", key)
 			}
 		})
+	}
+	// 寄信记录不能短于后台看的天数
+	if want := service.MailReportWindow; cfg.RetentionMail != 720*time.Hour || minMailRetention != want {
+		t.Errorf("寄信记录: 缺省 %s, 下限 %s, 后台看 %s", cfg.RetentionMail, minMailRetention, want)
+	}
+	for value, ok := range map[string]bool{"168h": true, "167h": false} {
+		t.Setenv("GEASS_USER_RETENTION_MAIL", value)
+		if _, err := LoadConfig(); (err == nil) != ok {
+			t.Errorf("GEASS_USER_RETENTION_MAIL=%s: %v", value, err)
+		}
 	}
 }
 
@@ -198,6 +189,120 @@ func TestReuseGraceIsBounded(t *testing.T) {
 		t.Setenv(name, value)
 		if _, err := LoadConfig(); err == nil {
 			t.Errorf("%q 应启动失败", value)
+		}
+	}
+}
+
+// socialLoginEnv 第三方登录的五项, 值都是合法的。
+func socialLoginEnv() map[string]string {
+	return map[string]string{
+		"GEASS_USER_PUBLIC_URL":           "https://api.example.test",
+		"GEASS_USER_FRONTEND_BASE_URL":    "https://web.example.test",
+		"GEASS_USER_GOOGLE_CLIENT_ID":     "test-client-id",
+		"GEASS_USER_GOOGLE_CLIENT_SECRET": "test-client-secret-value",
+		"GEASS_USER_AUTH_ROOT_SECRET":     "test-root-secret-0123456789abcdef",
+	}
+}
+
+func setSocialLoginEnv(t *testing.T, values map[string]string) {
+	t.Helper()
+	setRequiredEnv(t)
+	for name := range socialLoginEnv() {
+		t.Setenv(name, values[name])
+	}
+}
+
+// 五项都不配、都配齐都能启动; 没配 Google 客户端时, 其余几项先放着也不算配了一半。
+func TestSocialLogin_不配与配齐都能启动(t *testing.T) {
+	setSocialLoginEnv(t, nil)
+	if cfg, err := LoadConfig(); err != nil || cfg.SocialLoginConfigured() {
+		t.Errorf("都不配: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+	setSocialLoginEnv(t, socialLoginEnv())
+	if cfg, err := LoadConfig(); err != nil || !cfg.SocialLoginConfigured() {
+		t.Errorf("配齐: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+	early := socialLoginEnv()
+	delete(early, "GEASS_USER_GOOGLE_CLIENT_ID")
+	delete(early, "GEASS_USER_GOOGLE_CLIENT_SECRET")
+	setSocialLoginEnv(t, early)
+	if cfg, err := LoadConfig(); err != nil || cfg.SocialLoginConfigured() {
+		t.Errorf("只差 Google 客户端: 开了 %v, %v", cfg.SocialLoginConfigured(), err)
+	}
+}
+
+// 配了一半拒绝启动, 并说清缺哪个; 报错里不能带出已经配了的密钥。
+func TestSocialLogin_缺一项就起不来(t *testing.T) {
+	for missing := range socialLoginEnv() {
+		t.Run(missing, func(t *testing.T) {
+			values := socialLoginEnv()
+			delete(values, missing)
+			setSocialLoginEnv(t, values)
+			_, err := LoadConfig()
+			if err == nil {
+				t.Fatalf("缺 %s 却启动了", missing)
+			}
+			if !strings.Contains(err.Error(), missing) {
+				t.Errorf("报错没说缺哪个: %v", err)
+			}
+			for name, value := range values {
+				if strings.Contains(name, "SECRET") && strings.Contains(err.Error(), value) {
+					t.Errorf("报错里带出了 %s 的值", name)
+				}
+				if strings.Contains(err.Error(), name) {
+					t.Errorf("%s 配了, 报错却说它缺", name)
+				}
+			}
+		})
+	}
+}
+
+// 给了但写错的也起不来。
+func TestSocialLogin_写错就起不来(t *testing.T) {
+	for label, override := range map[string][2]string{
+		"根密钥太短":     {"GEASS_USER_AUTH_ROOT_SECRET", "only-thirty-one-bytes-0123456789"[:31]},
+		"接口地址带路径":   {"GEASS_USER_PUBLIC_URL", "https://api.example.test/api"},
+		"接口地址没写协议":  {"GEASS_USER_PUBLIC_URL", "api.example.test"},
+		"前端地址带查询串":  {"GEASS_USER_FRONTEND_BASE_URL", "https://web.example.test?x=1"},
+		"前端地址是相对地址": {"GEASS_USER_FRONTEND_BASE_URL", "/"},
+	} {
+		t.Run(label, func(t *testing.T) {
+			values := socialLoginEnv()
+			values[override[0]] = override[1]
+			setSocialLoginEnv(t, values)
+			if _, err := LoadConfig(); err == nil {
+				t.Errorf("%s=%q 被接受了", override[0], override[1])
+			}
+		})
+	}
+}
+
+// 信头图片是收信的人从公网取的: 只收完整的 https 地址, 写错时启动就失败。
+func TestLoadConfig_信头图片(t *testing.T) {
+	for value, ok := range map[string]bool{
+		"": true, "https://img.example.test/mail/header.jpg": true,
+		"http://img.example.test/a.jpg": false, "/mail/header.jpg": false, "img.example.test/a.jpg": false, "https://": false, "javascript:alert(1)": false,
+	} {
+		setRequiredEnv(t)
+		t.Setenv("GEASS_USER_MAIL_HEADER_IMAGE", value)
+		cfg, err := LoadConfig()
+		if (err == nil) != ok || (ok && cfg.MailHeaderImage != value) {
+			t.Errorf("%q: 期望能用 = %v, 得到 %v", value, ok, err)
+		}
+	}
+}
+
+// 每小时全站最多寄几封: 不写就是 60; 0 与负数在内核里是「用缺省的 1000」与「不限」, 所以拒绝启动。
+func TestMailHourlyLimit(t *testing.T) {
+	setRequiredEnv(t)
+	if cfg, err := LoadConfig(); err != nil || cfg.MailHourlyLimit != 60 {
+		t.Fatalf("缺省应是 60, 得到 %d %v", cfg.MailHourlyLimit, err)
+	}
+	for value, want := range map[string]int{"5": 5, "": 60, "0": 0, "-1": 0, "many": 0} {
+		t.Setenv("GEASS_USER_MAIL_HOURLY_LIMIT", value)
+		cfg, err := LoadConfig()
+		if (err == nil) != (want > 0) || (err == nil && cfg.MailHourlyLimit != want) {
+			t.Errorf("%q: 得到 %d %v", value, cfg.MailHourlyLimit, err)
 		}
 	}
 }

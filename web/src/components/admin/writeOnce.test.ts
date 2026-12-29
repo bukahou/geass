@@ -36,4 +36,12 @@ describe("writeOnce", () => {
     expect(adminVersion()).toBe(before + 1);
     expect(useWriting.getState().what).toBeNull();
   });
+
+  it("要先再认证一次: 原样抛出让外面弹小窗, 不当成被拒, 也不重取", async () => {
+    const before = adminVersion();
+    const stale = new ApiError({ code: "permission_denied", message: "登录有一段时间了", reason: "reauth_required", reauthMethod: "password" });
+    await expect(writeOnce("戊", () => Promise.reject(stale))).rejects.toBe(stale);
+    expect(adminVersion()).toBe(before);
+    expect(useWriting.getState().what).toBeNull();
+  });
 });

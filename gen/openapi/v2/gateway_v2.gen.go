@@ -940,6 +940,24 @@ func (e PermissionKey) Valid() bool {
 	}
 }
 
+// Defines values for ReauthMethod.
+const (
+	ReauthMethodPassword   ReauthMethod = "password"
+	ReauthMethodThirdParty ReauthMethod = "third_party"
+)
+
+// Valid indicates whether the value is a known member of the ReauthMethod enum.
+func (e ReauthMethod) Valid() bool {
+	switch e {
+	case ReauthMethodPassword:
+		return true
+	case ReauthMethodThirdParty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Season.
 const (
 	SeasonAutumn Season = "autumn"
@@ -1366,13 +1384,16 @@ type ActressCount struct {
 type AdminAccount struct {
 	AvatarUrl *string `json:"avatarUrl,omitempty"`
 
+	// CanIssueSetupCode 能不能给它发设定码 (设过密码的就是重置密码)
+	CanIssueSetupCode bool `json:"canIssueSetupCode"`
+
 	// Devices 登录中的设备数
 	Devices int32 `json:"devices"`
 
-	// HasPassword 能用密码登录
+	// HasPassword 本站账号 (用密码登录的那一种)
 	HasPassword bool `json:"hasPassword"`
 
-	// HasThirdParty 能用第三方账号登录
+	// HasThirdParty 第三方账号
 	HasThirdParty bool               `json:"hasThirdParty"`
 	Id            openapi_types.UUID `json:"id"`
 
@@ -1385,11 +1406,20 @@ type AdminAccount struct {
 	// Name 显示名。没设过就是用户名
 	Name string `json:"name"`
 
+	// PasswordSet 本站账号设过密码了。false = 还没设过, 要发设定码才登得进来
+	PasswordSet bool `json:"passwordSet"`
+
 	// Permissions 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
 	Permissions []AdminHeldPermission `json:"permissions"`
 
+	// ProviderName 第三方账号经哪家登录, 可以直接显示; 本站账号没有这个字段
+	ProviderName *string `json:"providerName,omitempty"`
+
 	// Self 就是正在看的人自己
 	Self bool `json:"self"`
+
+	// SetupCodeNote 不能发设定码时, 为什么, 可以直接显示。能发时没有这个字段
+	SetupCodeNote *string `json:"setupCodeNote,omitempty"`
 
 	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 	Status   UserStatus `json:"status"`
@@ -1457,10 +1487,12 @@ type AdminAccountLockout struct {
 	Account AdminAccountBrief `json:"account"`
 
 	// Failures 连续输错几次
-	Failures     int32     `json:"failures"`
+	Failures int32 `json:"failures"`
+
+	// LastFailedAt 最近一次输错。最多早几分钟
 	LastFailedAt time.Time `json:"lastFailedAt"`
 
-	// ReleasedAt 没有新的失败的话, 大约这时自动解开。没有这个字段 = 不会自己解开
+	// ReleasedAt 没有新的失败的话, 大约这时自动解开
 	ReleasedAt *time.Time `json:"releasedAt,omitempty"`
 }
 
@@ -1550,8 +1582,12 @@ type AdminAddedWork struct {
 
 // AdminAddressLockout defines model for AdminAddressLockout.
 type AdminAddressLockout struct {
-	Failures     int32      `json:"failures"`
-	Ip           string     `json:"ip"`
+	Failures int32 `json:"failures"`
+
+	// Ip IPv6 是这一段 (/64) 的起始地址
+	Ip string `json:"ip"`
+
+	// LastFailedAt 最近一次输错。最多早几分钟
 	LastFailedAt time.Time  `json:"lastFailedAt"`
 	ReleasedAt   *time.Time `json:"releasedAt,omitempty"`
 }
@@ -1829,6 +1865,28 @@ type AdminCompletion struct {
 	Records int64 `json:"records"`
 }
 
+// AdminCreateAccountInput defines model for AdminCreateAccountInput.
+type AdminCreateAccountInput struct {
+	Email *string `json:"email,omitempty"`
+
+	// EmailVerified 确认这个邮箱属于本人: 之后能用它登录、找回密码、收通知。没填邮箱时给 false
+	EmailVerified bool `json:"emailVerified"`
+
+	// Name 显示名。不填就用用户名
+	Name *string `json:"name,omitempty"`
+
+	// Username 规则见 getAccountRules
+	Username string `json:"username"`
+}
+
+// AdminCreatedAccount setupCode 没有 = 账号建好了, 但设定码没发出来, 到这个账号那里再发一次
+type AdminCreatedAccount struct {
+	Account AdminAccountBrief `json:"account"`
+
+	// SetupCode 一次性的设定码, 连同登录名转交本人
+	SetupCode *AdminSetupCode `json:"setupCode,omitempty"`
+}
+
 // AdminDevice defines model for AdminDevice.
 type AdminDevice struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -1966,6 +2024,14 @@ type AdminHeldPermission struct {
 
 	// Label 叫法, 可以直接显示
 	Label string `json:"label"`
+}
+
+// AdminIssuedSetupCode revoked 只在 suspectedCompromise 时有: 退出了几台设备
+type AdminIssuedSetupCode struct {
+	Revoked *AdminDevicesRevoked `json:"revoked,omitempty"`
+
+	// SetupCode 一次性的设定码, 连同登录名转交本人
+	SetupCode AdminSetupCode `json:"setupCode"`
 }
 
 // AdminLibrarySummary defines model for AdminLibrarySummary.
@@ -2124,6 +2190,35 @@ type AdminLoginResult string
 // AdminLowReason 为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
 type AdminLowReason string
 
+// AdminMailFailures defines model for AdminMailFailures.
+type AdminMailFailures struct {
+	Count      int64                  `json:"count"`
+	Latest     AdminUndeliveredLetter `json:"latest"`
+	WindowDays int32                  `json:"windowDays"`
+}
+
+// AdminMailReport defines model for AdminMailReport.
+type AdminMailReport struct {
+	// Enabled false = 这个环境不发信, 其余的数没有意义
+	Enabled bool `json:"enabled"`
+
+	// Failed 没寄出几封
+	Failed      int64     `json:"failed"`
+	GeneratedAt time.Time `json:"generatedAt"`
+
+	// LastSentAt 最近寄出的一封, 不限近几天。没有这个字段 = 保留着的记录里没有
+	LastSentAt *time.Time `json:"lastSentAt,omitempty"`
+
+	// RecentFailures 没寄出的最近几条, 新的在前。
+	RecentFailures []AdminUndeliveredLetter `json:"recentFailures"`
+
+	// Sent 寄出几封
+	Sent int64 `json:"sent"`
+
+	// WindowDays 看近几天
+	WindowDays int32 `json:"windowDays"`
+}
+
 // AdminMetadataField defines model for AdminMetadataField.
 type AdminMetadataField string
 
@@ -2277,6 +2372,9 @@ type AdminOverview struct {
 	GeneratedAt  time.Time           `json:"generatedAt"`
 	Library      AdminLibrarySummary `json:"library"`
 	LibraryTypes AdminLibraryTypes   `json:"libraryTypes"`
+
+	// MailFailures 近几天没寄出的信。没有这个字段 = 都寄出了, 或这个环境不发信
+	MailFailures *AdminMailFailures `json:"mailFailures,omitempty"`
 
 	// Quality 画质上还没处理的 (码率线用默认值)。
 	Quality AdminQualityTodo `json:"quality"`
@@ -2550,6 +2648,22 @@ type AdminSaveResult struct {
 	Unchanged int32 `json:"unchanged"`
 }
 
+// AdminSetupCode 一次性的设定码, 连同登录名转交本人
+type AdminSetupCode struct {
+	// Code 设定码。空格、连字符、大小写都认, 显示时可以分组
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Username 本人设密码时要填的登录名
+	Username string `json:"username"`
+}
+
+// AdminSetupCodeInput defines model for AdminSetupCodeInput.
+type AdminSetupCodeInput struct {
+	// SuspectedCompromise true = 怀疑密码被盗: 旧密码立刻作废, 全部设备退出。false = 旧密码在设定码被用掉之前仍然有效
+	SuspectedCompromise bool `json:"suspectedCompromise"`
+}
+
 // AdminShell defines model for AdminShell.
 type AdminShell struct {
 	// AccountsTotal 账号数
@@ -2761,9 +2875,20 @@ type AdminTypeCount struct {
 	MediaType MediaType `json:"mediaType"`
 }
 
+// AdminUndeliveredLetter defines model for AdminUndeliveredLetter.
+type AdminUndeliveredLetter struct {
+	At time.Time `json:"at"`
+
+	// Letter 哪种信
+	Letter string `json:"letter"`
+
+	// Reason 没寄出的原因大类
+	Reason string `json:"reason"`
+}
+
 // AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
 type AdminUser struct {
-	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+	// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
 	AuthType      AuthType           `json:"authType"`
 	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
@@ -3331,11 +3456,24 @@ type ArtistSummary struct {
 	SongCount *int `json:"songCount,omitempty"`
 }
 
-// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+// AuthResult 登录结果 (双 token + 用户)
+type AuthResult struct {
+	AccessExpiresAt  *time.Time `json:"accessExpiresAt,omitempty"`
+	AccessToken      string     `json:"accessToken"`
+	RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`
+	RefreshToken     string     `json:"refreshToken"`
+
+	// User 用户信息 (登录/注册返回)
+	User AuthUser `json:"user"`
+}
+
+// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
 type AuthType string
 
 // AuthUser 用户信息 (登录/注册返回)
 type AuthUser struct {
+	// AuthType password = 本站账号 (用户名与密码); federated = 第三方账号, 密码与邮箱都在上游那边, 没有「账号与安全」可改
+	AuthType      *AuthType  `json:"authType,omitempty"`
 	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time `json:"createdAt,omitempty"`
 	Email         *string    `json:"email,omitempty"`
@@ -3605,6 +3743,15 @@ type BrowseYearOptions struct {
 // ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
 type BrowseYearUnit string
 
+// ChangePasswordInput defines model for ChangePasswordInput.
+type ChangePasswordInput struct {
+	// Code 第一步寄到自己邮箱的验证码
+	Code string `json:"code"`
+
+	// NewPassword 规则见 getAccountRules
+	NewPassword string `json:"newPassword"`
+}
+
 // Collection defines model for Collection.
 type Collection struct {
 	// AutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
@@ -3647,6 +3794,12 @@ type CollectionDetail struct {
 
 // CollectionKind Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
 type CollectionKind string
+
+// ConfirmEmailChangeInput defines model for ConfirmEmailChangeInput.
+type ConfirmEmailChangeInput struct {
+	// Code 新邮箱收到的验证码
+	Code string `json:"code"`
+}
 
 // ContentDomain public = 视频与音乐; private = 成人类型
 type ContentDomain string
@@ -3918,6 +4071,18 @@ type DiarySummary struct {
 	Titles int `json:"titles"`
 }
 
+// EmailChangeResult session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌
+type EmailChangeResult struct {
+	// Email 现在的邮箱
+	Email string `json:"email"`
+
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
+	// SignInAgain true = 邮箱已经改好, 但这台设备没换上新的登录 (没有 session), 请重新登录
+	SignInAgain bool `json:"signInAgain"`
+}
+
 // Episode 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
 // ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
 // 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集。
@@ -3976,6 +4141,15 @@ type Error struct {
 
 	// Message 中文文案, 可直接展示
 	Message string `json:"message"`
+
+	// Problems 新密码不合要求时, 逐条说明 (reason = password_rejected)
+	Problems *[]PasswordProblem `json:"problems,omitempty"`
+
+	// Reason 更细的原因码, 稳定, 供客户端判断与选文案; 只有登录、注册、找回、账号与安全这些接口有。会出现没见过的值, 按 message 显示就行
+	Reason *string `json:"reason,omitempty"`
+
+	// ReauthMethod 该怎么再认证 (reason = reauth_required), 取值同 ReauthMethod
+	ReauthMethod *string `json:"reauthMethod,omitempty"`
 
 	// TraceId 仅 5xx 带; 用户报障时给运维
 	TraceId *string `json:"traceId,omitempty"`
@@ -4861,12 +5035,66 @@ type MyMediaState struct {
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
 }
 
+// MySignIn defines model for MySignIn.
+type MySignIn struct {
+	CanChangeEmail bool `json:"canChangeEmail"`
+
+	// CanChangePassword 有密码, 而且邮箱验证过: 改密码的验证码往那里寄
+	CanChangePassword bool `json:"canChangePassword"`
+
+	// Email 本站账号自己的邮箱, 验证过没有见 emailVerified。没有邮箱时, 与第三方账号, 没有这个字段
+	Email *string `json:"email,omitempty"`
+
+	// EmailVerified 有 email 时才有。false = 还不能用它登录、找回、改密码; 把它当新邮箱走一遍换邮箱的两步就验证好了
+	EmailVerified *bool `json:"emailVerified,omitempty"`
+
+	// ReauthMethod 怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事
+	ReauthMethod ReauthMethod `json:"reauthMethod"`
+
+	// ReauthValid 这条会话最近认证过, 改邮箱这类事现在不用再认证
+	ReauthValid bool `json:"reauthValid"`
+
+	// ReauthValidUntil reauthValid 为 true 时, 到什么时候
+	ReauthValidUntil *time.Time `json:"reauthValidUntil,omitempty"`
+
+	// ReauthWindowSeconds 认证一次管多久 (秒)
+	ReauthWindowSeconds int64 `json:"reauthWindowSeconds"`
+}
+
 // NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。
 type NameCount struct {
 	Count int `json:"count"`
 
 	// Name 原样作为 by-facet 的 value (厂牌 → field=maker 等; 人 → 该类型的人名维度)
 	Name string `json:"name"`
+}
+
+// PasswordProblem 新密码的一个问题
+type PasswordProblem struct {
+	// Params 给文案用的参数, 如 {"min": 8}
+	Params *map[string]int32 `json:"params,omitempty"`
+
+	// Problem too_short / too_long / common / same_as_identifier / invalid_characters / same_as_current / breached; 会出现没见过的值
+	Problem string `json:"problem"`
+}
+
+// PasswordSetResult 新密码设好了 (找回、凭设定码、改密), 之前的登录全部失效。
+// session: 这台设备新的登录, 与登录的回答相同。拿到就换掉手里旧的那一对令牌。改密之后没有它: 这台也要重新登录。
+type PasswordSetResult struct {
+	// BreachChecked false = 没查成, ⛔ 不能把「没有提醒」显示成「密码安全」
+	BreachChecked bool `json:"breachChecked"`
+
+	// BreachCount 出现过几次
+	BreachCount *int64 `json:"breachCount,omitempty"`
+
+	// PasswordBreached 新密码出现在已泄露的密码里。照样设好了, 只是提醒换一个
+	PasswordBreached bool `json:"passwordBreached"`
+
+	// Session 登录结果 (双 token + 用户)
+	Session *AuthResult `json:"session,omitempty"`
+
+	// SignInAgain true = 密码已经设好, 但这台设备没登录上 (没有 session), 请用新密码重新登录
+	SignInAgain bool `json:"signInAgain"`
 }
 
 // PermissionKey 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
@@ -5103,6 +5331,20 @@ type RatingLevel struct {
 // RatingStars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
 // ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
 type RatingStars = int
+
+// ReauthInput defines model for ReauthInput.
+type ReauthInput struct {
+	Password string `json:"password"`
+}
+
+// ReauthMethod 怎么再认证: password = 再输一次密码 (/me/reauth); third_party = 再走一次第三方登录 (/api/auth/oidc/start), 回来之后重做那件事
+type ReauthMethod string
+
+// ReauthResult defines model for ReauthResult.
+type ReauthResult struct {
+	// ValidUntil 到这一刻之前不用再认证
+	ValidUntil time.Time `json:"validUntil"`
+}
 
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
@@ -5407,6 +5649,11 @@ type SpotlightCard struct {
 
 	// Year 发售 / 首播 / 发行年份; 未知时省略 (voice / clip 恒省略, 理由同 releaseDate)
 	Year *int `json:"year,omitempty"`
+}
+
+// StartEmailChangeInput defines model for StartEmailChangeInput.
+type StartEmailChangeInput struct {
+	Email string `json:"email"`
 }
 
 // TagCount 一个标签及其在该类型下的作品数。
@@ -6897,6 +7144,12 @@ type SearchAllParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateAdminAccountJSONRequestBody defines body for CreateAdminAccount for application/json ContentType.
+type CreateAdminAccountJSONRequestBody = AdminCreateAccountInput
+
+// IssueAdminSetupCodeJSONRequestBody defines body for IssueAdminSetupCode for application/json ContentType.
+type IssueAdminSetupCodeJSONRequestBody = AdminSetupCodeInput
+
 // SetAdminQualityMarksJSONRequestBody defines body for SetAdminQualityMarks for application/json ContentType.
 type SetAdminQualityMarksJSONRequestBody = AdminQualityMarkRequest
 
@@ -6930,8 +7183,17 @@ type CreateCollectionJSONRequestBody CreateCollectionJSONBody
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody UpdateCollectionJSONBody
 
+// ConfirmMyEmailChangeJSONRequestBody defines body for ConfirmMyEmailChange for application/json ContentType.
+type ConfirmMyEmailChangeJSONRequestBody = ConfirmEmailChangeInput
+
+// StartMyEmailChangeJSONRequestBody defines body for StartMyEmailChange for application/json ContentType.
+type StartMyEmailChangeJSONRequestBody = StartEmailChangeInput
+
 // AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
 type AddFavoriteJSONRequestBody = MediaRef
+
+// ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
+type ChangeMyPasswordJSONRequestBody = ChangePasswordInput
 
 // UpdatePlaybackProgressJSONRequestBody defines body for UpdatePlaybackProgress for application/json ContentType.
 type UpdatePlaybackProgressJSONRequestBody = ProgressInput
@@ -6942,11 +7204,17 @@ type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 // SetRatingJSONRequestBody defines body for SetRating for application/json ContentType.
 type SetRatingJSONRequestBody = RatingInput
 
+// ReauthenticateJSONRequestBody defines body for Reauthenticate for application/json ContentType.
+type ReauthenticateJSONRequestBody = ReauthInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// 后台用户页
 	// (GET /api/v2/admin/accounts)
 	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
+	// 新建一个本站账号, 并拿到它的设定码
+	// (POST /api/v2/admin/accounts)
+	CreateAdminAccount(w http.ResponseWriter, r *http.Request)
 	// 按名字找一个账号
 	// (GET /api/v2/admin/accounts/lookup)
 	FindAdminAccount(w http.ResponseWriter, r *http.Request, params FindAdminAccountParams)
@@ -6959,6 +7227,9 @@ type ServerInterface interface {
 	// 让一台设备退出
 	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
 	RevokeAdminAccountSession(w http.ResponseWriter, r *http.Request, userId UserId, sessionId int64)
+	// 给一个本站账号发设定码 (设过密码的就是重置)
+	// (POST /api/v2/admin/accounts/{userId}/setup-code)
+	IssueAdminSetupCode(w http.ResponseWriter, r *http.Request, userId UserId)
 	// 清掉主站的全部缓存
 	// (DELETE /api/v2/admin/cache)
 	PurgeAdminCache(w http.ResponseWriter, r *http.Request)
@@ -6977,6 +7248,9 @@ type ServerInterface interface {
 	// 后台登录记录页
 	// (GET /api/v2/admin/logins)
 	ListAdminLogins(w http.ResponseWriter, r *http.Request, params ListAdminLoginsParams)
+	// 后台运维页的发信
+	// (GET /api/v2/admin/mail)
+	GetAdminMail(w http.ResponseWriter, r *http.Request)
 	// 后台的操作记录
 	// (GET /api/v2/admin/operations)
 	ListAdminOperations(w http.ResponseWriter, r *http.Request, params ListAdminOperationsParams)
@@ -7190,6 +7464,12 @@ type ServerInterface interface {
 	// 月度小结 + 热力图数据
 	// (GET /api/v2/me/diary/summary)
 	GetDiarySummary(w http.ResponseWriter, r *http.Request, params GetDiarySummaryParams)
+	// 改邮箱的第二步 —— 验码写入
+	// (POST /api/v2/me/email/confirm)
+	ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request)
+	// 改邮箱的第一步 —— 往新邮箱发验证码
+	// (POST /api/v2/me/email/start)
+	StartMyEmailChange(w http.ResponseWriter, r *http.Request)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams)
@@ -7217,6 +7497,12 @@ type ServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(w http.ResponseWriter, r *http.Request, params ListHistoryParams)
+	// 改密码的第二步 —— 凭验证码设新密码
+	// (POST /api/v2/me/password)
+	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
+	// 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+	// (POST /api/v2/me/password/start)
+	StartMyPasswordChange(w http.ResponseWriter, r *http.Request)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams)
@@ -7235,6 +7521,12 @@ type ServerInterface interface {
 	// 打分 / 改分
 	// (PUT /api/v2/me/ratings/{mediaType}/{id})
 	SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
+	// 近期认证 —— 再输一次密码
+	// (POST /api/v2/me/reauth)
+	Reauthenticate(w http.ResponseWriter, r *http.Request)
+	// 我用什么登录, 能改哪几项
+	// (GET /api/v2/me/sign-in)
+	GetMySignIn(w http.ResponseWriter, r *http.Request)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
@@ -7295,6 +7587,26 @@ func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7439,6 +7751,38 @@ func (siw *ServerInterfaceWrapper) RevokeAdminAccountSession(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAdminAccountSession(w, r, userId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueAdminSetupCode operation middleware
+func (siw *ServerInterfaceWrapper) IssueAdminSetupCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueAdminSetupCode(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7640,6 +7984,26 @@ func (siw *ServerInterfaceWrapper) ListAdminLogins(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminLogins(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminMail operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminMail(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminMail(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11090,6 +11454,46 @@ func (siw *ServerInterfaceWrapper) GetDiarySummary(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmMyEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmMyEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMyEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) StartMyEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMyEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFavorites operation middleware
 func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
 
@@ -11571,6 +11975,46 @@ func (siw *ServerInterfaceWrapper) ListHistory(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeMyPassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeMyPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMyPasswordChange operation middleware
+func (siw *ServerInterfaceWrapper) StartMyPasswordChange(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMyPasswordChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPlaybackProgress operation middleware
 func (siw *ServerInterfaceWrapper) GetPlaybackProgress(w http.ResponseWriter, r *http.Request) {
 
@@ -11769,6 +12213,46 @@ func (siw *ServerInterfaceWrapper) SetRating(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Reauthenticate operation middleware
+func (siw *ServerInterfaceWrapper) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Reauthenticate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMySignIn operation middleware
+func (siw *ServerInterfaceWrapper) GetMySignIn(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMySignIn(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12042,16 +12526,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts", wrapper.ListAdminAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/admin/accounts", wrapper.CreateAdminAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/lookup", wrapper.FindAdminAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}", wrapper.GetAdminAccount)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions", wrapper.RevokeAdminAccountSessions)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions/{sessionId}", wrapper.RevokeAdminAccountSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/setup-code", wrapper.IssueAdminSetupCode)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.PurgeAdminCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.GetAdminCache)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache/{cacheKey}", wrapper.PurgeAdminCacheGroup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/accounts/{userId}", wrapper.ReleaseAdminAccountLockout)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/addresses/{ip}", wrapper.ReleaseAdminAddressLockout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/logins", wrapper.ListAdminLogins)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/mail", wrapper.GetAdminMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations", wrapper.ListAdminOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations/{operationId}", wrapper.GetAdminOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/overview", wrapper.GetAdminOverview)
@@ -12123,6 +12610,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/continue", wrapper.ListContinueWatching)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary", wrapper.GetDiary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary/summary", wrapper.GetDiarySummary)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/email/confirm", wrapper.ConfirmMyEmailChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/email/start", wrapper.StartMyEmailChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.ListFavorites)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites/status", wrapper.CheckFavorites)
@@ -12132,12 +12621,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/follows/{mediaType}/{id}", wrapper.UnfollowMedia)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/follows/{mediaType}/{id}", wrapper.FollowMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/history", wrapper.ListHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/password", wrapper.ChangeMyPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/password/start", wrapper.StartMyPasswordChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.GetPlaybackProgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.ClearRating)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.SetRating)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/reauth", wrapper.Reauthenticate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/sign-in", wrapper.GetMySignIn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
@@ -12215,6 +12708,97 @@ type ListAdminAccountsdefaultJSONResponse struct {
 }
 
 func (response ListAdminAccountsdefaultJSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccountRequestObject struct {
+	Body *CreateAdminAccountJSONRequestBody
+}
+
+type CreateAdminAccountResponseObject interface {
+	VisitCreateAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type CreateAdminAccount201ResponseHeaders struct {
+	CacheControl *string
+}
+
+type CreateAdminAccount201JSONResponse struct {
+	Body    AdminCreatedAccount
+	Headers CreateAdminAccount201ResponseHeaders
+}
+
+func (response CreateAdminAccount201JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount400JSONResponse struct{ ErrorJSONResponse }
+
+func (response CreateAdminAccount400JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount403JSONResponse Error
+
+func (response CreateAdminAccount403JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccount409JSONResponse Error
+
+func (response CreateAdminAccount409JSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAdminAccountdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateAdminAccountdefaultJSONResponse) VisitCreateAdminAccountResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12456,6 +13040,84 @@ type RevokeAdminAccountSessiondefaultJSONResponse struct {
 }
 
 func (response RevokeAdminAccountSessiondefaultJSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCodeRequestObject struct {
+	UserId UserId `json:"userId"`
+	Body   *IssueAdminSetupCodeJSONRequestBody
+}
+
+type IssueAdminSetupCodeResponseObject interface {
+	VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error
+}
+
+type IssueAdminSetupCode200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type IssueAdminSetupCode200JSONResponse struct {
+	Body    AdminIssuedSetupCode
+	Headers IssueAdminSetupCode200ResponseHeaders
+}
+
+func (response IssueAdminSetupCode200JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCode403JSONResponse struct{ ErrorJSONResponse }
+
+func (response IssueAdminSetupCode403JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCode404JSONResponse Error
+
+func (response IssueAdminSetupCode404JSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueAdminSetupCodedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response IssueAdminSetupCodedefaultJSONResponse) VisitIssueAdminSetupCodeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12828,6 +13490,58 @@ type ListAdminLoginsdefaultJSONResponse struct {
 }
 
 func (response ListAdminLoginsdefaultJSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMailRequestObject struct {
+}
+
+type GetAdminMailResponseObject interface {
+	VisitGetAdminMailResponse(w http.ResponseWriter) error
+}
+
+type GetAdminMail200JSONResponse AdminMailReport
+
+func (response GetAdminMail200JSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMail403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminMail403JSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminMaildefaultJSONResponse) VisitGetAdminMailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16511,6 +17225,148 @@ func (response GetDiarySummarydefaultJSONResponse) VisitGetDiarySummaryResponse(
 	return err
 }
 
+type ConfirmMyEmailChangeRequestObject struct {
+	Body *ConfirmMyEmailChangeJSONRequestBody
+}
+
+type ConfirmMyEmailChangeResponseObject interface {
+	VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type ConfirmMyEmailChange200JSONResponse EmailChangeResult
+
+func (response ConfirmMyEmailChange200JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ConfirmMyEmailChange400JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange403JSONResponse Error
+
+func (response ConfirmMyEmailChange403JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChange409JSONResponse Error
+
+func (response ConfirmMyEmailChange409JSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmMyEmailChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ConfirmMyEmailChangedefaultJSONResponse) VisitConfirmMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChangeRequestObject struct {
+	Body *StartMyEmailChangeJSONRequestBody
+}
+
+type StartMyEmailChangeResponseObject interface {
+	VisitStartMyEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type StartMyEmailChange204Response struct {
+}
+
+func (response StartMyEmailChange204Response) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StartMyEmailChange400JSONResponse struct{ ErrorJSONResponse }
+
+func (response StartMyEmailChange400JSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChange403JSONResponse Error
+
+func (response StartMyEmailChange403JSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyEmailChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartMyEmailChangedefaultJSONResponse) VisitStartMyEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFavoritesRequestObject struct {
 	Params ListFavoritesParams
 }
@@ -16943,6 +17799,119 @@ func (response ListHistorydefaultJSONResponse) VisitListHistoryResponse(w http.R
 	return err
 }
 
+type ChangeMyPasswordRequestObject struct {
+	Body *ChangeMyPasswordJSONRequestBody
+}
+
+type ChangeMyPasswordResponseObject interface {
+	VisitChangeMyPasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangeMyPassword200JSONResponse PasswordSetResult
+
+func (response ChangeMyPassword200JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassword400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ChangeMyPassword400JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassword403JSONResponse Error
+
+func (response ChangeMyPassword403JSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyPassworddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeMyPassworddefaultJSONResponse) VisitChangeMyPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyPasswordChangeRequestObject struct {
+}
+
+type StartMyPasswordChangeResponseObject interface {
+	VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error
+}
+
+type StartMyPasswordChange204Response struct {
+}
+
+func (response StartMyPasswordChange204Response) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StartMyPasswordChange403JSONResponse struct{ ErrorJSONResponse }
+
+func (response StartMyPasswordChange403JSONResponse) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartMyPasswordChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartMyPasswordChangedefaultJSONResponse) VisitStartMyPasswordChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPlaybackProgressRequestObject struct {
 	Params GetPlaybackProgressParams
 }
@@ -17245,6 +18214,111 @@ func (response SetRatingdefaultJSONResponse) VisitSetRatingResponse(w http.Respo
 	return err
 }
 
+type ReauthenticateRequestObject struct {
+	Body *ReauthenticateJSONRequestBody
+}
+
+type ReauthenticateResponseObject interface {
+	VisitReauthenticateResponse(w http.ResponseWriter) error
+}
+
+type Reauthenticate200JSONResponse ReauthResult
+
+func (response Reauthenticate200JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate400JSONResponse struct{ ErrorJSONResponse }
+
+func (response Reauthenticate400JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Reauthenticate403JSONResponse Error
+
+func (response Reauthenticate403JSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReauthenticatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReauthenticatedefaultJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignInRequestObject struct {
+}
+
+type GetMySignInResponseObject interface {
+	VisitGetMySignInResponse(w http.ResponseWriter) error
+}
+
+type GetMySignIn200JSONResponse MySignIn
+
+func (response GetMySignIn200JSONResponse) VisitGetMySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMySignIndefaultJSONResponse) VisitGetMySignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUpdatesRequestObject struct {
 	Params ListUpdatesParams
 }
@@ -17392,6 +18466,9 @@ type StrictServerInterface interface {
 	// 后台用户页
 	// (GET /api/v2/admin/accounts)
 	ListAdminAccounts(ctx context.Context, request ListAdminAccountsRequestObject) (ListAdminAccountsResponseObject, error)
+	// 新建一个本站账号, 并拿到它的设定码
+	// (POST /api/v2/admin/accounts)
+	CreateAdminAccount(ctx context.Context, request CreateAdminAccountRequestObject) (CreateAdminAccountResponseObject, error)
 	// 按名字找一个账号
 	// (GET /api/v2/admin/accounts/lookup)
 	FindAdminAccount(ctx context.Context, request FindAdminAccountRequestObject) (FindAdminAccountResponseObject, error)
@@ -17404,6 +18481,9 @@ type StrictServerInterface interface {
 	// 让一台设备退出
 	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
 	RevokeAdminAccountSession(ctx context.Context, request RevokeAdminAccountSessionRequestObject) (RevokeAdminAccountSessionResponseObject, error)
+	// 给一个本站账号发设定码 (设过密码的就是重置)
+	// (POST /api/v2/admin/accounts/{userId}/setup-code)
+	IssueAdminSetupCode(ctx context.Context, request IssueAdminSetupCodeRequestObject) (IssueAdminSetupCodeResponseObject, error)
 	// 清掉主站的全部缓存
 	// (DELETE /api/v2/admin/cache)
 	PurgeAdminCache(ctx context.Context, request PurgeAdminCacheRequestObject) (PurgeAdminCacheResponseObject, error)
@@ -17422,6 +18502,9 @@ type StrictServerInterface interface {
 	// 后台登录记录页
 	// (GET /api/v2/admin/logins)
 	ListAdminLogins(ctx context.Context, request ListAdminLoginsRequestObject) (ListAdminLoginsResponseObject, error)
+	// 后台运维页的发信
+	// (GET /api/v2/admin/mail)
+	GetAdminMail(ctx context.Context, request GetAdminMailRequestObject) (GetAdminMailResponseObject, error)
 	// 后台的操作记录
 	// (GET /api/v2/admin/operations)
 	ListAdminOperations(ctx context.Context, request ListAdminOperationsRequestObject) (ListAdminOperationsResponseObject, error)
@@ -17635,6 +18718,12 @@ type StrictServerInterface interface {
 	// 月度小结 + 热力图数据
 	// (GET /api/v2/me/diary/summary)
 	GetDiarySummary(ctx context.Context, request GetDiarySummaryRequestObject) (GetDiarySummaryResponseObject, error)
+	// 改邮箱的第二步 —— 验码写入
+	// (POST /api/v2/me/email/confirm)
+	ConfirmMyEmailChange(ctx context.Context, request ConfirmMyEmailChangeRequestObject) (ConfirmMyEmailChangeResponseObject, error)
+	// 改邮箱的第一步 —— 往新邮箱发验证码
+	// (POST /api/v2/me/email/start)
+	StartMyEmailChange(ctx context.Context, request StartMyEmailChangeRequestObject) (StartMyEmailChangeResponseObject, error)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(ctx context.Context, request ListFavoritesRequestObject) (ListFavoritesResponseObject, error)
@@ -17662,6 +18751,12 @@ type StrictServerInterface interface {
 	// 观看历史 —— 全量, 按最近播放倒序
 	// (GET /api/v2/me/history)
 	ListHistory(ctx context.Context, request ListHistoryRequestObject) (ListHistoryResponseObject, error)
+	// 改密码的第二步 —— 凭验证码设新密码
+	// (POST /api/v2/me/password)
+	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
+	// 改密码的第一步 —— 往自己验证过的邮箱寄验证码
+	// (POST /api/v2/me/password/start)
+	StartMyPasswordChange(ctx context.Context, request StartMyPasswordChangeRequestObject) (StartMyPasswordChangeResponseObject, error)
 	// 取某个作品 (或某一集) 的进度
 	// (GET /api/v2/me/playback/progress)
 	GetPlaybackProgress(ctx context.Context, request GetPlaybackProgressRequestObject) (GetPlaybackProgressResponseObject, error)
@@ -17680,6 +18775,12 @@ type StrictServerInterface interface {
 	// 打分 / 改分
 	// (PUT /api/v2/me/ratings/{mediaType}/{id})
 	SetRating(ctx context.Context, request SetRatingRequestObject) (SetRatingResponseObject, error)
+	// 近期认证 —— 再输一次密码
+	// (POST /api/v2/me/reauth)
+	Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error)
+	// 我用什么登录, 能改哪几项
+	// (GET /api/v2/me/sign-in)
+	GetMySignIn(ctx context.Context, request GetMySignInRequestObject) (GetMySignInResponseObject, error)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
@@ -17736,6 +18837,37 @@ func (sh *strictHandler) ListAdminAccounts(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminAccountsResponseObject); ok {
 		if err := validResponse.VisitListAdminAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAdminAccount operation middleware
+func (sh *strictHandler) CreateAdminAccount(w http.ResponseWriter, r *http.Request) {
+	var request CreateAdminAccountRequestObject
+
+	var body CreateAdminAccountJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAdminAccount(ctx, request.(CreateAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAdminAccountResponseObject); ok {
+		if err := validResponse.VisitCreateAdminAccountResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -17841,6 +18973,39 @@ func (sh *strictHandler) RevokeAdminAccountSession(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeAdminAccountSessionResponseObject); ok {
 		if err := validResponse.VisitRevokeAdminAccountSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueAdminSetupCode operation middleware
+func (sh *strictHandler) IssueAdminSetupCode(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request IssueAdminSetupCodeRequestObject
+
+	request.UserId = userId
+
+	var body IssueAdminSetupCodeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IssueAdminSetupCode(ctx, request.(IssueAdminSetupCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueAdminSetupCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueAdminSetupCodeResponseObject); ok {
+		if err := validResponse.VisitIssueAdminSetupCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -17993,6 +19158,30 @@ func (sh *strictHandler) ListAdminLogins(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminLoginsResponseObject); ok {
 		if err := validResponse.VisitListAdminLoginsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminMail operation middleware
+func (sh *strictHandler) GetAdminMail(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminMailRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminMail(ctx, request.(GetAdminMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminMailResponseObject); ok {
+		if err := validResponse.VisitGetAdminMailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -19916,6 +21105,68 @@ func (sh *strictHandler) GetDiarySummary(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ConfirmMyEmailChange operation middleware
+func (sh *strictHandler) ConfirmMyEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmMyEmailChangeRequestObject
+
+	var body ConfirmMyEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmMyEmailChange(ctx, request.(ConfirmMyEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmMyEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmMyEmailChangeResponseObject); ok {
+		if err := validResponse.VisitConfirmMyEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartMyEmailChange operation middleware
+func (sh *strictHandler) StartMyEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request StartMyEmailChangeRequestObject
+
+	var body StartMyEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartMyEmailChange(ctx, request.(StartMyEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartMyEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartMyEmailChangeResponseObject); ok {
+		if err := validResponse.VisitStartMyEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListFavorites operation middleware
 func (sh *strictHandler) ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams) {
 	var request ListFavoritesRequestObject
@@ -20158,6 +21409,61 @@ func (sh *strictHandler) ListHistory(w http.ResponseWriter, r *http.Request, par
 	}
 }
 
+// ChangeMyPassword operation middleware
+func (sh *strictHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangeMyPasswordRequestObject
+
+	var body ChangeMyPasswordJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeMyPassword(ctx, request.(ChangeMyPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeMyPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeMyPasswordResponseObject); ok {
+		if err := validResponse.VisitChangeMyPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartMyPasswordChange operation middleware
+func (sh *strictHandler) StartMyPasswordChange(w http.ResponseWriter, r *http.Request) {
+	var request StartMyPasswordChangeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartMyPasswordChange(ctx, request.(StartMyPasswordChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartMyPasswordChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartMyPasswordChangeResponseObject); ok {
+		if err := validResponse.VisitStartMyPasswordChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPlaybackProgress operation middleware
 func (sh *strictHandler) GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams) {
 	var request GetPlaybackProgressRequestObject
@@ -20324,6 +21630,61 @@ func (sh *strictHandler) SetRating(w http.ResponseWriter, r *http.Request, media
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetRatingResponseObject); ok {
 		if err := validResponse.VisitSetRatingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Reauthenticate operation middleware
+func (sh *strictHandler) Reauthenticate(w http.ResponseWriter, r *http.Request) {
+	var request ReauthenticateRequestObject
+
+	var body ReauthenticateJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Reauthenticate(ctx, request.(ReauthenticateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Reauthenticate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReauthenticateResponseObject); ok {
+		if err := validResponse.VisitReauthenticateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMySignIn operation middleware
+func (sh *strictHandler) GetMySignIn(w http.ResponseWriter, r *http.Request) {
+	var request GetMySignInRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMySignIn(ctx, request.(GetMySignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMySignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMySignInResponseObject); ok {
+		if err := validResponse.VisitGetMySignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

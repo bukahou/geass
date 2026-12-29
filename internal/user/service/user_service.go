@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
-	"github.com/bukahou/geass/pkg/binuuid"
-	"github.com/bukahou/geass/pkg/cache"
-	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
+	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/cache"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // 业务错误。
@@ -31,14 +33,6 @@ var (
 	ErrNoCurrentSession = errors.New("无法确定当前会话, 请重新登录后再试")
 	// ErrNotAdmin 缺少 user:manage 权限。
 	ErrNotAdmin = errors.New("权限不足 (需要 user:manage)")
-	// ErrPasswordOpOnFederated 对第三方账号做密码相关操作。
-	//
-	// 第三方账号【永远只有一条入口】(上游 IdP), 没有密码也不该有 ——
-	// 允许它设置密码等于凭空开出第二条认证路径, 而那条路径的强度
-	// 完全由用户自己决定, 与当初选择第三方登录的前提相悖。
-	ErrPasswordOpOnFederated = errors.New("第三方账号不支持密码操作")
-	// ErrEmailNotSet user 没设 email, 无法发邮件。
-	ErrEmailNotSet = errors.New("用户未设置邮箱")
 	// ErrEmailChangeRequiresVerification 改邮箱必须走验证流程 (批次四 ⑩), 不能从资料接口直接写。
 	//
 	// ⚠️⚠️ 2026-09-05 生产实测的接管链就从这里开始:
@@ -49,8 +43,6 @@ var (
 	// ⛔ 不用"改邮箱时置 email_verified=0": 那让用户改完收不到找回邮件却不知道为什么,
 	// 是一个半截状态。拒绝是唯一不留半截的做法, 验证流程在批次四 ⑩。
 	ErrEmailChangeRequiresVerification = errors.New("修改邮箱需要验证, 请使用改邮箱流程")
-	// ErrInvalidToken 邮件 / 密码重置 token 无效或过期。
-	ErrInvalidToken = errors.New("token 无效或已过期")
 )
 
 // UserPage 是 ListUsers 的分页返回 (admin)。
@@ -66,13 +58,6 @@ type UserService interface {
 	// 基础信息
 	GetInfo(ctx context.Context, userID binuuid.ID) (*model.User, error)
 	Update(ctx context.Context, userID binuuid.ID, name, email string) (*model.User, error)
-	// UpdatePassword 改口令 (⑤) 或首次设密 (⑥)。
-	//
-	// ⚠️ 返回 ChangeOutcome 而不是只返回 error —— 它带着两样调用方【必须】
-	// 转发给前端的东西:
-	//   ① 泄露警告 (geass 采用警告放行, 丢了等于这个检查不存在)
-	//   ② 重签的新 token (改密吊销全部会话含当前, 丢了用户下一次请求就掉线)
-	UpdatePassword(ctx context.Context, req PasswordChangeInput) (localauth.ChangeOutcome, error)
 	// ListPermissions 供 gateway 门禁调用。⭐ 空集是正常返回。
 	ListPermissions(ctx context.Context, userID binuuid.ID) ([]string, error)
 	// ListPermissionsBatch 批量版, 供列表接口避免 N+1。
@@ -88,15 +73,16 @@ type UserService interface {
 	RevokeSession(ctx context.Context, userID binuuid.ID, sessionID int64) error
 	RevokeOtherSessions(ctx context.Context, userID binuuid.ID, currentSessionID string) (int, error)
 
-	// 邮箱验证
-	// RequestEmailChange / ConfirmEmailChange 改邮箱 (批次四 ⑩, 18.5.1)。
-	// 旧的 SendVerifyEmail / VerifyEmail 已并入 (用户裁决 D6)。
-	RequestEmailChange(ctx context.Context, userID binuuid.ID, newEmail, clientIP string) error
-	ConfirmEmailChange(ctx context.Context, in ConfirmEmailChangeInput) (localauth.EmailChangeOutcome, error)
-
-	// 找回密码 (验证码式: ForgotPassword 发码, ResetPassword 验码 + 改密)
-	ForgotPassword(ctx context.Context, email, clientIP string) error
-	ResetPassword(ctx context.Context, email, code, newPwd string) (localauth.PasswordAdvice, error)
+	// 口令与邮箱 (规则在身份内核, 见 credentials.go)
+	RequestPasswordChange(ctx context.Context, userID binuuid.ID, device localaccount.DeviceCredentials) error
+	ChangePassword(ctx context.Context, input PasswordChangeInput) (PasswordChanged, error)
+	RequestEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, newEmail string) error
+	ConfirmEmailChange(ctx context.Context, userID binuuid.ID, currentSessionID, code string) (EmailChange, error)
+	ForgotPassword(ctx context.Context, email string, device localaccount.DeviceCredentials) error
+	ResetPassword(ctx context.Context, input PasswordResetInput) (PasswordSet, error)
+	Reauthenticate(ctx context.Context, input ReauthInput) (validUntil time.Time, err error)
+	// GetSignIn 我用什么登录、能改哪几项 (见 sign_in_info.go)
+	GetSignIn(ctx context.Context, userID binuuid.ID, sessionID string) (SignInInfo, error)
 
 	// 管理端的用户列表; 其余管理操作见 AccountAdminService
 	ListUsers(ctx context.Context, callerUserID binuuid.ID, page, pageSize int, statusFilter string) (*UserPage, error)
@@ -104,35 +90,35 @@ type UserService interface {
 
 type userService struct {
 	sessions *localauth.SessionGuard
-	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
-	// ⚠️ 必填 —— 缺了它 UpdatePassword 直接报错, ⛔ 不退回旧实现。
-	passwordGuard *localauth.PasswordGuard
-	// recovery / emailChange 批次四的两条编排 (进模块)。
-	recovery    *localauth.RecoveryGuard
-	emailChange *localauth.EmailChangeGuard
+	recent   *RecentAuth
+	signIns  *SignIns
+	local    *localaccount.Accounts
 	*permissionCache
 	userRepo repository.UserRepository
 }
 
-// NewUserService 工厂构造。
-func NewUserService(
-	userRepo repository.UserRepository,
-	permRepo repository.PermissionRepository,
-	permCache cache.Cache,
-	sessions *localauth.SessionGuard,
-	passwordGuard *localauth.PasswordGuard,
-	recovery *localauth.RecoveryGuard,
-	emailChange *localauth.EmailChangeGuard,
-) UserService {
-	return &userService{
-		permissionCache: &permissionCache{repo: permRepo, cache: permCache},
+// UserServiceConfig 是 UserService 的依赖; 除 PermCache (nil = 不缓存) 都必填。
+type UserServiceConfig struct {
+	Users       repository.UserRepository
+	Permissions repository.PermissionRepository
+	PermCache   cache.Cache
+	Sessions    *localauth.SessionGuard
+	Recent      *RecentAuth
+	// SignIns 找回之后登录这台设备, 改邮箱之后给当前设备换新会话
+	SignIns *SignIns
+	// Local 口令与邮箱的规则 (身份内核)
+	Local *localaccount.Accounts
+}
 
-		userRepo:      userRepo,
-		sessions:      sessions,
-		passwordGuard: passwordGuard,
-		recovery:      recovery,
-		emailChange:   emailChange,
+// NewUserService 工厂构造。
+func NewUserService(cfg UserServiceConfig) (UserService, error) {
+	if cfg.Users == nil || cfg.Permissions == nil || cfg.Sessions == nil || cfg.Recent == nil || cfg.SignIns == nil || cfg.Local == nil {
+		return nil, errors.New("用户服务缺少依赖")
 	}
+	return &userService{
+		permissionCache: &permissionCache{repo: cfg.Permissions, cache: cfg.PermCache},
+		userRepo:        cfg.Users, sessions: cfg.Sessions, recent: cfg.Recent, signIns: cfg.SignIns, local: cfg.Local,
+	}, nil
 }
 
 // ============ 基础信息 ============
@@ -161,52 +147,6 @@ func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email
 
 	// 重读最新数据返回
 	return s.userRepo.GetByID(ctx, userID)
-}
-
-// PasswordChangeInput 是一次改密/设密请求。
-//
-// ⚠️ 用 struct 而不是一串位置参数 —— 它有 6 个字段且其中两个是
-// "传错了也编译得过"的 string(旧口令/新口令)。位置参数写反一次,
-// 得到的是"用新口令当旧口令去校验", 永远失败但看起来像用户输错了。
-type PasswordChangeInput struct {
-	UserID binuuid.ID
-	// OldPassword ⚠️ 首次设密时为空。⛔ 但"能否为空"由服务端按
-	// 库里有没有 hash 判定, 不由本字段是否为空决定。
-	OldPassword string
-	NewPassword string
-	// CurrentSessionID 来自 access token 的 sid claim (gateway 注入)。
-	// ⭐ 用于改密后立即为当前设备重签; 为空则用户需重新登录。
-	CurrentSessionID string
-	// UserAgent 原始 User-Agent (网关转交), 重签的会话由 sessionDeviceInfo 解析成设备名。
-	UserAgent string
-	ClientIP  string
-}
-
-// UpdatePassword 改口令 / 首次设密。
-//
-// ⭐ 编排【整个在 localauth.PasswordGuard 里】—— 本方法只做类型转换。
-//
-// ⚠️ 这不是"薄封装没必要"的那种转发: 改密是一个有顺序要求的序列
-// (验旧口令 → 评估新口令 → 写 hash+changedAt → 吊销全部 → 重签),
-// 顺序错了会产生没有症状的缺口(先写后验 = 任何人能改任何人的口令)。
-// 把顺序放在模块里, 才能被穷举单测守住。
-func (s *userService) UpdatePassword(
-	ctx context.Context, req PasswordChangeInput,
-) (localauth.ChangeOutcome, error) {
-	if s.passwordGuard == nil {
-		// ⛔ 装配缺失。⚠️ 返回错误而不是退回旧实现 ——
-		// "静默降级到一个不吊销会话、不查泄露库的实现"正是本仓
-		// 反复付代价的形状。
-		return localauth.ChangeOutcome{}, errors.New("改密守卫未装配")
-	}
-	return s.passwordGuard.Change(ctx, localauth.ChangeRequest{
-		UserID:           req.UserID.String(),
-		OldPassword:      req.OldPassword,
-		NewPassword:      req.NewPassword,
-		CurrentSessionID: req.CurrentSessionID,
-		DeviceInfo:       sessionDeviceInfo(req.UserAgent, ""),
-		ClientIP:         req.ClientIP,
-	})
 }
 
 // ============ Session ============
@@ -279,5 +219,5 @@ func (s *userService) AuthContext(ctx context.Context, userID binuuid.ID) ([]str
 	if err != nil {
 		return nil, false, err
 	}
-	return perms, u.Status.CanLogin(), nil
+	return perms, u.CanSignIn(), nil
 }

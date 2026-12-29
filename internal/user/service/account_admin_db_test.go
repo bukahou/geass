@@ -10,6 +10,8 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
 	"github.com/bukahou/geass/internal/testdb"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -48,20 +50,30 @@ func (m *memEpochs) LoadEpoch(_ context.Context, id string) (time.Time, bool, er
 	return at, ok, nil
 }
 
-func (m *memEpochs) SaveEpoch(_ context.Context, id string, at time.Time) error {
+func (m *memEpochs) AdvanceEpoch(_ context.Context, id string, at time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
-	m.at[id] = at
+	if at.After(m.at[id]) {
+		m.at[id] = at
+	}
 	return nil
+}
+
+func (m *memEpochs) PurgeEpochs(context.Context, time.Time) (int64, error) { return 0, nil }
+
+// revoked 这个人此刻签出的令牌已经失效。
+func (m *memEpochs) revoked(id binuuid.ID, issuedAt time.Time) bool {
+	at, found, _ := m.LoadEpoch(context.Background(), id.String())
+	return found && issuedAt.Before(at)
 }
 
 func newAccountFixture(t *testing.T, db *gorm.DB) *accountFixture {
 	t.Helper()
 	if db == nil {
-		db = testdb.OpenIsolated(t, "users", "user_permissions", "user_sessions", "user_logins", "identities", "login_failures_account", "login_failures_ip", "admin_operations")
+		db = testdb.OpenIsolated(t, "users", "user_permissions", "user_sessions", "user_logins", "identities", "admin_operations", "idp_local_counters", "idp_local_codes", "idp_local_flows")
 	}
 	users := repository.NewUserRepository(db)
 	guard, err := localauth.NewSessionGuard(repository.NewSessionStore(db), NewAccountStatusFunc(users), 24*time.Hour)
@@ -69,10 +81,15 @@ func newAccountFixture(t *testing.T, db *gorm.DB) *accountFixture {
 		t.Fatal(err)
 	}
 	f := &accountFixture{t: t, db: db, guard: guard, epoch: &memEpochs{at: map[string]time.Time{}}, cache: newMemPermCache()}
+	kernel, counters, _ := testKernel(t, db, f.epoch)
+	recent, err := NewRecentAuth(repository.NewSessionRepository(db), kernel.Policy())
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := NewAccountAdminService(AccountAdminConfig{
 		Repo: repository.NewAccountAdminRepository(db), Users: users, Sessions: guard,
 		Permissions: repository.NewPermissionRepository(db), PermCache: f.cache,
-		Revocation: localauth.NewRevocationChecker(f.epoch), LockPolicy: localauth.DefaultPolicy(),
+		Kernel: kernel.Admin, Recent: recent, Counters: counters, LockRules: kernel.ThrottleRules(), RevokesAccess: true,
 		AccessTTL: 15 * time.Minute, LoginsKeptFor: 180 * 24 * time.Hour,
 	})
 	if err != nil {
@@ -92,7 +109,7 @@ func (f *accountFixture) exec(q string, args ...any) {
 func (f *accountFixture) user(username string, status model.Status, perms ...string) binuuid.ID {
 	f.t.Helper()
 	id := binuuid.MustNew()
-	f.exec("INSERT INTO users (id, username, status, password_hash, created_at, updated_at) VALUES (?,?,?,'x',NOW(),NOW())", id, username, status)
+	f.exec("INSERT INTO users (id, username, kind, status, password_hash, created_at, updated_at) VALUES (?,?,?,?,'x',NOW(),NOW())", id, username, model.KindLocal, status)
 	for _, p := range perms {
 		f.exec("INSERT INTO user_permissions (user_id, permission, granted_at) VALUES (?,?,NOW())", id, p)
 	}
@@ -169,7 +186,7 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	if perms, _ := f.svc.cachedPermissions(ctx, user); len(perms) != 0 {
 		t.Fatal("一开始没有权限")
 	}
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	// 立刻生效: 缓存里刚放进去的旧值不能再被读到
@@ -179,7 +196,7 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	f.lastOperation(1, "user.permission_grant", user, map[string]any{"permission": adultPerm, "granted": true})
 
 	// 已经有的再给一次: 成功, 不记
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	f.lastOperation(1, "user.permission_grant", user, nil)
@@ -200,13 +217,13 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 	}
 	f.lastOperation(2, "user.permission_revoke", user, nil)
 
-	if err := f.svc.GrantPermission(ctx, admin, binuuid.MustNew(), adultPerm); !errors.Is(err, ErrUserNotFound) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, binuuid.MustNew(), adultPerm); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("给不存在的账号应报不存在, 实际 %v", err)
 	}
-	if err := f.svc.GrantPermission(ctx, admin, user, "content:adul"); !errors.Is(err, ErrInvalidPermission) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, "content:adul"); !errors.Is(err, ErrInvalidPermission) {
 		t.Fatalf("不认识的权限应拒绝, 实际 %v", err)
 	}
-	if err := f.svc.GrantPermission(ctx, user, admin, adultPerm); !errors.Is(err, ErrNotAdmin) {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: user}, admin, adultPerm); !errors.Is(err, ErrNotAdmin) {
 		t.Fatalf("不是管理员应拒绝, 实际 %v", err)
 	}
 }
@@ -216,7 +233,7 @@ func TestAccountAdmin_过期的权限再给一次(t *testing.T) {
 	f, ctx := newAccountFixture(t, nil), context.Background()
 	admin, user := f.user("boss", model.StatusActive, managePerm), f.user("one", model.StatusActive, adultPerm)
 	f.exec("UPDATE user_permissions SET expires_at = '2020-01-01' WHERE user_id = ?", user)
-	if err := f.svc.GrantPermission(ctx, admin, user, adultPerm); err != nil {
+	if err := f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm); err != nil {
 		t.Fatal(err)
 	}
 	if !f.perms(user).Has(adultPerm) {
@@ -237,17 +254,17 @@ func TestAccountAdmin_不能改的拦住(t *testing.T) {
 		do   func() error
 		want ProtectionReason
 	}{
-		{"给自己", func() error { return f.svc.GrantPermission(ctx, admin, admin, adultPerm) }, ProtectedSelf},
+		{"给自己", func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, admin, adultPerm) }, ProtectedSelf},
 		{"收自己的管理员", func() error { return f.svc.RevokePermission(ctx, admin, admin, managePerm) }, ProtectedSelf},
 		{"封自己", func() error { return f.svc.SetStatus(ctx, admin, admin, "banned") }, ProtectedSelf},
-		{"给全部权限的", func() error { return f.svc.GrantPermission(ctx, admin, root, adultPerm) }, ProtectedWildcard},
+		{"给全部权限的", func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, root, adultPerm) }, ProtectedWildcard},
 		{"收全部权限", func() error { return f.svc.RevokePermission(ctx, admin, root, "*") }, ProtectedWildcard},
 		{"封全部权限的", func() error { return f.svc.SetStatus(ctx, admin, root, "banned") }, ProtectedWildcard},
 		{"直接封管理员", func() error { return f.svc.SetStatus(ctx, admin, other, "banned") }, ProtectedManager},
 		{"停用管理员", func() error { return f.svc.SetStatus(ctx, admin, other, "inactive") }, ProtectedManager},
-		{"给别人管理员", func() error { return f.svc.GrantPermission(ctx, admin, plain, managePerm) }, 0},
+		{"给别人管理员", func() error { return f.svc.GrantPermission(ctx, f.operator(admin, 0), plain, managePerm) }, 0},
 		{"收别人的管理员", func() error { return f.svc.RevokePermission(ctx, admin, other, managePerm) }, 0},
-		{"全部权限的收别人", func() error { return f.svc.GrantPermission(ctx, root, plain, adultPerm) }, 0},
+		{"全部权限的收别人", func() error { return f.svc.GrantPermission(ctx, Operator{ID: root}, plain, adultPerm) }, 0},
 	} {
 		before := len(f.operations())
 		err := tc.do()
@@ -326,7 +343,7 @@ func TestAccountAdmin_封禁与解封(t *testing.T) {
 	if _, err := f.guard.Refresh(ctx, refresh); err == nil {
 		t.Fatal("封禁后续期令牌还能用")
 	}
-	if !localauth.NewRevocationChecker(f.epoch).IsRevoked(ctx, user.String(), issuedAt) {
+	if !f.epoch.revoked(user, issuedAt) {
 		t.Fatal("封禁后已发出的访问令牌应立刻失效")
 	}
 	if err := f.svc.SetStatus(ctx, admin, user, "banned"); err != nil {
@@ -390,7 +407,7 @@ func TestAccountAdmin_退出设备(t *testing.T) {
 	if _, err := f.guard.Refresh(ctx, out.NewRefreshToken); err == nil {
 		t.Fatal("全部退出后还能续期")
 	}
-	if !localauth.NewRevocationChecker(f.epoch).IsRevoked(ctx, user.String(), issuedAt) {
+	if !f.epoch.revoked(user, issuedAt) {
 		t.Fatal("全部退出后已发出的访问令牌应失效")
 	}
 	// 一台都没有了: 不记, 但仍推进吊销 (手里可能还有没到期的访问令牌)
@@ -412,12 +429,12 @@ func TestAccountAdmin_记不上就不改(t *testing.T) {
 	f, ctx := newAccountFixture(t, nil), context.Background()
 	admin, user := f.user("boss", model.StatusActive, managePerm), f.user("one", model.StatusActive)
 	refresh, sid := f.device(user, "Chrome · macOS")
-	f.exec("INSERT INTO login_failures_account (`key`, count, first_fail_at, last_fail_at) VALUES ('one', 15, NOW(), NOW())")
+	f.counter(localaccount.CounterLoginAccount, "one", 12, time.Now())
 	f.exec("DROP TABLE admin_operations")
 	var sessionID int64
 	_ = json.Unmarshal([]byte(sid), &sessionID)
 	for name, do := range map[string]func() error{
-		"给权限":  func() error { return f.svc.GrantPermission(ctx, admin, user, adultPerm) },
+		"给权限":  func() error { return f.svc.GrantPermission(ctx, Operator{ID: admin}, user, adultPerm) },
 		"封禁":   func() error { return f.svc.SetStatus(ctx, admin, user, "banned") },
 		"退出单台": func() error { return f.svc.RevokeDevice(ctx, admin, user, sessionID, "") },
 		"全部退出": func() error { _, err := f.svc.RevokeDevices(ctx, admin, user); return err },
@@ -429,8 +446,8 @@ func TestAccountAdmin_记不上就不改(t *testing.T) {
 	}
 	u, _ := repository.NewUserRepository(f.db).GetByID(ctx, user)
 	var failures int
-	f.db.Raw("SELECT count FROM login_failures_account").Scan(&failures)
-	if f.perms(user).Has(adultPerm) || u.Status != model.StatusActive || failures != 15 {
+	f.db.Raw("SELECT fail_count FROM idp_local_counters").Scan(&failures)
+	if f.perms(user).Has(adultPerm) || u.Status != model.StatusActive || failures != 12 {
 		t.Fatalf("没记上却改了: 权限 %v 状态 %v 失败次数 %d", f.perms(user), u.Status, failures)
 	}
 	if _, err := f.guard.Refresh(ctx, refresh); err != nil {
@@ -447,9 +464,9 @@ func TestAccountAdmin_列表(t *testing.T) {
 	stopped := f.user("stopped", model.StatusInactive)
 	expired := f.user("expired", model.StatusActive, adultPerm)
 	f.exec("UPDATE user_permissions SET expires_at = '2020-01-01' WHERE user_id = ?", expired)
-	f.exec("UPDATE users SET password_hash = NULL, display_name = '甲', avatar_url = 'https://a.example/1.png', last_login_at = '2031-03-02' WHERE id = ?", adult)
+	f.exec("UPDATE users SET kind = ?, password_hash = NULL, display_name = '甲', avatar_url = 'https://a.example/1.png', last_login_at = '2031-03-02' WHERE id = ?", model.KindThirdParty, adult)
+	f.exec("INSERT INTO identities (user_id, provider, subject, created_at) VALUES (?, 'google', 'one', NOW())", adult)
 	f.exec("UPDATE users SET last_login_at = '2031-03-01' WHERE id = ?", admin)
-	f.exec("INSERT INTO identities (user_id, provider, subject) VALUES (?, 'akasha', 's1')", adult)
 	f.device(adult, "a")
 	f.device(adult, "b")
 	_, dead := f.device(adult, "c")
@@ -465,10 +482,10 @@ func TestAccountAdmin_列表(t *testing.T) {
 		t.Fatalf("数不对: %+v", page)
 	}
 	first, second := page.Accounts[0], page.Accounts[1]
-	if first.ID != adult || first.Name != "甲" || first.HasPassword || !first.HasThirdParty || first.Devices != 2 || first.Self || len(first.Permissions) != 1 {
+	if first.ID != adult || first.Name != "甲" || first.Kind != model.KindThirdParty || first.Devices != 2 || first.Self || len(first.Permissions) != 1 || first.ProviderName != "Google" {
 		t.Errorf("最近登录的在前, 实际 %+v", first)
 	}
-	if second.ID != admin || !second.Self || second.Name != "boss" || second.Devices != 0 || !second.HasPassword || second.HasThirdParty {
+	if second.ID != admin || !second.Self || second.Name != "boss" || second.Devices != 0 || second.Kind != model.KindLocal || second.ProviderName != "" {
 		t.Errorf("第二个应是自己, 实际 %+v", second)
 	}
 	for _, a := range page.Accounts {

@@ -10,11 +10,17 @@
 import { registerRenewed } from "@/api/core/renewal";
 import { clearAccountStorage } from "@/api/core/accountStorage";
 import { AUTH_STORAGE_KEY } from "@/api/core/authStorageKey";
+import { forgetPasswordChange } from "@/api/core/unansweredPasswordChange";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AuthUser } from "@/api/v2/generated/model";
 
 // ========== Types ==========
+
+export interface PasswordChanged {
+  /** 新密码在别处泄露过 */
+  breached: boolean;
+}
 
 interface AuthState {
   // 状态
@@ -23,10 +29,12 @@ interface AuthState {
   refreshToken: string | null; // 长期 token, 用于换新 accessToken
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** 刚在这一页改好密码才退出的, 登录页据此说一句; 登录之后就没了。只在这一页的内存里: 别的标签页跟着退出, 不各说一遍 */
+  passwordChanged: PasswordChanged | null;
 
   // 方法
   login: (user: AuthUser, token: string, refreshToken: string) => void;
-  logout: () => void;
+  logout: (passwordChanged?: PasswordChanged) => void;
   updateUser: (updates: Partial<AuthUser>) => void;
 }
 
@@ -44,15 +52,20 @@ export const useAuthStore = create<AuthState>()(
       // 初始状态
       ...SIGNED_OUT,
       isLoading: false,
+      passwordChanged: null,
 
       // 登录
       // ⭐ 登录多久有效只由服务器定 (每次续期顺延), ⛔ 网页不自己记期限、不自己到点登出
-      login: (user, token, refreshToken) => set({ user, token, refreshToken, isAuthenticated: true, isLoading: false }),
+      login: (user, token, refreshToken) => {
+        forgetPasswordChange();
+        set({ user, token, refreshToken, isAuthenticated: true, isLoading: false, passwordChanged: null });
+      },
 
       // 登出
-      logout: () => {
+      logout: (passwordChanged) => {
         clearAccountStorage();
-        set({ ...SIGNED_OUT, isLoading: false });
+        forgetPasswordChange();
+        set({ ...SIGNED_OUT, isLoading: false, passwordChanged: passwordChanged ?? null });
       },
 
       // 更新用户信息（部分更新）
@@ -117,5 +130,10 @@ registerRenewed(adoptStored);
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
     if (e.key === AUTH_STORAGE_KEY || e.key === null) adoptStored();
+  });
+  // 后退 (前进) 回来时浏览器可能把整页从缓存里恢复, 内存还是离开时的样子, 而这期间也许登录了、退出了。
+  // ⚠️ 等这个事件处理完再读: Next 的路由也在这个事件里恢复自己, 会丢掉在它之前发起的跳转 (该去登录页、该离开登录页的就停在原地)
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) setTimeout(adoptStored);
   });
 }

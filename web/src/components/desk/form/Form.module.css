@@ -1,0 +1,81 @@
+/* 表单的一格、提示条、文字链接。只用变量, 深浅两种外观都对; 登录那几页始终深色, 由外面那一层换变量 (Gate.module.css) */
+.field { display: grid; gap: 7px; min-width: 0; }
+.label { justify-self: start; font-size: 14px; font-weight: 600; color: var(--tx); }
+.box { position: relative; display: block; }
+.input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--s2);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  color: var(--tx);
+  /* 16px: 再小, iPhone 点进来会自动放大整页 */
+  font: 500 16px/1.2 var(--f);
+  outline: 0;
+}
+.input::placeholder { color: var(--tx3); font-weight: 400; }
+.input:focus { box-shadow: inset 0 0 0 2px var(--tx); }
+.input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--danger); }
+/* 浏览器自动填好的: 不让它换成自己的底色 (等于永远停在过渡的开头) */
+.input:is(:-webkit-autofill, :autofill) {
+  -webkit-text-fill-color: var(--tx);
+  caret-color: var(--tx);
+  transition: background-color 99999s;
+}
+.withButton { padding-right: 76px; }
+.digits { font: 700 26px/1.2 var(--f-mono); letter-spacing: 0.32em; }
+.setupCode { font: 600 16px/1.2 var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; }
+
+.reveal {
+  position: absolute;
+  right: 6px;
+  top: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: 600 13px/1 var(--f);
+  color: var(--tx2);
+  cursor: pointer;
+}
+.reveal:hover { color: var(--tx); }
+
+.tip { font-size: 13px; line-height: 1.6; color: var(--tx3); }
+.error { display: grid; font-size: 13.5px; line-height: 1.6; font-weight: 600; color: var(--danger); }
+
+.check { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 10px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--cta); cursor: pointer; }
+.check small { grid-column: 2; font-size: 13px; color: var(--tx3); }
+
+.notice {
+  display: grid;
+  gap: 4px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--tx);
+}
+.warn { background: color-mix(in srgb, var(--autumn) 16%, transparent); }
+.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.notice b { font-weight: 700; }
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 14px/1.5 var(--f);
+  color: var(--tx);
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.link:hover { text-decoration-color: currentColor; }
+
+:is(.reveal, .link, .check input):focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }

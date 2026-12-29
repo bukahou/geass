@@ -67,14 +67,17 @@
     }
   },
   "auth": {
-    "akasha": "第三方账号登录",
+    "google": "使用 Google 账号登录",
     "callback": {
       "working": "正在完成登录…",
       "backToLogin": "回到登录页",
+      "backToPage": "回到刚才的页面",
       "errors": {
         "cancelled": "登录已取消",
-        "state": "登录会话已失效或超时，请重新登录",
-        "upstream": "第三方登录服务暂时不可用，请稍后重试",
+        "state": "登录没成功，请关闭这个窗口再试一次",
+        "upstream": "Google 登录暂时不可用，请稍后重试",
+        "banned": "账号已停用",
+        "not_admitted": "现在不开放注册",
         "application": "登录处理失败，请稍后重试",
         "profile": "登录成功但获取用户信息失败，请重试",
         "unknown": "登录未完成"
@@ -83,16 +86,153 @@
       "workingHint": "马上就好，完成后回到你刚才的页面。"
     },
     "title": "登录",
-    "hint": "公开片库不用登录就能看、能听。登录以后多三样：",
+    "hint": "公开片库不用登录就能看、能听。",
     "later": "先不登录，回去逛",
-    "headline1": "登录是为了",
-    "headline2": "记住你看到哪",
+    "headline": "登录是为了\n记住你看到哪",
     "perks": {
       "resume": { "title": "续播", "text": "记住每一部看到第几集、第几分钟" },
       "follow": { "title": "追番", "text": "追的番出了新集会标出来" },
       "collect": { "title": "收藏和片单", "text": "想再看的放在一起" }
     },
-    "firstTime": "第一次登录会自动建好账号。"
+    "perksLead": "登录以后多三样：",
+    "orPassword": "或者用密码",
+    "toLogin": "去登录",
+    "signIn": {
+      "submit": "登录",
+      "forgot": "忘了密码",
+      "register": "注册新账号",
+      "lockedHint": "常用的浏览器不受影响。急的话可以找回密码。",
+      "passwordChanged": "密码改好了，请用新密码登录",
+      "passwordBreached": "这个密码在别处泄露过，建议登录后换一个。",
+      "ended": "登录已失效",
+      "endedHint": "如果刚才改过密码，请用新密码登录。"
+    },
+    "fields": {
+      "identifier": "用户名或邮箱",
+      "password": "密码",
+      "username": "用户名",
+      "email": "邮箱",
+      "code": "验证码",
+      "choosePassword": "设一个密码",
+      "newPassword": "新密码",
+      "loginName": "登录名",
+      "setupCode": "设定码"
+    },
+    "tips": {
+      "username": "{min} 到 {max} 位，用字母、数字和 _ . -。建好以后不能改。",
+      "usernameLength": "{min} 到 {max} 位。建好以后不能改。",
+      "email": "收验证码，以后也能用它登录和找回密码。",
+      "password": "至少 {min} 位。",
+      "loginName": "管理员告诉你的用户名。",
+      "setupCode": "空格和大小写不用管。",
+      "codeStillValid": "验证码还能用，不用重新收。"
+    },
+    "resend": {
+      "seconds": "没收到？看看垃圾邮件，或 {seconds} 秒后重新发。",
+      "minutes": "没收到？看看垃圾邮件，或 {minutes} 分钟后重新发。",
+      "ready": "没收到？看看垃圾邮件，或<again>重新发</again>。",
+      "sent": "又发了一封",
+      "haveCode": "已经收到验证码了？<go>直接去填</go>。"
+    },
+    "register": {
+      "title": "注册",
+      "headline": "建一个账号，\n两步就好",
+      "hint": "用邮箱收一个验证码，再设一个密码。",
+      "step": "第 {n} 步，共 2 步",
+      "identityTitle": "用户名和邮箱",
+      "send": "发验证码",
+      "haveAccount": "已经有账号？",
+      "noPassword": "不想记密码？",
+      "useGoogle": "使用 Google 账号",
+      "codeTitle": "验证码和密码",
+      "sentTo": "发到 <b>{email}</b> 了",
+      "changeEmail": "换一个邮箱",
+      "submit": "建好并登录",
+      "closedHeadline": "现在不开放\n注册",
+      "closedHint": "已经有账号的话，直接登录就行。"
+    },
+    "recovery": {
+      "title": "找回密码",
+      "headline": "找回密码",
+      "hint": "用注册时的邮箱收一封信，就能设新密码。",
+      "emailTitle": "你的邮箱",
+      "googleNote": "用 Google 登录的账号没有密码，直接用 Google 登录就行。",
+      "send": "发信",
+      "remembered": "想起来了？",
+      "codeTitle": "看一下邮箱",
+      "sent": "如果 <b>{email}</b> 有账号，信已经发过去了。点信里的按钮，或把验证码填在这里。",
+      "submit": "换成新密码并登录",
+      "linkHeadline": "设一个\n新密码",
+      "linkHint": "设好以后，其他设备都会退出，这台直接登录。",
+      "deadHeadline": "这个链接\n不能用了",
+      "deadHint": "它只能用一次，24 小时后也会失效。",
+      "again": "重新发一封"
+    },
+    "setup": {
+      "title": "设定密码",
+      "headline": "给你的账号\n设一个密码",
+      "hint": "设定码是管理员给你的，设好密码以后就用不到它了。",
+      "submit": "设好并登录",
+      "already": "已经设过密码？",
+      "codeHint": "设定码 24 小时内有效，只能用一次。过期了就请管理员重新发。"
+    },
+    "done": {
+      "accountCreated": "账号建好了",
+      "passwordSet": "密码设好了",
+      "signedIn": "已经登录，可以开始看了。",
+      "signInAgain": "请用新密码登录。",
+      "breachedTitle": "这个密码在别处泄露过",
+      "breachedText": "账号能正常用，但建议换一个只在这里用的密码。",
+      "change": "现在换一个",
+      "laterHome": "先不换，去首页",
+      "laterBack": "先不换，回到刚才的页面"
+    },
+    "reauth": {
+      "title": "先确认是你本人",
+      "confirm": "确认",
+      "google": "使用 Google 账号确认",
+      "cancel": "取消",
+      "changeEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着换邮箱。",
+      "verifyEmail": "登录已经超过 {minutes} 分钟。再输一次密码，就能接着验证邮箱。"
+    },
+    "failures": {
+      "generic": "没成功，稍后再试一次",
+      "offline": "没连上，检查一下网络再试",
+      "empty": "这一格还没填",
+      "invalid_credentials": "用户名或密码不对",
+      "wrong_password": "密码不对",
+      "throttled": "试得太多了，稍后再试",
+      "throttledMinutes": "试得太多了，过 {minutes} 分钟再试",
+      "throttledHours": "试得太多了，过 {hours} 小时再试",
+      "account_disabled": "账号已停用",
+      "registration_closed": "现在不开放注册",
+      "method_not_allowed": "这个账号不能这样做",
+      "username_taken": "这个用户名已经有人用了",
+      "invalid_username": "这个用户名不能用",
+      "email_taken": "这个邮箱已经有账号了",
+      "invalid_email": "邮箱地址不对",
+      "invalid_code": "验证码不对或过期了",
+      "code_length": "验证码是 {length} 位数字",
+      "invalid_setup_code": "登录名或设定码不对，或者设定码过期了",
+      "invalid_request": "填的内容不对，检查一下再试",
+      "flow_expired": "过期了，重新来一次",
+      "delivery_unavailable": "现在发不出信，稍后再试"
+    },
+    "passwordProblems": {
+      "too_short": "太短了，至少 {min} 位",
+      "too_long": "太长了，最多 {max} 位",
+      "common": "这个密码太常见了，换一个",
+      "same_as_identifier": "不能和用户名或邮箱相同",
+      "invalid_characters": "里面有不能用的字符",
+      "same_as_current": "和现在的密码一样，换一个",
+      "breached": "这个密码在别处泄露过，换一个",
+      "unknown": "这个密码不能用，换一个"
+    }
+  },  "form": {
+    "show": "显示",
+    "hide": "藏起",
+    "showPassword": "显示密码",
+    "hidePassword": "藏起密码"
   },
   "video": {
     "relative": {
@@ -112,6 +252,7 @@
       "collections": "片单",
       "diary": "日记",
       "profile": "个人信息",
+      "security": "账号与安全",
       "sessions": "登录设备"
     },
     "filterAll": "全部",
@@ -173,6 +314,36 @@
       "deviceCount": "{n} 台",
       "manage": "管理 ›",
       "readonly": "资料目前只读：还没有修改资料或头像的功能。"
+    },
+    "security": {
+      "cancel": "取消",
+      "signInAgain": "改好了，请重新登录",
+      "password": {
+        "title": "密码",
+        "hint": "用户名 {username}，或下面的邮箱，加上密码登录",
+        "needEmail": "要先验证邮箱，才能改密码",
+        "send": "会往 <b>{email}</b> 发一个验证码，确认是你本人。",
+        "change": "改密码",
+        "note": "改好以后，所有设备都会退出，要用新密码重新登录。"
+      },
+      "email": {
+        "hint": "能用它登录，也用来收验证码和找回密码",
+        "none": "还没有邮箱",
+        "noneHint": "加了以后能用它登录和找回密码",
+        "change": "换邮箱",
+        "add": "加邮箱",
+        "new": "新邮箱",
+        "tip": "会往新邮箱发一个验证码。换好以后，这台不用重新登录。",
+        "another": "换一个",
+        "submit": "换成这个邮箱",
+        "changed": "邮箱换好了，其他设备都已退出登录",
+        "unverifiedHint": "还没验证，验证以后才能用它登录和找回密码",
+        "verify": "去验证",
+        "verifyTip": "会往这个邮箱发一个验证码。验证好以后，这台不用重新登录。",
+        "verifySubmit": "验证这个邮箱",
+        "verified": "邮箱验证好了，其他设备都已退出登录"
+      },
+      "devices": { "hint": "看看哪些设备登着，不认识的可以退出", "view": "查看" }
     },
     "sessions": {
       "title": "登录设备",
