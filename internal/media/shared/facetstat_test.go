@@ -42,19 +42,20 @@ func TestAggregateFacetStatsSplitsCast(t *testing.T) {
 	}
 }
 
-// 系列: 前三卷按卷号正序 (无卷号排后), 制作取最新一部的, 年份跨度取已知年份。
+// 系列: 封面是最新的三卷 (works 的顺序就是新的在前, 跳过没有封面的), 制作取最新一部的, 年份跨度取已知年份。
 func TestAggregateFacetStatsSeries(t *testing.T) {
 	col := DimColumn{Column: "series", Match: MatchExact}
 	works := []FacetWork{
-		{ID: 40, Raw: "S", Cover: "v0", Volume: 0, Maker: "新社", Year: 2024},
-		{ID: 30, Raw: "S", Cover: "v3", Volume: 3, Maker: "旧社", Year: 2022},
-		{ID: 20, Raw: "S", Cover: "", Volume: 2, Year: 2021}, // 没有封面的那卷跳过
-		{ID: 10, Raw: "S", Cover: "v1", Volume: 1, Year: 2020},
-		{ID: 11, Raw: "T", Cover: "t1", Volume: 1},
+		{ID: 40, Raw: "S", Cover: "v4", Maker: "新社", Year: 2024},
+		{ID: 30, Raw: "S", Cover: "", Maker: "旧社", Year: 2022}, // 没有封面的那卷跳过
+		{ID: 20, Raw: "S", Cover: "v2", Year: 2021},
+		{ID: 10, Raw: "S", Cover: "v1", Year: 2020},
+		{ID: 9, Raw: "S", Cover: "v0", Year: 2019}, // 第四张封面不带
+		{ID: 11, Raw: "T", Cover: "t1"},
 	}
 	got := AggregateFacetStats(works, col, true, "", 0, FacetOrderCount)
 	want := []FacetStat{
-		{Value: "S", Count: 4, Image: "v0", Images: []string{"v1", "v3", "v0"}, Maker: "新社", FirstYear: 2020, LastYear: 2024},
+		{Value: "S", Count: 5, Image: "v4", Images: []string{"v4", "v2", "v1"}, Maker: "新社", FirstYear: 2019, LastYear: 2024},
 		{Value: "T", Count: 1, Image: "t1", Images: []string{"t1"}},
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -52,8 +52,13 @@ const seriesTestCDN = "https://cdn.test"
 
 func openSeriesFixture(t *testing.T) (*gorm.DB, Repository, Service) {
 	t.Helper()
+	return openSeriesFixtureOf(t, seriesWorks)
+}
+
+func openSeriesFixtureOf(t *testing.T, works []seriesWork) (*gorm.DB, Repository, Service) {
+	t.Helper()
 	db := mediatest.OpenCleanTables(t, "ura_anime_tags", "ura_anime")
-	for _, w := range seriesWorks {
+	for _, w := range works {
 		row := map[string]any{
 			"id": w.id, "title_jp": fmt.Sprintf("s%03d", w.id), "cover_url": w.cover, "media_folder": "/u/",
 			"series": w.series, "maker": mediatest.NullIfEmpty(w.maker), "volume": nil, "release_date": mediatest.NullIfEmpty(w.rd),
@@ -123,7 +128,7 @@ func TestDB_系列合并_手算期望(t *testing.T) {
 	}
 }
 
-// 系列卡片 (按全部卷算, 与命中无关): 卷数、卷内顺序的前三卷封面 (跳过没有封面的) 与第一卷、最新一卷的制作、年份跨度、最晚发行日。
+// 系列卡片 (按全部卷算, 与命中无关): 卷数、最新三卷的封面 (跳过没有封面的)、卷内顺序的第一卷、最新一卷的制作、年份跨度、最晚发行日。
 func TestDB_系列合并_卡片(t *testing.T) {
 	_, _, svc := openSeriesFixture(t)
 	p, err := svc.ListSeriesByFilter(context.Background(), shared.Filter{Sort: shared.SortAdded, TagIDs: []int64{1}}, 1, 100)
@@ -156,19 +161,48 @@ func TestDB_系列合并_卡片(t *testing.T) {
 		return out
 	}
 	want := map[string]card{
-		"甲": {3, 1, u(12, 13), 12, "M甲新", 2019, 2021, "2021-07-01"},
-		"乙": {2, 2, u(22, 21), 22, "", 2023, 2024, "2024-03-01"},
-		"丙": {3, 1, u(32, 31, 33), 32, "M丙", 2018, 2018, "2018-01-01"},
+		"甲": {3, 1, u(13, 12), 12, "M甲新", 2019, 2021, "2021-07-01"},
+		"乙": {2, 2, u(21, 22), 22, "", 2023, 2024, "2024-03-01"},
+		"丙": {3, 1, u(32, 33, 31), 32, "M丙", 2018, 2018, "2018-01-01"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("系列卡片\n 实际 %+v\n 期望 %+v", got, want)
 	}
 }
 
+// 最新那天同时发了几卷: 卷号大的在前 (没有卷号的排在同日最后), ⛔ 不看 id —— id 是入库先后, 与卷号常常相反。
+// 系列卡片与维度统计 (top-facets) 露的是同一叠封面, 制作、单张配图也是同一卷的。
+func TestDB_系列合并_同日发布比卷号(t *testing.T) {
+	_, _, svc := openSeriesFixtureOf(t, []seriesWork{
+		{74, "戊", 1, "2024-06-28", 1, "M1", "/u/74.jpg", nil},
+		{73, "戊", 2, "2024-06-28", 1, "M2", "/u/73.jpg", nil},
+		{75, "戊", 0, "2024-06-28", 1, "M0", "/u/75.jpg", nil},
+		{76, "戊", 9, "2023-01-01", 1, "M9", "/u/76.jpg", nil}, // 卷号最大但发布得早: 发布日优先
+	})
+	ctx := context.Background()
+	want := []string{seriesTestCDN + "/u/73.jpg", seriesTestCDN + "/u/74.jpg", seriesTestCDN + "/u/75.jpg"}
+
+	p, err := svc.ListSeriesByFilter(ctx, shared.Filter{Sort: shared.SortAdded}, 1, 100)
+	if err != nil || len(p.Items) != 1 || p.Items[0].Series == nil {
+		t.Fatalf("应只有一个系列: %+v / %v", p, err)
+	}
+	if c := p.Items[0].Series; !slices.Equal(c.CoverURLs, want) || c.Maker != "M2" || c.FirstVolumeID != 74 {
+		t.Errorf("系列卡片: 封面 %v 制作 %q 第一卷 %d, 期望 %v M2 74", c.CoverURLs, c.Maker, c.FirstVolumeID, want)
+	}
+	stats, err := svc.ListFacetStats(ctx, shared.DimSeries, "", 0, shared.FacetOrderCount)
+	if err != nil || len(stats) != 1 {
+		t.Fatalf("应只有一个取值: %+v / %v", stats, err)
+	}
+	if s := stats[0]; !slices.Equal(s.Images, want) || s.Image != want[0] || s.Maker != "M2" {
+		t.Errorf("维度统计: 封面 %v 配图 %s 制作 %q, 期望 %v %s M2", s.Images, s.Image, s.Maker, want, want[0])
+	}
+}
+
 // ⭐ 与其它端点交叉核对 (不手算): 对多组条件与两种排序,
 //   - 合并结果 = ListByFilter 的顺序里把同一系列的卷并到第一次出现的位置 (系列名单由 SQL 另算: 全表两卷以上);
 //   - 命中卷数 = ListByFilter 里这个系列的卷数; 系列数 / 单卷数与 SQL 另算的一致;
-//   - 卷数 / 制作 / 年份跨度 = 维度统计 (top-facets 的素材) 的系列项; 前三卷封面与第一卷 = ListBySeries (by-facet) 的顺序;
+//   - 卷数 / 制作 / 年份跨度 / 封面 = 维度统计 (top-facets 的素材) 的系列项; 封面 = SQL 另排的最新三卷;
+//     第一卷 = ListBySeries (by-facet) 的第一卷;
 //   - 一页 2 项翻到底: 项数 = 去重数 = 总数, 与一次取完的顺序相同。
 func TestDB_系列合并_与其它端点一致(t *testing.T) {
 	db, repo, svc := openSeriesFixture(t)
@@ -195,12 +229,26 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 		t.Fatalf("阳性对照: 装置里应有 3 个系列、3 部单卷, SQL 算出 %d / %d", seriesSQL, singlesSQL)
 	}
 	seriesOf := map[int64]string{}
-	cover := map[int64]string{}
 	for _, w := range seriesWorks {
 		if s, ok := w.series.(string); ok {
 			seriesOf[w.id] = strings.TrimSpace(s)
 		}
-		cover[w.id] = w.cover
+	}
+	// 各系列最新三卷的封面: 空值排最后写成 IS NULL 键, 不引用被测的排序常量
+	type coverRow struct {
+		S     string `gorm:"column:s"`
+		Cover string `gorm:"column:cover_url"`
+	}
+	var coverRows []coverRow
+	if err := db.Raw("SELECT TRIM(series) AS s, cover_url FROM ura_anime WHERE series IS NOT NULL AND cover_url <> '' " +
+		"ORDER BY release_date IS NULL, release_date DESC, volume IS NULL, volume DESC, id DESC").Scan(&coverRows).Error; err != nil {
+		t.Fatal(err)
+	}
+	newestCovers := map[string][]string{}
+	for _, r := range coverRows {
+		if len(newestCovers[r.S]) < 3 {
+			newestCovers[r.S] = append(newestCovers[r.S], seriesTestCDN+r.Cover)
+		}
 	}
 
 	stats, err := svc.ListFacetStats(ctx, shared.DimSeries, "", 0, shared.FacetOrderCount)
@@ -264,6 +312,9 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 					t.Errorf("%s: %s 命中卷数应 %d, 实际 %d", name, c.Series, matched[c.Series], c.MatchedCount)
 				}
 				st := statOf[c.Series]
+				if !slices.Equal(c.CoverURLs, st.Images) {
+					t.Errorf("%s: %s 封面 %v 与维度统计 %v 不一致", name, c.Series, c.CoverURLs, st.Images)
+				}
 				if c.VolumeCount != volumeCount[c.Series] || c.VolumeCount != st.Count || c.Maker != st.Maker || c.FirstYear != st.FirstYear || c.LastYear != st.LastYear {
 					t.Errorf("%s: %s 卡片 (卷数 %d 制作 %q 年份 %d–%d) 与维度统计 (%d %q %d–%d) / SQL 卷数 %d 不一致",
 						name, c.Series, c.VolumeCount, c.Maker, c.FirstYear, c.LastYear, st.Count, st.Maker, st.FirstYear, st.LastYear, volumeCount[c.Series])
@@ -272,14 +323,11 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 				if err != nil || int(n) != c.VolumeCount {
 					t.Fatalf("%s: ListBySeries(%s) %d 卷 / %v", name, c.Series, n, err)
 				}
-				var covers []string
-				for _, v := range vols {
-					if cv := cover[v.ID]; cv != "" && len(covers) < 3 {
-						covers = append(covers, seriesTestCDN+cv)
-					}
+				if c.FirstVolumeID != vols[0].ID {
+					t.Errorf("%s: %s 第一卷 %d 与 by-facet 的第一卷 %d 不一致", name, c.Series, c.FirstVolumeID, vols[0].ID)
 				}
-				if c.FirstVolumeID != vols[0].ID || !slices.Equal(c.CoverURLs, covers) {
-					t.Errorf("%s: %s 第一卷 / 前三卷封面 (%d %v) 与 by-facet 的顺序 (%d %v) 不一致", name, c.Series, c.FirstVolumeID, c.CoverURLs, vols[0].ID, covers)
+				if !slices.Equal(c.CoverURLs, newestCovers[c.Series]) {
+					t.Errorf("%s: %s 封面 %v 与 SQL 另排的最新三卷 %v 不一致", name, c.Series, c.CoverURLs, newestCovers[c.Series])
 				}
 			}
 			if !slices.Equal(got, want) {

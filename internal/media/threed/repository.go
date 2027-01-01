@@ -107,13 +107,10 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布; 系列项的「工作室」取 studio。
 var facetSource = shared.FacetSource{
 	Table: "threed", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
-	VolumeExpr: "volume", MakerExpr: "studio", OrderExpr: defaultReleasedOrder,
+	MakerExpr: "studio", OrderExpr: shared.NewestVolumeOrder,
 	// 最近更新按入库日: 3D 的发行日不可靠 (网友作品大多没有)。
 	LatestExpr: shared.CreatedAtSiteDateSQL,
 }
-
-// defaultReleasedOrder 最新发布在前 (发行日为空的沉底, 同日 id 大的在前)。
-var defaultReleasedOrder = shared.StableOrder("release_date")
 
 // summarySource 维度页说明的取数列: 「常在的工作室」取 studio; 3D 没有人名列。
 var summarySource = shared.SummarySource{

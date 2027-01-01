@@ -1307,9 +1307,10 @@ paths:
           · added_desc: 命中卷里入库最晚的那一卷
           · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
           · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
-        ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+        ⭐ 卷内顺序 (series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
           没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
           点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+        ⭐ series.coverUrls 不按卷内顺序, 是【最新】的三卷 (按全部卷算, 与命中哪几卷无关), 与 top-facets 系列项的 imageUrls 相同。
         ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
         ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
           或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
@@ -1680,7 +1681,7 @@ paths:
         ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
         配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
         配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
-        系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
+        系列项 (field=series) 另给 imageUrls (最新三卷的封面, 新的在前)、maker (最新一卷的制作 / 工作室)、
         firstYear / lastYear (年份跨度)。
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
@@ -1843,7 +1844,7 @@ paths:
             ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
               音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
           · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
-            (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+            (与 /browse/uraanime/series-query 的 firstVolumeId 同一顺序)
           · threed + series → 卷号正序 (无卷号的排最后)
           · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
@@ -4461,7 +4462,9 @@ components:
         imageUrls:
           type: array
           items: { type: string }
-          description: '仅 field=series —— 卷号正序的前三卷封面 (客户端叠成一叠); 没有封面的那卷跳过。没有就省略。'
+          description: |
+            仅 field=series —— 最新三卷的封面, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。没有就省略。
+            新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。第一张与 imageUrl 相同。
         maker:
           type: string
           description: '仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。'
@@ -5984,7 +5987,10 @@ components:
           type: array
           maxItems: 3
           items: { type: string }
-          description: 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+          description: |
+            最新三卷的封面完整 URL, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。按全部卷算, 不按命中的卷算。
+            新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。
+            与 top-facets 系列项的 imageUrls 相同。
         maker:
           type: string
           description: 最新一卷的制作 (与 top-facets 系列项的 maker 相同); 不知道时省略。

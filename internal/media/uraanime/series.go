@@ -15,9 +15,6 @@ import (
 // seriesMinVolumes 成系列的门槛: 全表两卷以上 (按全部卷算, ⛔ 不按命中的卷算)。不到的是单卷。
 const seriesMinVolumes = 2
 
-// seriesCoverMax 系列卡片带卷内顺序的前几卷封面 (与维度统计的系列项同一个数)。
-const seriesCoverMax = 3
-
 // FilterMatch 组合筛选命中的一卷 (窄行), 顺序同 ListByFilter。
 type FilterMatch struct {
 	ID  int64  `gorm:"column:id"`
@@ -36,7 +33,7 @@ type SeriesVolume struct {
 	Newest int `gorm:"column:newest"`
 }
 
-// SeriesCard 一个系列: 按全部卷算的信息 + 命中几卷。CoverURLs 出 service 时是完整 URL。
+// SeriesCard 一个系列: 按全部卷算的信息 + 命中几卷。CoverURLs 是最新三卷的封面, 出 service 时是完整 URL。
 type SeriesCard struct {
 	Series        string
 	VolumeCount   int
@@ -75,9 +72,8 @@ func seriesKeyOf(raw string) string {
 //   - vols: 有系列名的全部卷, 卷内顺序 (ListSeriesVolumes)。matches: 命中的卷, ListByFilter 的顺序 (ListFilterMatches)。
 //   - 系列 = 系列名在 vols 里有 seriesMinVolumes 卷以上; 其余命中的卷 (没有系列名、或系列只有一卷) 是单卷。
 //   - 位置: 一项出现在它命中卷里排在最前的那一卷的位置 (matches 已按排序与 id 兜底排好, 首次出现即是)。
-//   - 卡片: 卷数 = 这个系列名的全部卷 (与维度统计的 count 同一个认法); 年份跨度、最新一卷的制作与维度统计
-//     (shared.AggregateFacetStats) 同一套规则; 前三卷封面、
-//     第一卷按卷内顺序 (vols 的顺序); 最晚发行日取全部卷的最大值。
+//   - 卡片: 卷数 = 这个系列名的全部卷 (与维度统计的 count 同一个认法); 年份跨度、最新一卷的制作、最新三卷的封面
+//     与维度统计 (shared.AggregateFacetStats) 同一套规则; 第一卷按卷内顺序 (vols 的顺序); 最晚发行日取全部卷的最大值。
 func buildSeriesList(vols []SeriesVolume, matches []FilterMatch) SeriesList {
 	members := map[string][]SeriesVolume{}
 	for _, v := range vols {
@@ -110,7 +106,7 @@ func buildSeriesList(vols []SeriesVolume, matches []FilterMatch) SeriesList {
 	return out
 }
 
-// seriesStatsOf 各系列的年份跨度 / 最新一卷的制作 —— 交给 shared.AggregateFacetStats (维度统计的同一套规则),
+// seriesStatsOf 各系列的年份跨度 / 最新一卷的制作 / 最新三卷的封面 —— 交给 shared.AggregateFacetStats (维度统计的同一套规则),
 // 它要求新的在前, 所以先按 Newest 名次排 (名次由 SQL 的同一个排序给出, 这里不重新定义「新」)。
 func seriesStatsOf(vols []SeriesVolume) map[string]shared.FacetStat {
 	works := make([]shared.FacetWork, 0, len(vols))
@@ -127,16 +123,12 @@ func seriesStatsOf(vols []SeriesVolume) map[string]shared.FacetStat {
 }
 
 // seriesCardOf 系列卡片 (命中卷数由调用方累计)。vs 是这个系列的全部卷, 卷内顺序。
-// ⚠️ stat.Images 不用: 那是维度统计按「卷号 → id」挑的前三卷, 这里按卷内顺序 (含发行日) 挑。
 func seriesCardOf(series string, vs []SeriesVolume, stat shared.FacetStat) *SeriesCard {
 	c := &SeriesCard{
-		Series: series, VolumeCount: len(vs), Maker: stat.Maker,
+		Series: series, VolumeCount: len(vs), CoverURLs: stat.Images, Maker: stat.Maker,
 		FirstYear: stat.FirstYear, LastYear: stat.LastYear, FirstVolumeID: vs[0].ID,
 	}
 	for _, v := range vs {
-		if v.Cover != "" && len(c.CoverURLs) < seriesCoverMax {
-			c.CoverURLs = append(c.CoverURLs, v.Cover)
-		}
 		if v.ReleaseDate.After(c.LatestRelease) {
 			c.LatestRelease = v.ReleaseDate
 		}

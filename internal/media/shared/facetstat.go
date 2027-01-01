@@ -140,11 +140,10 @@ type FacetSource struct {
 	CoverExpr string
 	// YearExpr 发行年 (没有可靠发行日的类型写 "0")。
 	YearExpr string
-	// VolumeExpr 卷号 (没有卷号的类型写 "0")。
-	VolumeExpr string
 	// MakerExpr 系列统计里「制作 / 工作室」取哪一列 (没有写 "''")。
 	MakerExpr string
-	// OrderExpr 新的在前的全序, 如 "release_date DESC, id DESC"。配图取排在最前且有封面的那部。
+	// OrderExpr 新的在前的全序, 如 "release_date DESC, id DESC" (分卷的类型用 NewestVolumeOrder)。
+	// 配图取排在最前且有封面的那部, 系列的一叠封面取最前的几部。
 	OrderExpr string
 	// LatestExpr 「最近更新」顺序用的日期 (SQL 表达式, 取 DATE() 后按日比较): 发布日靠得住的类型用发布日列 (date 类型,
 	// 本身就是 JST 日期), 发布日不可靠或没有的用入库日 —— 写 CreatedAtSiteDateSQL (created_at 存的是 UTC 墙上时间,
@@ -154,24 +153,23 @@ type FacetSource struct {
 
 // FacetWork 统计用的一部作品 (窄行)。Cover 在仓储层是相对路径。
 type FacetWork struct {
-	ID     int64  `gorm:"column:id"`
-	Raw    string `gorm:"column:raw"`
-	Cover  string `gorm:"column:cover"`
-	Year   int    `gorm:"column:y"`
-	Volume int32  `gorm:"column:vol"`
-	Maker  string `gorm:"column:mk"`
+	ID    int64  `gorm:"column:id"`
+	Raw   string `gorm:"column:raw"`
+	Cover string `gorm:"column:cover"`
+	Year  int    `gorm:"column:y"`
+	Maker string `gorm:"column:mk"`
 	// Latest 这部的 LatestExpr 的日期 (JST 当天 00:00); nil = 没有这个日期。
 	Latest *time.Time `gorm:"column:latest"`
 }
 
 // FacetWorksCacheMethod 维度统计素材 (FacetWork 列表) 在查询缓存里的方法名, 六个类型的缓存装饰器共用。
-// ⚠️ FacetWork 加列、或某列的取法变了 (如 Latest 改成按 JST 取日) 时要换这个名字: 缓存值是 JSON, 旧形状 / 旧取法的值
-// 照样解得开, 不换名的话上线后要等 TTL 过期, 期间读到的是旧值。
-const FacetWorksCacheMethod = "facet_works_v3"
+// ⚠️ FacetWork 加列、某列的取法变了 (如 Latest 改成按 JST 取日)、或排列顺序 (OrderExpr) 变了时要换这个名字:
+// 缓存值是 JSON, 旧的值照样解得开, 不换名的话上线后要等 TTL 过期, 期间读到的是旧值。
+const FacetWorksCacheMethod = "facet_works_v4"
 
 // ListFacetWorks 取这一列有值的全部作品的窄行, 按 src.OrderExpr 排好 (新的在前)。
 //
-// ⭐ 一条 SQL, 只读六个短列; 私密各表都在千行以内, 拆分、计数、挑图在 Go 里做 (AggregateFacetStats)。
+// ⭐ 一条 SQL, 只读几个短列; 私密各表都在千行以内, 拆分、计数、挑图在 Go 里做 (AggregateFacetStats)。
 // ⛔ 不按取值逐个回库 (N+1)。多值列 (逗号 / 顿号拼接) 在 SQL 里也拆不干净。
 // scopes 是类型自己的附加条件 (如音声只数某一类), 原样挂在这条 SQL 上; 不给 = 不加。
 func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimColumn, scopes ...func(*gorm.DB) *gorm.DB) ([]FacetWork, error) {
@@ -179,7 +177,7 @@ func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimCo
 	err := db.WithContext(ctx).
 		Table(src.Table).
 		Select("id, " + col.Column + " AS raw, COALESCE(" + src.CoverExpr + ", '') AS cover, " +
-			"COALESCE(" + src.YearExpr + ", 0) AS y, COALESCE(" + src.VolumeExpr + ", 0) AS vol, " +
+			"COALESCE(" + src.YearExpr + ", 0) AS y, " +
 			"COALESCE(" + src.MakerExpr + ", '') AS mk, DATE(" + src.LatestExpr + ") AS latest").
 		Where(col.Column + " IS NOT NULL AND " + col.Column + " <> ''").
 		Scopes(scopes...).
@@ -233,7 +231,7 @@ func facetStatBefore(order FacetOrder, a, b FacetStat) bool {
 	return a.Value < b.Value
 }
 
-// seriesImageMax 系列项带前几卷的封面 (客户端叠成一叠)。
+// seriesImageMax 系列项带最新几卷的封面 (客户端叠成一叠)。
 const seriesImageMax = 3
 
 // AggregateFacetStats 按取值计数并挑图。works 须是 ListFacetWorks 的顺序 (新的在前)。
@@ -243,29 +241,24 @@ const seriesImageMax = 3
 //   - 配图: 最新一部有封面的那部的封面 (新的在前, 第一个有封面的)。
 //   - 年份跨度: 这些作品里已知发行年的最小 / 最大值。
 //   - 最新日期 (Latest): 这些作品里最晚的 LatestExpr 日期 —— 与计数同一批作品 (同一次拆分)。
-//   - 系列 (series=true) 另给: 卷号正序 (无卷号的排后、同卷号 id 正序) 的前三卷封面, 与最新一部的制作。
+//   - 系列 (series=true) 另给: 最新三卷的封面 (works 的顺序, 没有封面的跳过; 第一张就是配图), 与最新一部的制作。
 //   - keyword 非空时只留取值包含它的 (不分大小写)。
 //   - 顺序按 order (见 FacetOrder) —— 全序, 两次请求顺序一致; limit <= 0 = 全部。
 func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword string, limit int, order FacetOrder) []FacetStat {
 	kw := strings.ToLower(strings.TrimSpace(keyword))
-	type agg struct {
-		stat    FacetStat
-		members []FacetWork
-	}
-	index := map[string]*agg{}
-	var firstSeen []*agg // 按第一次出现的顺序, 排序前的稳定底序
+	index := map[string]*FacetStat{}
+	var firstSeen []*FacetStat // 按第一次出现的顺序, 排序前的稳定底序
 	for _, w := range works {
 		for _, v := range col.Values(w.Raw) {
 			if kw != "" && !strings.Contains(strings.ToLower(v), kw) {
 				continue
 			}
-			a, ok := index[v]
+			s, ok := index[v]
 			if !ok {
-				a = &agg{stat: FacetStat{Value: v}}
-				index[v] = a
-				firstSeen = append(firstSeen, a)
+				s = &FacetStat{Value: v}
+				index[v] = s
+				firstSeen = append(firstSeen, s)
 			}
-			s := &a.stat
 			s.Count++
 			if s.Image == "" && w.Cover != "" {
 				s.Image = w.Cover
@@ -284,50 +277,21 @@ func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword 
 			if w.Latest != nil && (s.Latest == nil || w.Latest.After(*s.Latest)) {
 				s.Latest = w.Latest
 			}
-			if series {
-				a.members = append(a.members, w)
+			if series && w.Cover != "" && len(s.Images) < seriesImageMax {
+				s.Images = append(s.Images, w.Cover)
 			}
 		}
 	}
 	out := make([]FacetStat, 0, len(firstSeen))
-	for _, a := range firstSeen {
-		s := a.stat
-		if series {
-			s.Images = firstVolumeCovers(a.members, seriesImageMax)
-		} else {
+	for _, s := range firstSeen {
+		if !series {
 			s.Maker = ""
 		}
-		out = append(out, s)
+		out = append(out, *s)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return facetStatBefore(order, out[i], out[j]) })
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
-	}
-	return out
-}
-
-// firstVolumeCovers 卷号正序的前 n 卷封面 (没有封面的跳过)。无卷号 (0) 的排在有卷号的后面, 同卷号按 id 正序。
-func firstVolumeCovers(members []FacetWork, n int) []string {
-	sorted := append([]FacetWork(nil), members...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		a, b := sorted[i], sorted[j]
-		if (a.Volume == 0) != (b.Volume == 0) {
-			return b.Volume == 0
-		}
-		if a.Volume != b.Volume {
-			return a.Volume < b.Volume
-		}
-		return a.ID < b.ID
-	})
-	var out []string
-	for _, w := range sorted {
-		if w.Cover == "" {
-			continue
-		}
-		out = append(out, w.Cover)
-		if len(out) == n {
-			break
-		}
 	}
 	return out
 }
