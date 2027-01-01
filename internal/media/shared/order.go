@@ -32,3 +32,10 @@ package shared
 func StableOrder(col string) string {
 	return col + " DESC, id DESC"
 }
+
+// NewestVolumeOrder 分卷的类型 (uraanime / threed) 里「最新一部」在前的全序: 发布日倒序, 同日卷号大的在前, 再按 id 倒序;
+// 没有发布日的沉底, 没有卷号的排在同日最后 (DESC 把 NULL 排在最后)。
+//
+// ⭐ 系列的一叠封面、制作、维度的单张配图共用这一份, 说的才是同一卷。
+// ⚠️ 同日必须先比卷号: 一天常常同时发几卷, 而 id 只是入库先后, 与卷号经常相反 —— 只按 id 会露出较小的那卷。
+const NewestVolumeOrder = "release_date DESC, volume DESC, id DESC"

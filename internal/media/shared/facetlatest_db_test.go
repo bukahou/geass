@@ -19,7 +19,7 @@ func TestListFacetWorks_最新日期按日取(t *testing.T) {
 			" UNION ALL SELECT 3, 'B', CAST('2026-11-28 08:59:59' AS DATETIME)" +
 			" UNION ALL SELECT 4, 'B', NULL" +
 			" UNION ALL SELECT 5, 'C', NULL) AS w",
-		CoverExpr: "''", YearExpr: "0", VolumeExpr: "0", MakerExpr: "''", OrderExpr: "id DESC", LatestExpr: "c",
+		CoverExpr: "''", YearExpr: "0", MakerExpr: "''", OrderExpr: "id DESC", LatestExpr: "c",
 	}
 	col := DimColumn{Column: "v", Match: MatchExact}
 	works, err := ListFacetWorks(context.Background(), db, src, col)
@@ -65,7 +65,7 @@ func TestListFacetWorks_入库日按JST取(t *testing.T) {
 		" UNION ALL SELECT 4, 'D', NULL) AS w"
 	col := DimColumn{Column: "v", Match: MatchExact}
 	datesOf := func(latestExpr string) map[int64]string {
-		src := FacetSource{Table: table, CoverExpr: "''", YearExpr: "0", VolumeExpr: "0", MakerExpr: "''", OrderExpr: "id", LatestExpr: latestExpr}
+		src := FacetSource{Table: table, CoverExpr: "''", YearExpr: "0", MakerExpr: "''", OrderExpr: "id", LatestExpr: latestExpr}
 		works, err := ListFacetWorks(context.Background(), db, src, col)
 		if err != nil {
 			t.Fatal(err)

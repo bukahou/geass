@@ -106,7 +106,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*UraAnim
 // seriesOrder 卷内顺序: 卷号正序 → 发行日正序 → id 正序; 无卷号 / 无发行日的排在同级最后。
 //
 // ⭐ 卷内顺序只这一份: ListBySeries (维度页、作品页的「这一系列」) 与系列合并列表 (ListSeriesVolumes:
-// 前三卷封面、第一卷) 都用它。
+// 第一卷) 都用它。封面不按它取, 见 shared.NewestVolumeOrder。
 // ⚠️ MySQL / TiDB 的 ASC 把 NULL 排在最前: 两个 IS NULL 键不能省 (库里有系列卷没有卷号)。
 const seriesOrder = "volume IS NULL, volume ASC, release_date IS NULL, release_date ASC, id ASC"
 
@@ -124,7 +124,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布; 系列项的「制作」取 maker。
 var facetSource = shared.FacetSource{
 	Table: "ura_anime", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
-	VolumeExpr: "volume", MakerExpr: "maker", OrderExpr: defaultOrder,
+	MakerExpr: "maker", OrderExpr: shared.NewestVolumeOrder,
 	// 最近更新按发布日 (发行日来自片商, 靠得住; 个别没有发行日的不参与)。
 	LatestExpr: "release_date",
 }
@@ -315,8 +315,8 @@ func (r *repository) ListFilterMatches(ctx context.Context, f shared.Filter) ([]
 	return out, err
 }
 
-// seriesNewestRank 「最新一卷」的名次: 与维度统计挑最新一部同一个排序 (facetSource.OrderExpr = defaultOrder)。
-var seriesNewestRank = "ROW_NUMBER() OVER (ORDER BY " + defaultOrder + ") AS newest"
+// seriesNewestRank 「最新一卷」的名次: 与维度统计挑最新一部同一个排序 (facetSource.OrderExpr)。
+const seriesNewestRank = "ROW_NUMBER() OVER (ORDER BY " + shared.NewestVolumeOrder + ") AS newest"
 
 // ListSeriesVolumes 见接口注释。一条 SQL 读几个短列 (全表几百行), 归组在 service 里做;
 // 「最新一卷」的名次用窗口函数在同一条 SQL 里排出 (只数有系列名的卷, 名次只在同一系列里比较)。

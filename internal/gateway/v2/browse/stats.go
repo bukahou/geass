@@ -95,7 +95,7 @@ const (
 //
 // ⭐ 支持的组合: anime + studio, 以及 privateFacetDims / publicFacetDims 表里的组合 (topFacetDim); 其余 400。
 // 每个组合也必须是 by-facet 支持的 (图块点进去要能跳) —— 测试逐个核对 shared.FacetSupported。
-// 计数、挑图、系列的前三卷与年份跨度、最新日期与排序都在下游 (ListFacetStats), 规则见 media/shared.AggregateFacetStats;
+// 计数、挑图、系列的最新三卷与年份跨度、最新日期与排序都在下游 (ListFacetStats), 规则见 media/shared.AggregateFacetStats;
 // anime 的工作室按 LIKE 包含计 (与 by-facet 的 ListByStudio 同口径), 排序在它的 SQL 里。
 // ⭐ 各类型的下游用同一份匹配规则做计数与 ListBy<维度> —— 图块上的数字等于点进去的总数。
 // 网关只做门禁、参数校验、分页与形状翻译; 可选的顺序与叫法查 facetOrders。

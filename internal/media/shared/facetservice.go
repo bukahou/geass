@@ -14,7 +14,7 @@ type FacetWorksReader interface {
 	ListFacetWorks(ctx context.Context, dim FacetDim) ([]FacetWork, error)
 }
 
-// FacetStats 维度取值 + 作品数 + 配图 (完整 URL)。规则与顺序见 AggregateFacetStats; 系列维度另带前三卷封面。
+// FacetStats 维度取值 + 作品数 + 配图 (完整 URL)。规则与顺序见 AggregateFacetStats; 系列维度另带最新三卷的封面。
 func FacetStats(ctx context.Context, r FacetWorksReader, cols map[FacetDim]DimColumn, dim FacetDim, keyword string, limit int, order FacetOrder, b *URLBuilder) ([]FacetStat, error) {
 	col, err := DimColumnOf(cols, dim)
 	if err != nil {

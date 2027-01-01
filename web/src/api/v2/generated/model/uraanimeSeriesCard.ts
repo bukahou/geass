@@ -28,7 +28,9 @@ export interface UraanimeSeriesCard {
      */
   matchedCount: number;
   /**
-     * 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+     * 最新三卷的封面完整 URL, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。按全部卷算, 不按命中的卷算。
+     * 新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。
+     * 与 top-facets 系列项的 imageUrls 相同。
      * @maxItems 3
      */
   coverUrls: string[];

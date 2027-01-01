@@ -1893,7 +1893,7 @@ func (x *GetFilterCountsResponse) GetCounts() *v1.FilterCounts {
 //	· 一个系列只要有一卷命中就出现, 卡片是整个系列的信息 (按全部卷算) + 命中几卷。
 //	· 位置: 每一项取它命中卷里在 ListByFilter 同一排序下排在最前的那一卷 (单卷就是它自己) ——
 //	  added_desc 看 created_at、release_desc 看 release_date (空值排最后), 同值按那一卷的 id 倒序。
-//	· 卷内顺序 (cover_urls 的前三卷、first_volume_id) 与 ListBySeries 相同。
+//	· 卷内顺序 (first_volume_id) 与 ListBySeries 相同; cover_urls 是最新三卷, 与 ListFacetStats(DIM_SERIES) 的 image_urls 相同。
 type ListSeriesByFilterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Filter        *v1.Filter             `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
@@ -2107,9 +2107,9 @@ type SeriesCard struct {
 	VolumeCount int32 `protobuf:"varint,2,opt,name=volume_count,json=volumeCount,proto3" json:"volume_count,omitempty"`
 	// 命中筛选条件的卷数 (1..volume_count)。
 	MatchedCount int32 `protobuf:"varint,3,opt,name=matched_count,json=matchedCount,proto3" json:"matched_count,omitempty"`
-	// 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过)。
+	// 最新三卷的封面完整 URL, 最新一卷在最前 (没有封面的那卷跳过), 与 ListFacetStats 的 image_urls 相同。
 	CoverUrls []string `protobuf:"bytes,4,rep,name=cover_urls,json=coverUrls,proto3" json:"cover_urls,omitempty"`
-	// 最新一卷 (发行日倒序, 空值最后, 同日 id 大的) 的制作, 与 ListFacetStats 的 maker 相同; 不知道时为空串。
+	// 最新一卷 (发行日倒序, 空值最后, 同日卷号大的, 再比 id) 的制作, 与 ListFacetStats 的 maker 相同; 不知道时为空串。
 	Maker string `protobuf:"bytes,5,opt,name=maker,proto3" json:"maker,omitempty"`
 	// 全部卷里最晚的发行日; 都不知道时不设。
 	LatestReleaseDate *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=latest_release_date,json=latestReleaseDate,proto3" json:"latest_release_date,omitempty"`

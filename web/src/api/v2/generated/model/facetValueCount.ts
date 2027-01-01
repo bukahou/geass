@@ -22,7 +22,10 @@ export interface FacetValueCount {
      *   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
      */
   imageUrl?: string;
-  /** 仅 field=series —— 卷号正序的前三卷封面 (客户端叠成一叠); 没有封面的那卷跳过。没有就省略。 */
+  /**
+     * 仅 field=series —— 最新三卷的封面, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。没有就省略。
+     * 新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。第一张与 imageUrl 相同。
+     */
   imageUrls?: string[];
   /** 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。 */
   maker?: string;

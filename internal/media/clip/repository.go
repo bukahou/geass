@@ -147,7 +147,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 // ⚠️ 短剧的发行日不可靠: 「最新一部」按入库排, 年份写 0 (不给年份跨度)。
 var facetSource = shared.FacetSource{
 	Table: "clip", CoverExpr: "cover_url", YearExpr: "0",
-	VolumeExpr: "0", MakerExpr: "''", OrderExpr: defaultOrder,
+	MakerExpr: "''", OrderExpr: defaultOrder,
 	// 最近更新按入库日: 短剧的发行日不可靠 (与配图按最新入库同一理由)。
 	LatestExpr: shared.CreatedAtSiteDateSQL,
 }

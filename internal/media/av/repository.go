@@ -80,7 +80,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布。
 var facetSource = shared.FacetSource{
 	Table: "av", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
-	VolumeExpr: "0", MakerExpr: "maker", OrderExpr: defaultOrder,
+	MakerExpr: "maker", OrderExpr: defaultOrder,
 	// 最近更新按发布日 (发行日来自片商, 靠得住)。
 	LatestExpr: "release_date",
 }
