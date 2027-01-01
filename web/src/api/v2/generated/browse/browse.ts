@@ -830,7 +830,7 @@ export const listMediaTags = (
  *     ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
  *       音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
  *   · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
- *     (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+ *     (与 /browse/uraanime/series-query 的 firstVolumeId 同一顺序)
  *   · threed + series → 卷号正序 (无卷号的排最后)
  *   · av + series → 发行日正序 (av 没有卷号)
  * ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
