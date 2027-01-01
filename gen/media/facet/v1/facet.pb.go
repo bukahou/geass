@@ -211,7 +211,7 @@ func (Sort) EnumDescriptor() ([]byte, []int) {
 	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{2}
 }
 
-// FacetStat 维度的一个取值: 作品数 + 配图; 系列另带前三卷封面、制作与年份跨度。
+// FacetStat 维度的一个取值: 作品数 + 配图; 系列另带最新三卷的封面、制作与年份跨度。
 //
 // ⭐ 计数口径: 多值列按分隔符拆开后每人各记一部; 单值列按整串。
 // 每个 value 原样交给同一类型的 ListBy<维度> 能查到这些作品。
@@ -221,10 +221,10 @@ type FacetStat struct {
 	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	// 配图完整 URL; 都没有时为空串。
 	//
-	//	· 私密类型: 这个取值下最新发布 (同日 id 最大) 且有封面的那部的封面。
+	//	· 私密类型: 这个取值下最新发布 (同日先比卷号再比 id, 没有卷号的类型只比 id) 且有封面的那部的封面。
 	//	· movie / drama: 这个取值下评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照取封面。
 	ImageUrl string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	// 仅系列: 卷号正序的前三卷封面完整 URL (没有封面的那卷跳过)。
+	// 仅系列: 最新三卷的封面完整 URL, 最新一卷在最前 (没有封面的那卷跳过); 第一张与 image_url 相同。
 	ImageUrls []string `protobuf:"bytes,4,rep,name=image_urls,json=imageUrls,proto3" json:"image_urls,omitempty"`
 	// 仅系列: 最新一卷的制作 / 工作室; 不知道时为空串。
 	Maker string `protobuf:"bytes,5,opt,name=maker,proto3" json:"maker,omitempty"`

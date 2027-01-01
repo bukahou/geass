@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// 纯函数: 门槛按全部卷、任一卷命中就出整个系列、位置 = 第一次出现、命中卷数累计、卡片按卷内顺序 (输入顺序) 取。
+// 纯函数: 门槛按全部卷、任一卷命中就出整个系列、位置 = 第一次出现、命中卷数累计;
+// 卡片的封面按 Newest 名次取最新三卷, 第一卷按卷内顺序 (输入顺序) 取。
 func TestBuildSeriesList(t *testing.T) {
 	d := func(y, m, day int) time.Time { return time.Date(y, time.Month(m), day, 0, 0, 0, 0, time.UTC) }
 	// 卷内顺序 (仓储已排好): 甲 = 12, 11, 13; 乙 = 22, 21; 丁只有一卷
@@ -25,10 +26,10 @@ func TestBuildSeriesList(t *testing.T) {
 
 	want := SeriesList{
 		Items: []SeriesListItem{
-			{Series: &SeriesCard{Series: "乙", VolumeCount: 2, MatchedCount: 2, CoverURLs: []string{"/22.jpg", "/21.jpg"},
+			{Series: &SeriesCard{Series: "乙", VolumeCount: 2, MatchedCount: 2, CoverURLs: []string{"/21.jpg", "/22.jpg"},
 				FirstYear: 2023, LastYear: 2024, LatestRelease: d(2024, 3, 1), FirstVolumeID: 22}},
 			{SingleID: 51},
-			{Series: &SeriesCard{Series: "甲", VolumeCount: 4, MatchedCount: 2, CoverURLs: []string{"/12.jpg", "/13.jpg", "/14.jpg"},
+			{Series: &SeriesCard{Series: "甲", VolumeCount: 4, MatchedCount: 2, CoverURLs: []string{"/13.jpg", "/12.jpg", "/14.jpg"},
 				Maker: "新", FirstYear: 2019, LastYear: 2021, LatestRelease: d(2021, 7, 1), FirstVolumeID: 12}},
 			{SingleID: 41},
 		},

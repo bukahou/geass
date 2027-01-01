@@ -68,7 +68,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 // 年份跨度不给 (契约里只有私密类型给)。
 var facetSource = shared.FacetSource{
 	Table: "movie", CoverExpr: "COALESCE(NULLIF(backdrop_url, ''), cover_url)", YearExpr: "0",
-	VolumeExpr: "0", MakerExpr: "''", OrderExpr: "rating DESC, id DESC",
+	MakerExpr: "''", OrderExpr: "rating DESC, id DESC",
 	// 最近更新按上映日 (来自 TMDb, 靠得住)。
 	LatestExpr: "release_date",
 }

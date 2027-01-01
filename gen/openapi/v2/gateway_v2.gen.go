@@ -4351,7 +4351,8 @@ type FacetValueCount struct {
 	//   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
 	ImageUrl *string `json:"imageUrl,omitempty"`
 
-	// ImageUrls 仅 field=series —— 卷号正序的前三卷封面 (客户端叠成一叠); 没有封面的那卷跳过。没有就省略。
+	// ImageUrls 仅 field=series —— 最新三卷的封面, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。没有就省略。
+	// 新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。第一张与 imageUrl 相同。
 	ImageUrls *[]string `json:"imageUrls,omitempty"`
 
 	// LastYear 同上, 最晚的发行年。
@@ -5778,7 +5779,9 @@ type UpdateItem struct {
 
 // UraanimeSeriesCard 一个系列 —— 按全部卷算的信息 + 命中几卷。
 type UraanimeSeriesCard struct {
-	// CoverUrls 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+	// CoverUrls 最新三卷的封面完整 URL, 最新一卷在最前 (客户端叠成一叠, 第一张放最上面)。按全部卷算, 不按命中的卷算。
+	// 新旧: 发布日倒序, 同日卷号大的在前, 再按 id 倒序; 没有发布日的排最后。没有封面的那卷跳过。
+	// 与 top-facets 系列项的 imageUrls 相同。
 	CoverUrls []string `json:"coverUrls"`
 
 	// FirstVolumeId 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。

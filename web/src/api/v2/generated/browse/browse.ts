@@ -479,9 +479,10 @@ export const getBrowseFilterOptions = (
  *   · added_desc: 命中卷里入库最晚的那一卷
  *   · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
  *   · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
- * ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+ * ⭐ 卷内顺序 (series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
  *   没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
  *   点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+ * ⭐ series.coverUrls 不按卷内顺序, 是【最新】的三卷 (按全部卷算, 与命中哪几卷无关), 与 top-facets 系列项的 imageUrls 相同。
  * ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
  * ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
  *   或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
@@ -766,7 +767,7 @@ export const listRatedByType = (
  * ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
  * 配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
  * 配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
- * 系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
+ * 系列项 (field=series) 另给 imageUrls (最新三卷的封面, 新的在前)、maker (最新一卷的制作 / 工作室)、
  * firstYear / lastYear (年份跨度)。
  * @summary 某一类某个维度下作品最多的几个取值 (带配图)
  */

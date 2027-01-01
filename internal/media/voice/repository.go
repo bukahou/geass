@@ -195,7 +195,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 
 // facetSource 维度统计的取数列: 音声没有封面、没有发行日, 只有计数。
 var facetSource = shared.FacetSource{
-	Table: "voice", CoverExpr: "''", YearExpr: "0", VolumeExpr: "0", MakerExpr: "''", OrderExpr: orderLatest,
+	Table: "voice", CoverExpr: "''", YearExpr: "0", MakerExpr: "''", OrderExpr: orderLatest,
 	// 最近更新按入库日: 音声没有发行日。
 	LatestExpr: shared.CreatedAtSiteDateSQL,
 }
